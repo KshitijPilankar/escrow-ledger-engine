@@ -116,6 +116,39 @@ public class MilestoneDao {
         }
     }
 
+    public void markSubmitted(long milestoneId, int reviewWindowHours) {
+        int updated = jdbcTemplate.update(
+                "UPDATE milestones SET status = 'SUBMITTED', " +
+                        "review_deadline = TIMESTAMPADD(HOUR, ?, UTC_TIMESTAMP(6)), " +
+                        "version = version + 1 WHERE id = ?",
+                reviewWindowHours,
+                milestoneId);
+        if (updated != 1) {
+            throw ApiException.notFound("MILESTONE_NOT_FOUND", "Milestone not found");
+        }
+    }
+
+    public void requestChanges(long milestoneId) {
+        int updated = jdbcTemplate.update(
+                "UPDATE milestones SET status = 'FUNDED', " +
+                        "revision_count = revision_count + 1, " +
+                        "review_deadline = NULL, " +
+                        "due_at = TIMESTAMPADD(HOUR, 72, GREATEST(due_at, UTC_TIMESTAMP(6))), " +
+                        "version = version + 1 WHERE id = ?",
+                milestoneId);
+        if (updated != 1) {
+            throw ApiException.notFound("MILESTONE_NOT_FOUND", "Milestone not found");
+        }
+    }
+
+    public Instant currentUtcTimestamp() {
+        Timestamp ts = jdbcTemplate.queryForObject("SELECT UTC_TIMESTAMP(6)", Timestamp.class);
+        if (ts == null) {
+            throw new IllegalStateException("Failed to read database UTC timestamp");
+        }
+        return ts.toInstant();
+    }
+
     public void updateContractStatus(long contractId, ContractStatus newStatus) {
         int updated = jdbcTemplate.update(
                 "UPDATE contracts SET status = ?, version = version + 1 WHERE id = ?",

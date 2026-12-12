@@ -3,26 +3,38 @@ package com.example.escrow.web;
 import com.example.escrow.idempotency.IdempotencyStore;
 import com.example.escrow.idempotency.IdempotentExecutor;
 import com.example.escrow.security.SessionConstants;
+import com.example.escrow.service.DeliverableService;
 import com.example.escrow.service.EscrowService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.HexFormat;
+import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/api/milestones")
 public class MilestoneController {
 
     private final EscrowService escrowService;
+    private final DeliverableService deliverableService;
     private final IdempotentExecutor idempotentExecutor;
 
-    public MilestoneController(EscrowService escrowService, IdempotentExecutor idempotentExecutor) {
+    public MilestoneController(EscrowService escrowService,
+                               DeliverableService deliverableService,
+                               IdempotentExecutor idempotentExecutor) {
         this.escrowService = escrowService;
+        this.deliverableService = deliverableService;
         this.idempotentExecutor = idempotentExecutor;
     }
 
@@ -31,14 +43,8 @@ public class MilestoneController {
                                                 @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                                 @RequestBody(required = false) String rawBody,
                                                 HttpServletRequest request) {
-        long userId = currentUserId(request);
-        String validKey = IdempotencyStore.requireValidKey(idempotencyKey);
-        byte[] requestHash = IdempotencyStore.sha256("FUND", id, rawBody);
-        return idempotentExecutor.execute(
-                userId,
-                validKey,
-                requestHash,
-                () -> escrowService.fundMilestone(userId, id, validKey, requestHash));
+        return executeIdempotent(id, idempotencyKey, "FUND", rawBody, request,
+                (userId, validKey, requestHash) -> escrowService.fundMilestone(userId, id, validKey, requestHash));
     }
 
     @PostMapping("/{id}/cancel")
@@ -46,14 +52,82 @@ public class MilestoneController {
                                                   @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                                   @RequestBody(required = false) String rawBody,
                                                   HttpServletRequest request) {
+        return executeIdempotent(id, idempotencyKey, "CANCEL", rawBody, request,
+                (userId, validKey, requestHash) -> escrowService.cancelMilestone(userId, id, validKey, requestHash));
+    }
+
+    @PostMapping(value = "/{id}/deliverables", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<String> uploadDeliverable(@PathVariable long id,
+                                                    @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                                    @RequestParam(value = "file", required = false) MultipartFile file,
+                                                    HttpServletRequest request) throws IOException {
         long userId = currentUserId(request);
         String validKey = IdempotencyStore.requireValidKey(idempotencyKey);
-        byte[] requestHash = IdempotencyStore.sha256("CANCEL", id, rawBody);
+        if (file == null) {
+            throw ApiException.unprocessable("INVALID_FILE", "Deliverable file part 'file' is required");
+        }
+        byte[] bytes = file.getBytes();
+        DeliverableService.validateFileBytes(bytes);
+
+        String safeName = DeliverableService.sanitizeFileName(file.getOriginalFilename());
+        String safeType = DeliverableService.normalizeContentType(file.getContentType());
+        byte[] fileSha256 = DeliverableService.computeSha256(bytes);
+        byte[] requestHash = IdempotencyStore.sha256(
+                "UPLOAD_DELIVERABLE",
+                id,
+                safeName + ":" + safeType + ":" + HexFormat.of().formatHex(fileSha256));
+
         return idempotentExecutor.execute(
                 userId,
                 validKey,
                 requestHash,
-                () -> escrowService.cancelMilestone(userId, id, validKey, requestHash));
+                () -> deliverableService.uploadDeliverable(
+                        userId, id, validKey, requestHash, safeName, safeType, bytes));
+    }
+
+    @PostMapping("/{id}/approve")
+    public ResponseEntity<String> approveMilestone(@PathVariable long id,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                                   @RequestBody(required = false) String rawBody,
+                                                   HttpServletRequest request) {
+        return executeIdempotent(id, idempotencyKey, "APPROVE", rawBody, request,
+                (userId, validKey, requestHash) -> escrowService.approveMilestone(userId, id, validKey, requestHash));
+    }
+
+    @PostMapping("/{id}/request-changes")
+    public ResponseEntity<String> requestChanges(@PathVariable long id,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                                 @RequestBody(required = false) String rawBody,
+                                                 HttpServletRequest request) {
+        return executeIdempotent(id, idempotencyKey, "REQUEST_CHANGES", rawBody, request,
+                (userId, validKey, requestHash) -> escrowService.requestChanges(userId, id, validKey, requestHash));
+    }
+
+    @PostMapping("/{id}/reclaim")
+    public ResponseEntity<String> reclaimMilestone(@PathVariable long id,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                                   @RequestBody(required = false) String rawBody,
+                                                   HttpServletRequest request) {
+        return executeIdempotent(id, idempotencyKey, "RECLAIM", rawBody, request,
+                (userId, validKey, requestHash) -> escrowService.reclaimOverdueMilestone(userId, id, validKey, requestHash));
+    }
+
+    @FunctionalInterface
+    private interface IdempotentAction {
+        IdempotencyStore.IdempotentResponse run(long userId, String validKey, byte[] requestHash);
+    }
+
+    private ResponseEntity<String> executeIdempotent(long milestoneId,
+                                                     String idempotencyKey,
+                                                     String operation,
+                                                     String rawBody,
+                                                     HttpServletRequest request,
+                                                     IdempotentAction action) {
+        long userId = currentUserId(request);
+        String validKey = IdempotencyStore.requireValidKey(idempotencyKey);
+        byte[] requestHash = IdempotencyStore.sha256(operation, milestoneId, rawBody);
+        Supplier<IdempotencyStore.IdempotentResponse> supplier = () -> action.run(userId, validKey, requestHash);
+        return idempotentExecutor.execute(userId, validKey, requestHash, supplier);
     }
 
     private long currentUserId(HttpServletRequest request) {

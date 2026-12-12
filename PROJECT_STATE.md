@@ -28,7 +28,7 @@
   - `LedgerPoster`, `AccountDao`, `MilestoneDao`, `IdempotencyStore` (pure JDBC sharing `JpaTransactionManager`).
   - `DeadlockRetryAspect` + `POST /api/milestones/{id}/fund` & `cancel`, `GET /api/wallet`, `GET /api/wallet/entries`.
   - Invariant & idempotency tests.
-- [ ] **Day 4: Submit, Approve, Request Changes, Reclaim**
+- [x] **Day 4: Submit, Approve, Request Changes, Reclaim** *(Completed)*
   - Deliverable upload (`POST /api/milestones/{id}/deliverables`, multipart, 10MB limit, SHA-256) & download.
   - `approve`, `request-changes` (max 2 revisions, +72h dueAt), `reclaim` (48h grace period after `dueAt`).
   - Contract completion transition (`COMPLETED` when all milestones terminal).
@@ -98,3 +98,17 @@
   - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java) + [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java) + [FundingAndLedgerIntegrationTest.java](src/test/java/com/example/escrow/FundingAndLedgerIntegrationTest.java)): **11/11 tests passed** (balance & zero-sum ledger invariants, sequential & 8-thread parallel idempotency replay, `422` payload conflict, `403`/`409`/`422` negative cases, cancellation & wallet endpoints).
 - **Next (Day 4):**
   - Implement deliverable upload/download (`POST /api/milestones/{id}/deliverables`), `approve`, `request-changes`, and `reclaim`.
+
+### Day 4: Deliverables, Approval/Release, Request Changes & Reclaim (Completed)
+- **Deliverables (JDBC BLOB):**
+  - [DeliverableDao.java](src/main/java/com/example/escrow/ledger/DeliverableDao.java): JDBC `GeneratedKeyHolder` insert into `deliverables` (`MEDIUMBLOB`, `BINARY(32)` SHA-256) and join-based download lookup.
+  - [DeliverableService.java](src/main/java/com/example/escrow/service/DeliverableService.java): `uploadDeliverable` (freelancer-only, `FUNDED -> SUBMITTED`, 1 byte–10 MB size check, SHA-256 digest, `review_deadline = UTC_TIMESTAMP + review_window_hours`, idempotent) and `downloadDeliverable` (client/freelancer/arbitrator/admin access check).
+  - [DeliverableController.java](src/main/java/com/example/escrow/web/DeliverableController.java): `GET /api/deliverables/{id}/download` serving `Content-Disposition: attachment; filename="..."` and `X-Content-Type-Options: nosniff`.
+- **Settlement & Revision Flows:**
+  - [MilestoneDao.java](src/main/java/com/example/escrow/ledger/MilestoneDao.java): added `markSubmitted`, `requestChanges` (`revision_count + 1`, `review_deadline = NULL`, `due_at = GREATEST(due_at, UTC_TIMESTAMP(6)) + 72h`), and `currentUtcTimestamp`.
+  - [EscrowService.java](src/main/java/com/example/escrow/service/EscrowService.java): added `approveMilestone` (`SUBMITTED -> RELEASED`, `ESCROW -> freelancer WALLET`, `<= review_deadline`), `requestChanges` (`SUBMITTED -> FUNDED`, max 2 revisions, `<= review_deadline`), `reclaimOverdueMilestone` (`FUNDED -> REFUNDED`, `> due_at + 48h` grace period, `ESCROW -> client WALLET`), and shared `completeContractIfAllTerminal`.
+  - [MilestoneController.java](src/main/java/com/example/escrow/web/MilestoneController.java): added `POST /api/milestones/{id}/deliverables`, `/approve`, `/request-changes`, and `/reclaim`.
+- **Verification:**
+  - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java) + [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java) + [FundingAndLedgerIntegrationTest.java](src/test/java/com/example/escrow/FundingAndLedgerIntegrationTest.java) + [Day4LifecycleIntegrationTest.java](src/test/java/com/example/escrow/Day4LifecycleIntegrationTest.java)): **14/14 tests passed** (BLOB upload/download + SHA-256 + security headers, approval & contract completion, 2-revision limit & expired review window 409, 48h grace period reclaim & refund, and ledger/balance invariants).
+- **Next (Day 5):**
+  - Implement `AuditAspect`, `AutoReleaseJob`, `DisputeService` / `DisputeController`, and `DemoController` (`@Profile("dev")`).

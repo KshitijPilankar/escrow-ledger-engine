@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
@@ -144,22 +145,169 @@ public class EscrowService {
         milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.CANCELLED);
 
         // 5. Transition contract to COMPLETED (or CANCELLED if none funded) when all milestones are terminal
-        List<MilestoneStatus> statuses = milestoneDao.findMilestoneStatusesByContractId(contractId);
-        boolean allTerminal = !statuses.isEmpty() && statuses.stream().allMatch(TransitionPolicy::isTerminal);
-        if (allTerminal) {
-            boolean anySettled = statuses.stream()
-                    .anyMatch(s -> s == MilestoneStatus.RELEASED || s == MilestoneStatus.REFUNDED);
-            ContractStatus targetStatus = anySettled ? ContractStatus.COMPLETED : ContractStatus.CANCELLED;
-            if (contract.status() != targetStatus) {
-                TransitionPolicy.requireTransition(contract.status(), targetStatus);
-                milestoneDao.updateContractStatus(contractId, targetStatus);
-            }
-        }
+        completeContractIfAllTerminal(contractId, contract.status());
 
         MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
         String bodyJson = toJson(MilestoneDto.from(updated));
         idempotencyStore.storeResponse(userId, idemKey, 200, bodyJson);
         return new IdempotencyStore.IdempotentResponse(200, bodyJson);
+    }
+
+    @RetryOnDeadlock
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public IdempotencyStore.IdempotentResponse approveMilestone(long userId,
+                                                                 long milestoneId,
+                                                                 String idemKey,
+                                                                 byte[] requestHash) {
+        // 1. Insert idempotency key before locking business rows
+        idempotencyStore.insertKey(userId, idemKey, requestHash);
+
+        // 2. Lock in strict order: contract -> milestone -> accounts by ascending id
+        long contractId = milestoneDao.findContractIdForMilestone(milestoneId);
+        MilestoneDao.LockedContract contract = milestoneDao.lockContract(contractId);
+        MilestoneDao.LockedMilestone milestone = milestoneDao.lockMilestone(milestoneId);
+
+        AccountRow escrow = accountDao.findEscrowByMilestoneId(milestoneId);
+        AccountRow freelancerWallet = accountDao.findWalletByUserId(contract.freelancerId());
+        accountDao.lockByIdsAscending(escrow.id(), freelancerWallet.id());
+
+        // 3. Re-check ownership, status, and DB UTC review_deadline after locking
+        if (contract.clientId() != userId) {
+            throw ApiException.forbidden("FORBIDDEN", "Only the contract client can approve this milestone");
+        }
+        TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.RELEASED);
+
+        Instant dbNow = milestoneDao.currentUtcTimestamp();
+        if (milestone.reviewDeadline() == null || dbNow.isAfter(milestone.reviewDeadline())) {
+            throw ApiException.conflict(
+                    "REVIEW_WINDOW_EXPIRED",
+                    "Review window has expired; milestone is awaiting auto-release");
+        }
+
+        // 4. Post double-entry RELEASE transaction and update milestone status
+        ledgerPoster.post(
+                LedgerTransactionType.RELEASE,
+                milestoneId,
+                userId,
+                escrow.id(),
+                freelancerWallet.id(),
+                milestone.amountPaise());
+        milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.RELEASED);
+
+        // 5. Transition contract to COMPLETED if all milestones are terminal
+        completeContractIfAllTerminal(contractId, contract.status());
+
+        MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
+        String bodyJson = toJson(MilestoneDto.from(updated));
+        idempotencyStore.storeResponse(userId, idemKey, 200, bodyJson);
+        return new IdempotencyStore.IdempotentResponse(200, bodyJson);
+    }
+
+    @RetryOnDeadlock
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public IdempotencyStore.IdempotentResponse requestChanges(long userId,
+                                                               long milestoneId,
+                                                               String idemKey,
+                                                               byte[] requestHash) {
+        // 1. Insert idempotency key before locking business rows
+        idempotencyStore.insertKey(userId, idemKey, requestHash);
+
+        // 2. Lock contract -> milestone
+        long contractId = milestoneDao.findContractIdForMilestone(milestoneId);
+        MilestoneDao.LockedContract contract = milestoneDao.lockContract(contractId);
+        MilestoneDao.LockedMilestone milestone = milestoneDao.lockMilestone(milestoneId);
+
+        // 3. Re-check ownership, status, revision limit, and DB UTC review_deadline
+        if (contract.clientId() != userId) {
+            throw ApiException.forbidden("FORBIDDEN", "Only the contract client can request changes");
+        }
+        TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.FUNDED);
+
+        if (milestone.revisionCount() >= 2) {
+            throw ApiException.conflict(
+                    "MAX_REVISIONS_REACHED",
+                    "Maximum of 2 change requests reached for this milestone");
+        }
+        Instant dbNow = milestoneDao.currentUtcTimestamp();
+        if (milestone.reviewDeadline() == null || dbNow.isAfter(milestone.reviewDeadline())) {
+            throw ApiException.conflict(
+                    "REVIEW_WINDOW_EXPIRED",
+                    "Review window has expired; cannot request changes");
+        }
+
+        // 4. Increment revision_count, clear review_deadline, extend due_at by 72h, transition SUBMITTED -> FUNDED
+        milestoneDao.requestChanges(milestoneId);
+
+        MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
+        String bodyJson = toJson(MilestoneDto.from(updated));
+        idempotencyStore.storeResponse(userId, idemKey, 200, bodyJson);
+        return new IdempotencyStore.IdempotentResponse(200, bodyJson);
+    }
+
+    @RetryOnDeadlock
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public IdempotencyStore.IdempotentResponse reclaimOverdueMilestone(long userId,
+                                                                       long milestoneId,
+                                                                       String idemKey,
+                                                                       byte[] requestHash) {
+        // 1. Insert idempotency key before locking business rows
+        idempotencyStore.insertKey(userId, idemKey, requestHash);
+
+        // 2. Lock in strict order: contract -> milestone -> accounts by ascending id
+        long contractId = milestoneDao.findContractIdForMilestone(milestoneId);
+        MilestoneDao.LockedContract contract = milestoneDao.lockContract(contractId);
+        MilestoneDao.LockedMilestone milestone = milestoneDao.lockMilestone(milestoneId);
+
+        AccountRow escrow = accountDao.findEscrowByMilestoneId(milestoneId);
+        AccountRow clientWallet = accountDao.findWalletByUserId(contract.clientId());
+        accountDao.lockByIdsAscending(escrow.id(), clientWallet.id());
+
+        // 3. Re-check ownership, status, and 48h grace period after locking
+        if (contract.clientId() != userId) {
+            throw ApiException.forbidden("FORBIDDEN", "Only the contract client can reclaim this milestone");
+        }
+        TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.REFUNDED);
+
+        Instant dbNow = milestoneDao.currentUtcTimestamp();
+        Instant graceDeadline = milestone.dueAt().plus(48, ChronoUnit.HOURS);
+        if (!dbNow.isAfter(graceDeadline)) {
+            throw ApiException.conflict(
+                    "GRACE_PERIOD_ACTIVE",
+                    "Milestone can only be reclaimed after the 48-hour grace period following dueAt");
+        }
+
+        // 4. Post double-entry REFUND transaction and update milestone status
+        ledgerPoster.post(
+                LedgerTransactionType.REFUND,
+                milestoneId,
+                userId,
+                escrow.id(),
+                clientWallet.id(),
+                milestone.amountPaise());
+        milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.REFUNDED);
+
+        // 5. Transition contract to COMPLETED if all milestones are terminal
+        completeContractIfAllTerminal(contractId, contract.status());
+
+        MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
+        String bodyJson = toJson(MilestoneDto.from(updated));
+        idempotencyStore.storeResponse(userId, idemKey, 200, bodyJson);
+        return new IdempotencyStore.IdempotentResponse(200, bodyJson);
+    }
+
+    private void completeContractIfAllTerminal(long contractId, ContractStatus currentStatus) {
+        List<MilestoneStatus> statuses = milestoneDao.findMilestoneStatusesByContractId(contractId);
+        boolean allTerminal = !statuses.isEmpty() && statuses.stream().allMatch(TransitionPolicy::isTerminal);
+        if (!allTerminal) {
+            return;
+        }
+        boolean anySettled = statuses.stream()
+                .anyMatch(s -> s == MilestoneStatus.RELEASED || s == MilestoneStatus.REFUNDED);
+        ContractStatus targetStatus = anySettled ? ContractStatus.COMPLETED : ContractStatus.CANCELLED;
+        if (currentStatus != targetStatus) {
+            TransitionPolicy.requireTransition(currentStatus, targetStatus);
+            milestoneDao.updateContractStatus(contractId, targetStatus);
+        }
     }
 
     @Transactional(readOnly = true)
