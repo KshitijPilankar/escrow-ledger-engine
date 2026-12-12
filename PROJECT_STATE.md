@@ -3,7 +3,7 @@
 **Single Source of Truth:** [architecture.md](architecture.md), [GEMINI.md](GEMINI.md), [db/schema.sql](db/schema.sql)
 
 ## Sprint Workflow Rule
-- At the end of every Day's sprint, after all tests pass and `PROJECT_STATE.md` is updated, commit all changes and push cleanly to `main` (`origin`: `https://github.com/KshitijPilankar/escrow-ledger-engine.git`). Never commit DB passwords, tokens, or `target/`.
+- At the end of every Day's sprint, after all tests pass and `PROJECT_STATE.md` is updated, commit all changes and push cleanly to `main` (`origin`: `https://github.com/KshitijPilankar/escrow-ledger-engine.git`). Always run `git push` with `GIT_TERMINAL_PROMPT=0` and `-c credential.interactive=never` so it never hangs on a credential prompt. Never commit DB passwords, tokens, or `target/`.
 
 ## Environment (Verified)
 - **Java:** JDK 26.0.1 (`C:\Program Files\Java\jdk-26.0.1\`), compiling with `<java.version>17</java.version>`.
