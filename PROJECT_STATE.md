@@ -24,9 +24,9 @@
 - [x] **Day 2: Contracts and Milestones (Hibernate)** *(Completed)*
   - JPA entities (`Contract`, `Milestone`), `ContractStatus`, `MilestoneStatus`, `TransitionPolicy`, `ContractRepository`, `MilestoneRepository`.
   - `ContractService` & `ContractController`: `POST /api/contracts`, `POST /api/contracts/{id}/accept`, `POST /api/contracts/{id}/milestones`, `GET /api/contracts/{id}`, `GET /api/contracts` (auto-creates `ESCROW` account per milestone).
-- [ ] **Day 3: Ledger, Funding, and Idempotency (JDBC)**
+- [x] **Day 3: Ledger, Funding, and Idempotency (JDBC)** *(Completed)*
   - `LedgerPoster`, `AccountDao`, `MilestoneDao`, `IdempotencyStore` (pure JDBC sharing `JpaTransactionManager`).
-  - `DeadlockRetryAspect` + `POST /api/milestones/{id}/fund` & `cancel`.
+  - `DeadlockRetryAspect` + `POST /api/milestones/{id}/fund` & `cancel`, `GET /api/wallet`, `GET /api/wallet/entries`.
   - Invariant & idempotency tests.
 - [ ] **Day 4: Submit, Approve, Request Changes, Reclaim**
   - Deliverable upload (`POST /api/milestones/{id}/deliverables`, multipart, 10MB limit, SHA-256) & download.
@@ -82,3 +82,19 @@
   - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java) + [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java)): **7/7 tests passed** (happy path with `ESCROW` account creation + 403/409/422 negative cases).
 - **Next (Day 3):**
   - Implement `LedgerPoster`, `AccountDao`, `MilestoneDao`, `IdempotencyStore` (pure JDBC sharing `JpaTransactionManager`), `DeadlockRetryAspect`, and `POST /api/milestones/{id}/fund` & `cancel`.
+
+### Day 3: Ledger, Funding, and Idempotency (Completed)
+- **JDBC DAOs & Double-Entry Ledger:**
+  - [AccountDao.java](src/main/java/com/example/escrow/ledger/AccountDao.java), [AccountType.java](src/main/java/com/example/escrow/ledger/AccountType.java), [AccountRow.java](src/main/java/com/example/escrow/ledger/AccountRow.java), [WalletEntryRow.java](src/main/java/com/example/escrow/ledger/WalletEntryRow.java): account lookups (`EXTERNAL`, `WALLET`, `ESCROW`), strict ascending `id` `SELECT ... FOR UPDATE` locking, JDBC balance updates, and wallet entry queries.
+  - [MilestoneDao.java](src/main/java/com/example/escrow/ledger/MilestoneDao.java): JDBC `FOR UPDATE` locking for contracts and milestones and status updates (avoiding stale Hibernate state).
+  - [LedgerPoster.java](src/main/java/com/example/escrow/ledger/LedgerPoster.java), [LedgerTransactionType.java](src/main/java/com/example/escrow/ledger/LedgerTransactionType.java): inserts `ledger_transactions` (supporting `NULL` `actor_id` for scheduler) and two balanced `ledger_entries` summing to `0`, updating balances in the same `JpaTransactionManager` transaction.
+  - [RetryOnDeadlock.java](src/main/java/com/example/escrow/aop/RetryOnDeadlock.java), [DeadlockRetryAspect.java](src/main/java/com/example/escrow/aop/DeadlockRetryAspect.java): outer AOP retry (up to 3 attempts) on MySQL deadlocks/lock-wait timeouts.
+- **Idempotency Engine:**
+  - [IdempotencyStore.java](src/main/java/com/example/escrow/idempotency/IdempotencyStore.java), [IdempotentExecutor.java](src/main/java/com/example/escrow/idempotency/IdempotentExecutor.java): SHA-256 request hashing, insert-first inside `READ COMMITTED`, replay on duplicate key with matching hash, `422 IDEMPOTENCY_CONFLICT` on payload mismatch.
+- **Service & REST Endpoints:**
+  - [EscrowService.java](src/main/java/com/example/escrow/service/EscrowService.java): `fundMilestone` (insert idempotency key -> lock `contract` -> lock `milestone` -> lock `EXTERNAL`/`ESCROW` by ascending `id` -> re-check -> post `FUND` -> `FUNDED`), `cancelMilestone` (`PENDING_FUNDING -> CANCELLED`, transitioning contract to `COMPLETED` or `CANCELLED` if all milestones terminal), and wallet queries.
+  - [MilestoneController.java](src/main/java/com/example/escrow/web/MilestoneController.java), [WalletController.java](src/main/java/com/example/escrow/web/WalletController.java): `POST /api/milestones/{id}/fund`, `POST /api/milestones/{id}/cancel`, `GET /api/wallet`, `GET /api/wallet/entries`.
+- **Verification:**
+  - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java) + [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java) + [FundingAndLedgerIntegrationTest.java](src/test/java/com/example/escrow/FundingAndLedgerIntegrationTest.java)): **11/11 tests passed** (balance & zero-sum ledger invariants, sequential & 8-thread parallel idempotency replay, `422` payload conflict, `403`/`409`/`422` negative cases, cancellation & wallet endpoints).
+- **Next (Day 4):**
+  - Implement deliverable upload/download (`POST /api/milestones/{id}/deliverables`), `approve`, `request-changes`, and `reclaim`.
