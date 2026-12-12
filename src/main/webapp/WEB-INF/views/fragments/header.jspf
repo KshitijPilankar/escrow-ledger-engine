@@ -1,0 +1,79 @@
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><c:out value="${pageTitle != null ? pageTitle : 'Milestone Escrow'}" /> — Milestone Escrow</title>
+    <meta name="context-path" content="<c:out value='${pageContext.request.contextPath}'/>">
+    <c:if test="${not empty csrfToken}">
+        <meta name="csrf-token" content="<c:out value='${csrfToken}'/>">
+    </c:if>
+    <c:if test="${not empty currentUserId}">
+        <meta name="user-id" content="<c:out value='${currentUserId}'/>">
+        <meta name="user-role" content="<c:out value='${currentUserRole}'/>">
+    </c:if>
+    <meta name="dev-profile" content="<c:out value='${isDevProfile ? "true" : "false"}'/>">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"
+            onerror="var s=document.createElement('script');s.src='${pageContext.request.contextPath}/js/tailwind-fallback.js';document.head.appendChild(s);"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased flex flex-col">
+
+<c:if test="${not empty currentUserId}">
+    <nav class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-40 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-6">
+                <a href="${pageContext.request.contextPath}/dashboard"
+                   class="flex items-center gap-2.5 font-semibold text-slate-100 tracking-tight">
+                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-sm font-bold">
+                        ME
+                    </span>
+                    <span>Milestone Escrow</span>
+                </a>
+                <div class="flex items-center gap-1">
+                    <a href="${pageContext.request.contextPath}/dashboard"
+                       class="px-3 py-1.5 rounded-lg text-sm font-medium transition ${activePage == 'dashboard' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'}">
+                        Dashboard
+                    </a>
+                    <c:if test="${currentUserRole ne 'ARBITRATOR'}">
+                        <a href="${pageContext.request.contextPath}/inspector"
+                           class="px-3 py-1.5 rounded-lg text-sm font-medium transition ${activePage == 'inspector' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'}">
+                            Ledger Inspector
+                        </a>
+                    </c:if>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}">
+                    <div id="nav-wallet-pill"
+                         class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+                        <span>Wallet:</span>
+                        <span id="nav-wallet-balance" class="font-mono font-semibold">₹0.00</span>
+                    </div>
+                </c:if>
+
+                <div class="hidden md:flex flex-col items-end leading-tight">
+                    <span class="text-xs font-medium text-slate-200">
+                        <c:out value="${currentUserName}" />
+                    </span>
+                    <span class="text-[11px] text-slate-400">
+                        <c:out value="${currentUserEmail}" />
+                    </span>
+                </div>
+
+                <span class="px-2.5 py-1 rounded-md text-xs font-semibold tracking-wide bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                    <c:out value="${currentUserRole}" />
+                </span>
+
+                <button id="nav-logout-btn" type="button"
+                        class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+</c:if>
+
+<div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>

@@ -3,6 +3,7 @@ package com.example.escrow.web;
 import com.example.escrow.domain.UserRole;
 import com.example.escrow.idempotency.IdempotencyStore;
 import com.example.escrow.idempotency.IdempotentExecutor;
+import com.example.escrow.ledger.DisputeDao;
 import com.example.escrow.security.SessionConstants;
 import com.example.escrow.service.DisputeService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -10,25 +11,40 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 public class DisputeController {
 
     private final DisputeService disputeService;
+    private final DisputeDao disputeDao;
     private final IdempotentExecutor idempotentExecutor;
     private final ObjectMapper objectMapper;
 
     public DisputeController(DisputeService disputeService,
+                             DisputeDao disputeDao,
                              IdempotentExecutor idempotentExecutor,
                              ObjectMapper objectMapper) {
         this.disputeService = disputeService;
+        this.disputeDao = disputeDao;
         this.idempotentExecutor = idempotentExecutor;
         this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/api/disputes")
+    public ResponseEntity<List<DisputeDao.OpenDisputeView>> listOpenDisputes(HttpServletRequest request) {
+        Actor actor = currentActor(request);
+        if (actor.role() != UserRole.ARBITRATOR && actor.role() != UserRole.ADMIN) {
+            throw ApiException.forbidden("FORBIDDEN", "Only arbitrators or admins can view the dispute queue");
+        }
+        return ResponseEntity.ok(disputeDao.findOpenDisputes());
     }
 
     @PostMapping("/api/milestones/{id}/disputes")

@@ -37,9 +37,9 @@
   - `AutoReleaseJob` (every minute, batch 50, separate tx per milestone).
   - `POST /api/milestones/{id}/disputes` & `POST /api/disputes/{id}/resolve` (ARBITRATOR).
   - `DemoController` (`@Profile("dev")`, `POST /api/dev/milestones/{id}/expire`).
-- [ ] **Day 6: JSP Screens, Wallet & Ledger/Audit Inspector**
-  - Shared JSP header/layout with Tailwind CDN + local fallback in `static/js/`.
-  - Login/Register, Dashboard, Contract/Milestone views, Wallet, and Inspector (`/api/inspector/ledger`, `/audit`, `/accounts`, `/health`).
+- [x] **Day 6: JSP Screens, Wallet & Ledger/Audit Inspector** *(Completed)*
+  - Shared JSP header/layout with Tailwind CDN + local fallback in `static/js/tailwind-fallback.js`.
+  - Login/Register, Dashboard (CLIENT, FREELANCER, ARBITRATOR, ADMIN dev fast-forward), Wallet, and Live 3s-polling Inspector (`/api/inspector/ledger`, `/audit`, `/accounts`, `/health`).
 - [ ] **Day 7: Concurrency Stress Tests, API Docs, README & Final Polish**
   - 50 parallel approvals, approve-vs-dispute race x100, parallel idempotency key, two final milestones completing contract, dev-profile 404 check.
   - README, API docs, and full test suite verification.
@@ -128,3 +128,20 @@
   - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java), [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java), [FundingAndLedgerIntegrationTest.java](src/test/java/com/example/escrow/FundingAndLedgerIntegrationTest.java), [Day4LifecycleIntegrationTest.java](src/test/java/com/example/escrow/Day4LifecycleIntegrationTest.java), [Day5GovernanceIntegrationTest.java](src/test/java/com/example/escrow/Day5GovernanceIntegrationTest.java), [Day5DevDemoIntegrationTest.java](src/test/java/com/example/escrow/Day5DevDemoIntegrationTest.java)): **17/17 tests passed**.
 - **Next (Day 6):**
   - Implement JSP UI screens (login/register, dashboard, contract/milestone views, wallet, and read-only Ledger & Audit Inspector).
+
+### Day 6: Dark-Mode Tailwind JSP Frontend & Live Ledger/Audit Inspector (Completed)
+- **Backend UI Support:**
+  - [UiController.java](src/main/java/com/example/escrow/web/UiController.java): serves `/`, `/login`, `/register`, `/dashboard`, and `/inspector` with session guards and `isDevProfile` detection.
+  - [DeliverableDao.java](src/main/java/com/example/escrow/ledger/DeliverableDao.java) & [ContractController.java](src/main/java/com/example/escrow/web/ContractController.java): added `latestDeliverableId` / `latestDeliverableName` to `MilestoneResponse`.
+  - [DisputeDao.java](src/main/java/com/example/escrow/ledger/DisputeDao.java) & [DisputeController.java](src/main/java/com/example/escrow/web/DisputeController.java): added `GET /api/disputes` (`ARBITRATOR`/`ADMIN` queue with contract, milestone, and deliverable context).
+- **Shared JSP Layout, Offline Fallback & API Helper:**
+  - [header.jspf](src/main/webapp/WEB-INF/views/fragments/header.jspf) & [footer.jspf](src/main/webapp/WEB-INF/views/fragments/footer.jspf): dark theme (`bg-slate-950 text-slate-100`), Tailwind CDN with automatic fallback to [tailwind-fallback.js](src/main/resources/static/js/tailwind-fallback.js), `<c:out>` XSS protection, top navigation bar, and toast container.
+  - [api.js](src/main/resources/static/js/api.js): attaches `X-CSRF-Token` and fresh UUID `Idempotency-Key` on state-changing requests, INR (`₹`) formatting, status badges, and error/success toasts.
+- **Role-Based Screens & Live Inspector:**
+  - [auth.jsp](src/main/webapp/WEB-INF/views/auth.jsp) & [auth.js](src/main/resources/static/js/auth.js): Login/Register tabs + `dev`-profile quick-fill panel for seeded accounts.
+  - [dashboard.jsp](src/main/webapp/WEB-INF/views/dashboard.jsp) & [dashboard.js](src/main/resources/static/js/dashboard.js): CLIENT (wallet, contract creation, milestone actions), FREELANCER (wallet, accept contract, multipart deliverable upload, disputes), ARBITRATOR (open disputes queue + `RELEASE`/`REFUND` resolution), ADMIN (`dev` fast-forward `REVIEW`/`DUE` controls).
+  - [inspector.jsp](src/main/webapp/WEB-INF/views/inspector.jsp) & [inspector.js](src/main/resources/static/js/inspector.js): 3-second polling of `/api/inspector/accounts`, `/ledger`, `/audit`, and ADMIN-only `/health` integrity badges.
+- **Verification:**
+  - Ran `.\mvnw.cmd test` (including [Day6UiSmokeIntegrationTest.java](src/test/java/com/example/escrow/Day6UiSmokeIntegrationTest.java)): **19/19 tests passed**.
+- **Next (Day 7):**
+  - Implement Day 7 concurrency stress tests (50 parallel approvals, approve-vs-dispute race x100, parallel idempotency key, two final milestones completing contract, dev-profile 404 check), API docs, and README.

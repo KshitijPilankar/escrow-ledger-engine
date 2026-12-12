@@ -31,6 +31,25 @@ public class DisputeDao {
     ) {
     }
 
+    public record OpenDisputeView(
+            long id,
+            long milestoneId,
+            String milestoneTitle,
+            String milestoneStatus,
+            long amountPaise,
+            long contractId,
+            String contractTitle,
+            String clientName,
+            String freelancerName,
+            long openedBy,
+            String openedByName,
+            String reason,
+            Instant openedAt,
+            Long latestDeliverableId,
+            String latestDeliverableName
+    ) {
+    }
+
     private static final RowMapper<DisputeRow> DISPUTE_MAPPER = (rs, rowNum) -> {
         long resolvedByRaw = rs.getLong("resolved_by");
         Long resolvedBy = rs.wasNull() ? null : resolvedByRaw;
@@ -123,5 +142,57 @@ public class DisputeDao {
         if (updated != 1) {
             throw ApiException.notFound("DISPUTE_NOT_FOUND", "Dispute not found");
         }
+    }
+
+    public List<OpenDisputeView> findOpenDisputes() {
+        String sql = """
+                SELECT d.id,
+                       d.milestone_id,
+                       m.title AS milestone_title,
+                       m.status AS milestone_status,
+                       m.amount_paise,
+                       c.id AS contract_id,
+                       c.title AS contract_title,
+                       cu.full_name AS client_name,
+                       fu.full_name AS freelancer_name,
+                       d.opened_by,
+                       ou.full_name AS opened_by_name,
+                       d.reason,
+                       d.opened_at,
+                       del.id AS latest_deliverable_id,
+                       del.file_name AS latest_deliverable_name
+                FROM disputes d
+                JOIN milestones m ON m.id = d.milestone_id
+                JOIN contracts c ON c.id = m.contract_id
+                JOIN users cu ON cu.id = c.client_id
+                JOIN users fu ON fu.id = c.freelancer_id
+                JOIN users ou ON ou.id = d.opened_by
+                LEFT JOIN deliverables del ON del.id = (
+                    SELECT MAX(d2.id) FROM deliverables d2 WHERE d2.milestone_id = m.id
+                )
+                WHERE d.status = 'OPEN'
+                ORDER BY d.opened_at ASC, d.id ASC
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Timestamp openedTs = rs.getTimestamp("opened_at");
+            long delRaw = rs.getLong("latest_deliverable_id");
+            Long delId = rs.wasNull() ? null : delRaw;
+            return new OpenDisputeView(
+                    rs.getLong("id"),
+                    rs.getLong("milestone_id"),
+                    rs.getString("milestone_title"),
+                    rs.getString("milestone_status"),
+                    rs.getLong("amount_paise"),
+                    rs.getLong("contract_id"),
+                    rs.getString("contract_title"),
+                    rs.getString("client_name"),
+                    rs.getString("freelancer_name"),
+                    rs.getLong("opened_by"),
+                    rs.getString("opened_by_name"),
+                    rs.getString("reason"),
+                    openedTs != null ? openedTs.toInstant() : null,
+                    delId,
+                    rs.getString("latest_deliverable_name"));
+        });
     }
 }

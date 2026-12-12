@@ -5,6 +5,7 @@ import com.example.escrow.domain.ContractStatus;
 import com.example.escrow.domain.Milestone;
 import com.example.escrow.domain.MilestoneStatus;
 import com.example.escrow.domain.UserRole;
+import com.example.escrow.ledger.DeliverableDao;
 import com.example.escrow.security.SessionConstants;
 import com.example.escrow.service.ContractService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,15 +27,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/contracts")
 public class ContractController {
 
     private final ContractService contractService;
+    private final DeliverableDao deliverableDao;
 
-    public ContractController(ContractService contractService) {
+    public ContractController(ContractService contractService, DeliverableDao deliverableDao) {
         this.contractService = contractService;
+        this.deliverableDao = deliverableDao;
     }
 
     public record CreateContractRequest(
@@ -95,8 +99,14 @@ public class ContractController {
             Instant dueAt,
             Instant reviewDeadline,
             int revisionCount,
-            Instant createdAt) {
+            Instant createdAt,
+            Long latestDeliverableId,
+            String latestDeliverableName) {
         static MilestoneResponse from(Milestone m) {
+            return from(m, null);
+        }
+
+        static MilestoneResponse from(Milestone m, DeliverableDao.DeliverableSummary deliverable) {
             return new MilestoneResponse(
                     m.getId(),
                     m.getContract().getId(),
@@ -108,7 +118,9 @@ public class ContractController {
                     m.getDueAt(),
                     m.getReviewDeadline(),
                     m.getRevisionCount(),
-                    m.getCreatedAt());
+                    m.getCreatedAt(),
+                    deliverable != null ? deliverable.id() : null,
+                    deliverable != null ? deliverable.fileName() : null);
         }
     }
 
@@ -123,7 +135,9 @@ public class ContractController {
             int reviewWindowHours,
             Instant createdAt,
             List<MilestoneResponse> milestones) {
-        static ContractDetailResponse from(Contract c, List<Milestone> milestones) {
+        static ContractDetailResponse from(Contract c,
+                                           List<Milestone> milestones,
+                                           Map<Long, DeliverableDao.DeliverableSummary> deliverablesByMilestone) {
             return new ContractDetailResponse(
                     c.getId(),
                     c.getClient().getId(),
@@ -134,7 +148,9 @@ public class ContractController {
                     c.getStatus(),
                     c.getReviewWindowHours(),
                     c.getCreatedAt(),
-                    milestones.stream().map(MilestoneResponse::from).toList());
+                    milestones.stream()
+                            .map(m -> MilestoneResponse.from(m, deliverablesByMilestone.get(m.getId())))
+                            .toList());
         }
     }
 
@@ -174,7 +190,9 @@ public class ContractController {
         Actor actor = currentActor(request);
         ContractService.ContractWithMilestones result = contractService.getContract(
                 id, actor.userId(), actor.role());
-        return ResponseEntity.ok(ContractDetailResponse.from(result.contract(), result.milestones()));
+        List<Long> milestoneIds = result.milestones().stream().map(Milestone::getId).toList();
+        Map<Long, DeliverableDao.DeliverableSummary> deliverables = deliverableDao.findLatestByMilestoneIds(milestoneIds);
+        return ResponseEntity.ok(ContractDetailResponse.from(result.contract(), result.milestones(), deliverables));
     }
 
     @GetMapping
