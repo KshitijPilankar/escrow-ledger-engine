@@ -166,6 +166,15 @@ public class MilestoneDao {
                 contractId);
     }
 
+    public List<Long> findExpiredSubmittedMilestoneIds(int limit) {
+        return jdbcTemplate.query(
+                "SELECT id FROM milestones " +
+                        "WHERE status = 'SUBMITTED' AND review_deadline < UTC_TIMESTAMP(6) " +
+                        "ORDER BY review_deadline ASC, id ASC LIMIT ?",
+                (rs, rowNum) -> rs.getLong("id"),
+                limit);
+    }
+
     private static LockedMilestone mapMilestone(ResultSet rs, int rowNum) throws SQLException {
         Timestamp dueTs = rs.getTimestamp("due_at");
         Timestamp reviewTs = rs.getTimestamp("review_deadline");

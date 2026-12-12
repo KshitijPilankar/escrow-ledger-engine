@@ -1,5 +1,7 @@
 package com.example.escrow.service;
 
+import com.example.escrow.aop.AuditContext;
+import com.example.escrow.aop.Audited;
 import com.example.escrow.aop.RetryOnDeadlock;
 import com.example.escrow.domain.ContractStatus;
 import com.example.escrow.domain.MilestoneStatus;
@@ -77,6 +79,7 @@ public class EscrowService {
 
     @RetryOnDeadlock
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "FUND", entityType = "MILESTONE")
     public IdempotencyStore.IdempotentResponse fundMilestone(long userId,
                                                              long milestoneId,
                                                              String idemKey,
@@ -114,6 +117,7 @@ public class EscrowService {
                 milestone.amountPaise());
 
         milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.FUNDED);
+        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.FUNDED.name());
 
         MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
         String bodyJson = toJson(MilestoneDto.from(updated));
@@ -123,6 +127,7 @@ public class EscrowService {
 
     @RetryOnDeadlock
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "CANCEL", entityType = "MILESTONE")
     public IdempotencyStore.IdempotentResponse cancelMilestone(long userId,
                                                                long milestoneId,
                                                                String idemKey,
@@ -143,6 +148,7 @@ public class EscrowService {
 
         // 4. Update milestone status
         milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.CANCELLED);
+        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.CANCELLED.name());
 
         // 5. Transition contract to COMPLETED (or CANCELLED if none funded) when all milestones are terminal
         completeContractIfAllTerminal(contractId, contract.status());
@@ -155,6 +161,7 @@ public class EscrowService {
 
     @RetryOnDeadlock
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "APPROVE", entityType = "MILESTONE")
     public IdempotencyStore.IdempotentResponse approveMilestone(long userId,
                                                                  long milestoneId,
                                                                  String idemKey,
@@ -193,6 +200,7 @@ public class EscrowService {
                 freelancerWallet.id(),
                 milestone.amountPaise());
         milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.RELEASED);
+        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.RELEASED.name());
 
         // 5. Transition contract to COMPLETED if all milestones are terminal
         completeContractIfAllTerminal(contractId, contract.status());
@@ -205,6 +213,7 @@ public class EscrowService {
 
     @RetryOnDeadlock
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "REQUEST_CHANGES", entityType = "MILESTONE")
     public IdempotencyStore.IdempotentResponse requestChanges(long userId,
                                                                long milestoneId,
                                                                String idemKey,
@@ -237,6 +246,7 @@ public class EscrowService {
 
         // 4. Increment revision_count, clear review_deadline, extend due_at by 72h, transition SUBMITTED -> FUNDED
         milestoneDao.requestChanges(milestoneId);
+        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.FUNDED.name());
 
         MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
         String bodyJson = toJson(MilestoneDto.from(updated));
@@ -246,6 +256,7 @@ public class EscrowService {
 
     @RetryOnDeadlock
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "RECLAIM", entityType = "MILESTONE")
     public IdempotencyStore.IdempotentResponse reclaimOverdueMilestone(long userId,
                                                                        long milestoneId,
                                                                        String idemKey,
@@ -285,6 +296,7 @@ public class EscrowService {
                 clientWallet.id(),
                 milestone.amountPaise());
         milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.REFUNDED);
+        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.REFUNDED.name());
 
         // 5. Transition contract to COMPLETED if all milestones are terminal
         completeContractIfAllTerminal(contractId, contract.status());
@@ -295,7 +307,41 @@ public class EscrowService {
         return new IdempotencyStore.IdempotentResponse(200, bodyJson);
     }
 
-    private void completeContractIfAllTerminal(long contractId, ContractStatus currentStatus) {
+    @RetryOnDeadlock
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "AUTO_RELEASE", entityType = "MILESTONE")
+    public boolean autoReleaseMilestone(long milestoneId) {
+        long contractId = milestoneDao.findContractIdForMilestone(milestoneId);
+        MilestoneDao.LockedContract contract = milestoneDao.lockContract(contractId);
+        MilestoneDao.LockedMilestone milestone = milestoneDao.lockMilestone(milestoneId);
+
+        if (milestone.status() != MilestoneStatus.SUBMITTED) {
+            return false;
+        }
+        Instant dbNow = milestoneDao.currentUtcTimestamp();
+        if (milestone.reviewDeadline() == null || !dbNow.isAfter(milestone.reviewDeadline())) {
+            return false;
+        }
+
+        AccountRow escrow = accountDao.findEscrowByMilestoneId(milestoneId);
+        AccountRow freelancerWallet = accountDao.findWalletByUserId(contract.freelancerId());
+        accountDao.lockByIdsAscending(escrow.id(), freelancerWallet.id());
+
+        ledgerPoster.post(
+                LedgerTransactionType.RELEASE,
+                milestoneId,
+                null,
+                escrow.id(),
+                freelancerWallet.id(),
+                milestone.amountPaise());
+        milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.RELEASED);
+        completeContractIfAllTerminal(contractId, contract.status());
+
+        AuditContext.record(null, milestoneId, MilestoneStatus.SUBMITTED.name(), MilestoneStatus.RELEASED.name());
+        return true;
+    }
+
+    public void completeContractIfAllTerminal(long contractId, ContractStatus currentStatus) {
         List<MilestoneStatus> statuses = milestoneDao.findMilestoneStatusesByContractId(contractId);
         boolean allTerminal = !statuses.isEmpty() && statuses.stream().allMatch(TransitionPolicy::isTerminal);
         if (!allTerminal) {

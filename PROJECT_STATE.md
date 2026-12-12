@@ -32,7 +32,7 @@
   - Deliverable upload (`POST /api/milestones/{id}/deliverables`, multipart, 10MB limit, SHA-256) & download.
   - `approve`, `request-changes` (max 2 revisions, +72h dueAt), `reclaim` (48h grace period after `dueAt`).
   - Contract completion transition (`COMPLETED` when all milestones terminal).
-- [ ] **Day 5: Auto-Release Job, Disputes, Audit Aspect, Demo Fast-Forward**
+- [x] **Day 5: Auto-Release Job, Disputes, Audit Aspect, Demo Fast-Forward** *(Completed)*
   - `AuditAspect` (AOP order: deadlock retry → transaction → audit).
   - `AutoReleaseJob` (every minute, batch 50, separate tx per milestone).
   - `POST /api/milestones/{id}/disputes` & `POST /api/disputes/{id}/resolve` (ARBITRATOR).
@@ -112,3 +112,19 @@
   - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java) + [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java) + [FundingAndLedgerIntegrationTest.java](src/test/java/com/example/escrow/FundingAndLedgerIntegrationTest.java) + [Day4LifecycleIntegrationTest.java](src/test/java/com/example/escrow/Day4LifecycleIntegrationTest.java)): **14/14 tests passed** (BLOB upload/download + SHA-256 + security headers, approval & contract completion, 2-revision limit & expired review window 409, 48h grace period reclaim & refund, and ledger/balance invariants).
 - **Next (Day 5):**
   - Implement `AuditAspect`, `AutoReleaseJob`, `DisputeService` / `DisputeController`, and `DemoController` (`@Profile("dev")`).
+
+### Day 5: Auto-Release Scheduler, Disputes, Audit Aspect, Demo & Inspector (Completed)
+- **Spring AOP Audit Trail & Ordering:**
+  - [EscrowApplication.java](src/main/java/com/example/escrow/EscrowApplication.java): `@EnableTransactionManagement(order = 100)` so AOP order is `DeadlockRetryAspect` (`HIGHEST_PRECEDENCE`) -> `@Transactional` (`100`) -> [AuditAspect.java](src/main/java/com/example/escrow/aop/AuditAspect.java) (`200`).
+  - [Audited.java](src/main/java/com/example/escrow/aop/Audited.java), [AuditContext.java](src/main/java/com/example/escrow/aop/AuditContext.java), [AuditDao.java](src/main/java/com/example/escrow/ledger/AuditDao.java): append-only `audit_log` writes inside the active transaction across all state-changing service methods.
+- **Auto-Release Scheduler:**
+  - [AutoReleaseJob.java](src/main/java/com/example/escrow/scheduler/AutoReleaseJob.java): `@Scheduled(fixedDelayString = "${escrow.auto-release.fixed-delay-ms:60000}")` batching up to 50 expired `SUBMITTED` milestones, invoking `EscrowService.autoReleaseMilestone` per milestone in its own transaction (`actor_id = NULL`).
+- **Disputes & Arbitration:**
+  - [DisputeDao.java](src/main/java/com/example/escrow/ledger/DisputeDao.java), [DisputeService.java](src/main/java/com/example/escrow/service/DisputeService.java), [DisputeController.java](src/main/java/com/example/escrow/web/DisputeController.java): `POST /api/milestones/{id}/disputes` (parties only, `FUNDED` or `SUBMITTED <= review_deadline`) and `POST /api/disputes/{id}/resolve` (`ARBITRATOR` only, `RELEASE` or `REFUND`, strict lock order, ledger posting, contract completion).
+- **Demo Fast-Forward & Inspector APIs:**
+  - [DemoService.java](src/main/java/com/example/escrow/dev/DemoService.java), [DemoController.java](src/main/java/com/example/escrow/dev/DemoController.java) (`@Profile("dev")`, ADMIN + CSRF): `POST /api/dev/milestones/{id}/expire` (`REVIEW` triggers `AutoReleaseJob`; `DUE` shifts past 48h grace period; returns `404` via [GlobalExceptionHandler.java](src/main/java/com/example/escrow/web/GlobalExceptionHandler.java) when `dev` profile is inactive).
+  - [InspectorDao.java](src/main/java/com/example/escrow/ledger/InspectorDao.java), [InspectorController.java](src/main/java/com/example/escrow/web/InspectorController.java): `GET /api/inspector/ledger`, `/audit`, `/accounts` (party-scoped without `EXTERNAL` gateway), and `/health` (`ADMIN` only).
+- **Verification:**
+  - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java), [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java), [FundingAndLedgerIntegrationTest.java](src/test/java/com/example/escrow/FundingAndLedgerIntegrationTest.java), [Day4LifecycleIntegrationTest.java](src/test/java/com/example/escrow/Day4LifecycleIntegrationTest.java), [Day5GovernanceIntegrationTest.java](src/test/java/com/example/escrow/Day5GovernanceIntegrationTest.java), [Day5DevDemoIntegrationTest.java](src/test/java/com/example/escrow/Day5DevDemoIntegrationTest.java)): **17/17 tests passed**.
+- **Next (Day 6):**
+  - Implement JSP UI screens (login/register, dashboard, contract/milestone views, wallet, and read-only Ledger & Audit Inspector).

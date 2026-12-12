@@ -1,5 +1,7 @@
 package com.example.escrow.service;
 
+import com.example.escrow.aop.AuditContext;
+import com.example.escrow.aop.Audited;
 import com.example.escrow.aop.RetryOnDeadlock;
 import com.example.escrow.domain.MilestoneStatus;
 import com.example.escrow.domain.TransitionPolicy;
@@ -55,6 +57,7 @@ public class DeliverableService {
 
     @RetryOnDeadlock
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "SUBMIT", entityType = "MILESTONE")
     public IdempotencyStore.IdempotentResponse uploadDeliverable(long userId,
                                                                  long milestoneId,
                                                                  String idemKey,
@@ -94,6 +97,7 @@ public class DeliverableService {
 
         milestoneDao.markSubmitted(milestoneId, contract.reviewWindowHours());
         MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
+        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.SUBMITTED.name());
 
         DeliverableDto dto = new DeliverableDto(
                 saved.id(),
