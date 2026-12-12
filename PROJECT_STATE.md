@@ -21,9 +21,9 @@
   - `V1__schema.sql` copied from `db/schema.sql`, `application.properties`, `application-test.properties` (with `_test` DB guard), `application-dev.properties` + `@Profile("dev")` seeder (ADMIN, ARBITRATOR, demo CLIENT, demo FREELANCER + `WALLET` accounts).
   - `POST /api/auth/register`, `/login`, `/logout`, `SessionFilter` (auth + CSRF), global JSON exception handler.
   - JSP smoke-test page (`/health-ui`) + JUnit 5 integration tests against `escrow_test`.
-- [ ] **Day 2: Contracts and Milestones (Hibernate)**
-  - JPA entities (`User`, `Contract`, `Milestone`, `Deliverable`, etc.), `MilestoneStatus`, `TransitionPolicy`.
-  - `POST /api/contracts`, `POST /api/contracts/{id}/accept`, `POST /api/contracts/{id}/milestones`, `GET /api/contracts/{id}` (auto-creates `ESCROW` account per milestone).
+- [x] **Day 2: Contracts and Milestones (Hibernate)** *(Completed)*
+  - JPA entities (`Contract`, `Milestone`), `ContractStatus`, `MilestoneStatus`, `TransitionPolicy`, `ContractRepository`, `MilestoneRepository`.
+  - `ContractService` & `ContractController`: `POST /api/contracts`, `POST /api/contracts/{id}/accept`, `POST /api/contracts/{id}/milestones`, `GET /api/contracts/{id}`, `GET /api/contracts` (auto-creates `ESCROW` account per milestone).
 - [ ] **Day 3: Ledger, Funding, and Idempotency (JDBC)**
   - `LedgerPoster`, `AccountDao`, `MilestoneDao`, `IdempotencyStore` (pure JDBC sharing `JpaTransactionManager`).
   - `DeadlockRetryAspect` + `POST /api/milestones/{id}/fund` & `cancel`.
@@ -69,3 +69,16 @@
   - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java)): **5/5 tests passed** (`jspHealthUiRendersWithJstl`, `registerCreatesUserAndWalletAccount`, `registerRejectsAdminOrArbitratorRole`, `loginRotatesSessionSetsHttpOnlyCookieAndEnforcesCsrfOnLogout`, `unauthenticatedApiRequestReturns401Json`).
 - **Next (Day 2):**
   - Implement Hibernate entities (`Contract`, `Milestone`, `Deliverable`, etc.), `MilestoneStatus`, `TransitionPolicy`, and contract/milestone endpoints (`POST /api/contracts`, `/accept`, `/milestones`, `GET /api/contracts/{id}`) with automatic `ESCROW` account creation per milestone.
+
+### Day 2: Contracts and Milestones (Completed)
+- **Domain & Repositories:**
+  - [Contract.java](src/main/java/com/example/escrow/domain/Contract.java), [ContractStatus.java](src/main/java/com/example/escrow/domain/ContractStatus.java), [ContractRepository.java](src/main/java/com/example/escrow/domain/ContractRepository.java).
+  - [Milestone.java](src/main/java/com/example/escrow/domain/Milestone.java), [MilestoneStatus.java](src/main/java/com/example/escrow/domain/MilestoneStatus.java), [MilestoneRepository.java](src/main/java/com/example/escrow/domain/MilestoneRepository.java).
+  - [TransitionPolicy.java](src/main/java/com/example/escrow/domain/TransitionPolicy.java): contract & milestone state transition rules and terminal status check.
+- **Service & REST API:**
+  - [ContractService.java](src/main/java/com/example/escrow/service/ContractService.java): `createContract` (client-only, freelancer role & non-self validation, starts `DRAFT`), `acceptContract` (assigned freelancer only, `DRAFT -> ACTIVE`), `addMilestone` (contract client only, sequential `seq`, `amountPaise > 0`, atomic `ESCROW` row creation in `accounts`), `getContract` (parties/arbitrator/admin only, ordered milestones), `listContracts` (party-scoped or all for admin/arbitrator).
+  - [ContractController.java](src/main/java/com/example/escrow/web/ContractController.java): `POST /api/contracts`, `POST /api/contracts/{id}/accept`, `POST /api/contracts/{id}/milestones`, `GET /api/contracts/{id}`, `GET /api/contracts`.
+- **Verification:**
+  - Ran `.\mvnw.cmd test` ([AuthIntegrationTest.java](src/test/java/com/example/escrow/AuthIntegrationTest.java) + [ContractIntegrationTest.java](src/test/java/com/example/escrow/ContractIntegrationTest.java)): **7/7 tests passed** (happy path with `ESCROW` account creation + 403/409/422 negative cases).
+- **Next (Day 3):**
+  - Implement `LedgerPoster`, `AccountDao`, `MilestoneDao`, `IdempotencyStore` (pure JDBC sharing `JpaTransactionManager`), `DeadlockRetryAspect`, and `POST /api/milestones/{id}/fund` & `cancel`.
