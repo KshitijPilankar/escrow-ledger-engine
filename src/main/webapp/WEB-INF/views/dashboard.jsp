@@ -1,12 +1,21 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<c:set var="pageTitle" value="Dashboard" />
+<c:set var="activePage" value="dashboard" />
 <%@ include file="fragments/header.jspf" %>
 
-<main class="page">
+<main id="main-content" class="page" data-workspace="<c:out value='${currentUserRole}'/> Workspace">
     <div class="page-header">
         <div>
-            <h1 class="page-title"><c:out value="${currentUserRole}" /> Workspace</h1>
+            <h1 class="page-title">Your workspace</h1>
             <p class="page-subtitle">
-                Signed in as <c:out value="${currentUserName}" /> (<c:out value="${currentUserEmail}" />)
+                Signed in as <c:out value="${currentUserName}" /> &middot;
+                <c:choose>
+                    <c:when test="${currentUserRole eq 'CLIENT'}">Client</c:when>
+                    <c:when test="${currentUserRole eq 'FREELANCER'}">Freelancer</c:when>
+                    <c:when test="${currentUserRole eq 'ARBITRATOR'}">Arbitrator</c:when>
+                    <c:otherwise>Admin</c:otherwise>
+                </c:choose>
             </p>
         </div>
         <button id="refresh-dashboard-btn" type="button" class="btn btn--quiet">Refresh</button>
@@ -15,14 +24,21 @@
     <c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}">
         <div class="wallet-grid">
             <section class="panel panel--stack" aria-labelledby="wallet-balance-title">
-                <h2 id="wallet-balance-title" class="section-title">Wallet balance</h2>
-                <div id="wallet-balance-card" class="money money--lg"><span class="skeleton"></span></div>
-                <p class="section-note">Settled funds are credited to your internal INR wallet.</p>
+                <div class="kpi">
+                    <h2 id="wallet-balance-title" class="kpi__label">Wallet balance</h2>
+                    <p id="wallet-balance-card" class="kpi__value money money--lg"><span class="skeleton"></span></p>
+                    <p class="kpi__note">
+                        <c:choose>
+                            <c:when test="${currentUserRole eq 'CLIENT'}">Refunds are returned here. Locking a milestone is paid through the payment gateway, not from this balance.</c:when>
+                            <c:otherwise>Released payments land here.</c:otherwise>
+                        </c:choose>
+                    </p>
+                </div>
             </section>
             <section class="panel panel--stack" aria-labelledby="wallet-entries-title">
                 <div class="section-head">
-                    <h2 id="wallet-entries-title" class="section-title">Recent wallet entries</h2>
-                    <span class="section-note">Append-only double-entry</span>
+                    <h2 id="wallet-entries-title" class="section-title">Recent wallet activity</h2>
+                    <button id="wallet-view-all" type="button" class="link-action" hidden>View all</button>
                 </div>
                 <div id="wallet-entries-container" class="table-wrap"></div>
             </section>
@@ -32,11 +48,12 @@
     <c:if test="${currentUserRole eq 'CLIENT'}">
         <section class="panel panel--stack" aria-labelledby="new-contract-title">
             <h2 id="new-contract-title" class="section-title">New contract</h2>
-            <form id="create-contract-form" class="form-grid form-grid--contract">
+            <form id="create-contract-form" class="form-grid form-grid--contract" data-write novalidate>
                 <div class="field">
-                    <label for="contract-freelancer-email" class="field__label">Freelancer email</label>
-                    <input id="contract-freelancer-email" class="input" type="email" required
-                           placeholder="freelancer@escrow.test">
+                    <label for="contract-freelancer-email" class="field__label">Freelancer&rsquo;s email</label>
+                    <input id="contract-freelancer-email" class="input" type="email" required autocomplete="off"
+                           placeholder="priya@example.com" aria-describedby="contract-freelancer-email-error">
+                    <p id="contract-freelancer-email-error" class="field__error" hidden></p>
                 </div>
                 <div class="field">
                     <label for="contract-title" class="field__label">Contract title</label>
@@ -45,11 +62,13 @@
                 </div>
                 <div class="field">
                     <label for="contract-review-hours" class="field__label">Review window (hours)</label>
-                    <input id="contract-review-hours" class="input" type="number" min="1" value="72" required>
+                    <input id="contract-review-hours" class="input" type="number" min="1" value="72" required
+                           aria-describedby="contract-review-hours-hint">
+                    <span id="contract-review-hours-hint" class="field__hint">How long you have to review delivered work. After that it is paid automatically.</span>
                 </div>
                 <p class="alert form-grid__full" role="alert" hidden></p>
                 <div class="form-grid__actions">
-                    <button type="submit" class="btn btn--neutral btn--lg">Create contract</button>
+                    <button type="submit" class="btn btn--primary btn--lg">Create contract</button>
                 </div>
             </form>
         </section>
@@ -69,9 +88,9 @@
         <section class="panel panel--stack panel--demo" aria-labelledby="demo-title">
             <div class="section-head">
                 <h2 id="demo-title" class="section-title">Demo fast-forward</h2>
-                <span class="demo-tag">DEV ONLY</span>
+                <span class="demo-tag">Dev only</span>
             </div>
-            <p class="section-note">Expire a deadline to show auto-release or overdue reclaim.</p>
+            <p class="section-note">Skip ahead in time to show automatic payment or an overdue take-back.</p>
             <div id="admin-fastforward-container" class="list"></div>
         </section>
     </c:if>

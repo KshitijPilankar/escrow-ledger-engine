@@ -6,14 +6,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Milestone Escrow - Health</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/tokens.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/components.css">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-6">
-<div class="bg-slate-900 border border-slate-800 rounded-xl p-8 max-w-md w-full shadow-lg">
-    <h1 class="text-xl font-semibold text-emerald-400 mb-2">System Health</h1>
-    <p class="text-slate-300 text-sm">
-        <c:out value="${statusMessage}" />
-    </p>
-</div>
+<body>
+<main class="auth">
+    <div class="auth__column">
+        <div class="panel panel--stack">
+            <div class="section-head">
+                <h1 class="section-title">System health</h1>
+                <span class="demo-tag">DEV SMOKE PAGE</span>
+            </div>
+            <p class="page-subtitle"><c:out value="${statusMessage}" /></p>
+        </div>
+    </div>
+</main>
 </body>
 </html>

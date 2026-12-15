@@ -1,0 +1,31 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- FlowSteps: Lock, Deliver, Release. Static; the same words the app uses on its buttons and stepper. --%>
+<ol class="flow-steps" aria-label="How it works">
+    <li class="flow-step">
+        <span class="flow-step__node" aria-hidden="true">1</span>
+        <div class="flow-step__card">
+            <h3 class="flow-step__verb">Lock</h3>
+            <p class="tag">Client</p>
+            <p class="flow-step__text">The client locks the milestone amount in escrow.</p>
+            <p class="flow-step__next"><span class="flow-step__next-label">What happens next?</span> The freelancer sees the money is safe and starts work.</p>
+        </div>
+    </li>
+    <li class="flow-step">
+        <span class="flow-step__node" aria-hidden="true">2</span>
+        <div class="flow-step__card">
+            <h3 class="flow-step__verb">Deliver</h3>
+            <p class="tag">Freelancer</p>
+            <p class="flow-step__text">The freelancer uploads the work.</p>
+            <p class="flow-step__next"><span class="flow-step__next-label">What happens next?</span> The client has a review window to approve, ask for changes, or raise a dispute.</p>
+        </div>
+    </li>
+    <li class="flow-step">
+        <span class="flow-step__node" aria-hidden="true">3</span>
+        <div class="flow-step__card">
+            <h3 class="flow-step__verb">Release</h3>
+            <p class="tag">Client, timer or arbitrator</p>
+            <p class="flow-step__text">The money moves to the freelancer.</p>
+            <p class="flow-step__next"><span class="flow-step__next-label">What happens next?</span> Both sides get a receipt in the ledger.</p>
+        </div>
+    </li>
+</ol>

@@ -119,7 +119,7 @@ Ideal, empty (with next action), loading skeleton, messy data (long names, huge 
 | Notification | `EscrowApi.toast(message, 'success' \| 'error' \| 'info')` |
 | Status | `EscrowApi.statusBadge(status)` |
 
-Preset dialogs call the API themselves and resolve `{ confirmed }`; the caller only refreshes its data. New in Stage 3 (not built yet): `EscrowUi.stepper(status)`, `EscrowApi.formatWhen(iso)` (local, human), `EscrowApi.nameBook()` (id to name), dev role switcher.
+Preset dialogs call the API themselves and resolve `{ confirmed }`; the caller only refreshes its data. Built in Stage 3: `EscrowUi.stepper` / `stepperHtml`, `nextCue`, `contractProgressHtml`, `statTileHtml`, `healthBanner`, `filterChips`, `switchControl`, `disclosureHtml`, `radioCard`, `initMediaFrames`, session guard (`showSessionChanged`, `publishSession`) and offline bar in `ui.js`; `EscrowApi.formatWhen` (local, human), `EscrowApi.nameBook` (id to name, never a raw id) in `api.js`; fragments `password-field`, `media-frame`, `flow-steps`, `dev-role-switcher` (dev profile only); component CSS in `static/css/components.css`. Every primitive is shown in every state at `/dev/ui-kit`.
 
 ## Request behaviour (`api.js`)
 
@@ -172,14 +172,14 @@ Hairline borders (1.21:1 and 1.43:1) are decorative and exempt. Where a boundary
 
 Values tuned during the gate: `--ink-500` (muted text) and `--ink-400` (control border) were darkened once after the first run failed two pairs (muted on surface-3 at 4.39, control border on canvas at 2.96).
 
-## Downstream migration list (Stage 3 and 4, not done yet)
+## Downstream migration list (Stage 3 and 4, done)
 
-Raw colour literals still outside `tokens.css` (from `check_contrast.py --raw-hex`):
+All raw colour literals outside `tokens.css` are gone (`check_contrast.py --raw-hex` lists none).
 
-| File | What |
+| File | What changed |
 |---|---|
-| `fragments/header.jspf` | `class="dark"` on `<html>`; favicon uses dark-theme hex |
-| `static/js/tailwind-fallback.js` | Hex in the offline fallback |
-| `health-ui.jsp` | `slate-*` classes and hex (dev smoke page) |
+| `fragments/header.jspf` | `class="dark"` removed. The favicon keeps two literal colours inside a data URI, as a favicon cannot read CSS variables; they are not flagged by the scanner and are commented |
+| `static/js/tailwind-fallback.js` | The vendored hex palette was replaced by a small first-party shim. The reset it used to provide now lives in `tokens.css`, so the page looks the same online and offline |
+| `health-ui.jsp` | Rewritten on tokens |
 
-Component CSS that still assumes the old dark look and must be reviewed in Stage 3: `.input` fills with `--color-canvas` (switch to surface-1), `.panel` has no `--shadow-card` use on the nav, `.btn--primary` does not exist yet, `.segmented`, `.toast` and `.dialog` need `--shadow-floating` and `--shadow-overlay`, and the new stepper, dev switcher and landing blocks do not exist yet.
+Component CSS reviewed: `.input` fills with surface-1, the nav uses `--shadow-card`, `.btn--primary` exists, `.segmented`, `.toast` and `.dialog` use the floating and overlay shadows.

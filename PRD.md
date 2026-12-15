@@ -1,6 +1,6 @@
 # PRD: Milestone Escrow (UI redesign, Stages 1 and 2)
 
-Status: **Stages 1 and 2 approved 2026-12-16.** Written 2026-12-15. Scope is the user interface only. The ledger, concurrency, services and all 30 tests are fixed (see "Hard constraints").
+Status: **Stages 1 and 2 approved 2026-12-16. Stages 3 and 4 built 2026-12-16; Stages 5 and 6 pending.** Written 2026-12-15. Scope is the user interface only. The ledger, concurrency, services and all 30 tests are fixed (see "Hard constraints").
 
 Companion documents: [`docs/screens/landing.md`](docs/screens/landing.md), [`auth.md`](docs/screens/auth.md), [`dashboard.md`](docs/screens/dashboard.md), [`inspector.md`](docs/screens/inspector.md), [`docs/DESIGN_REFS.md`](docs/DESIGN_REFS.md), [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
 
@@ -212,8 +212,8 @@ Name resolution needs no Java change: `GET /api/contracts` already returns `clie
 |---|---|---|
 | 1 | This PRD and the four screen specs | **Approved 2026-12-16** |
 | 2 | `DESIGN_REFS.md`, `DESIGN_SYSTEM.md`, `tokens.css`, contrast report | **Approved 2026-12-16** |
-| 3 | Components, showroom, component audit | Not started |
-| 4 | Screen assembly | Not started |
+| 3 | Components, showroom, component audit | Built. `/dev/ui-kit` (dev profile only) shows every primitive in every state. `check_contrast.py --raw-hex` reports 0 failures and no raw literals. |
+| 4 | Screen assembly | Built: landing, auth, dashboard, inspector. 30 of 30 tests pass unmodified. Checked in a browser at 1440 and 390 wide on the dev profile; the Stage 6 gate scores have not been run. |
 | 5 | Motion pass | Not started |
 | 6 | Reviewer gate | Not started |
 

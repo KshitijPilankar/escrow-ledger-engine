@@ -1,0 +1,9 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%-- MediaFrame: a reserved 16:9 box. No play icon, not focusable, not a button until a video exists.
+     Set video_src (a local file) with c:set to swap in a real <video controls>; never autoplay. --%>
+<figure class="media-frame" data-video-slot role="img"
+        aria-label="Placeholder for the Milestone Escrow launch video"
+        <c:if test="${not empty video_src}">data-video-src="<c:out value='${video_src}'/>"</c:if>>
+    <figcaption class="media-frame__caption">Launch video coming soon</figcaption>
+</figure>

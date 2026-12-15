@@ -1,8 +1,12 @@
 <%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <footer class="app-footer">
-    Simulated payment gateway &middot; Amounts in INR &middot; Times shown in UTC
+    Simulated payment gateway &middot; Amounts in INR &middot; Times shown in your local time
 </footer>
 <script src="${pageContext.request.contextPath}/js/api.js"></script>
 <script src="${pageContext.request.contextPath}/js/ui.js"></script>
+<c:if test="${isDevProfile}">
+    <script src="${pageContext.request.contextPath}/js/dev-switcher.js"></script>
+</c:if>
 </body>
 </html>

@@ -1,3 +1,7 @@
+/*
+ * EscrowApi: requests, formatting, status badges, toasts and the name book.
+ * No business logic. User data only ever goes into the page through textContent or escapeHtml.
+ */
 (function () {
     'use strict';
 
@@ -9,10 +13,29 @@
     const contextPath = meta('context-path') || '';
     const userId = meta('user-id') ? Number(meta('user-id')) : null;
     const userRole = meta('user-role') || '';
+    const userName = meta('user-name') || '';
+    const userEmail = meta('user-email') || '';
     const isDevProfile = meta('dev-profile') === 'true';
+
+    const ROLE_LABELS = { CLIENT: 'Client', FREELANCER: 'Freelancer', ARBITRATOR: 'Arbitrator', ADMIN: 'Admin' };
+
+    function roleLabel(role) {
+        return ROLE_LABELS[role] || 'Member';
+    }
 
     function getCsrfToken() {
         return meta('csrf-token') || '';
+    }
+
+    /** After a sign-in in this tab the old token is dead; the page keeps working with the new one. */
+    function setCsrfToken(token) {
+        let tag = document.querySelector('meta[name="csrf-token"]');
+        if (!tag) {
+            tag = document.createElement('meta');
+            tag.setAttribute('name', 'csrf-token');
+            document.head.appendChild(tag);
+        }
+        tag.setAttribute('content', token || '');
     }
 
     function uuid() {
@@ -37,6 +60,8 @@
             .replace(/'/g, '&#39;');
     }
 
+    /* ---- money ---- */
+
     const inrFormatter = new Intl.NumberFormat('en-IN', {
         style: 'currency',
         currency: 'INR',
@@ -49,14 +74,69 @@
         return inrFormatter.format(num / 100);
     }
 
-    function formatDate(iso) {
-        if (!iso) return '—';
-        const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) return String(iso);
-        return d.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    /* ---- time: always the viewer's own zone, never raw UTC ---- */
+
+    const clockFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const clockSecondsFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+    const dayFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+    const dayYearFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const fullFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+
+    /** "2:02 pm": newer ICU builds put a narrow no-break space before am/pm and upper-case it. */
+    function tidyClock(text) {
+        return text.replace(/[  ]/g, ' ').replace(/\s([AP])M$/i, (_, letter) => ` ${letter.toLowerCase()}m`);
     }
 
-    // 12x12 stroke icons, one shape per state so colour is never the only cue.
+    function toDate(iso) {
+        if (!iso) return null;
+        const d = iso instanceof Date ? iso : new Date(iso);
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function startOfDay(d) {
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    }
+
+    /** Today, 2:02 pm / Yesterday, 4:10 pm / Tomorrow, 9:00 am / 14 Dec, 3:20 pm (year added when it is not this year). */
+    function formatWhen(iso, now) {
+        const d = toDate(iso);
+        if (!d) return '—';
+        const ref = now || new Date();
+        const days = Math.round((startOfDay(d) - startOfDay(ref)) / 86400000);
+        const clock = tidyClock(clockFormat.format(d));
+        if (days === 0) return `Today, ${clock}`;
+        if (days === -1) return `Yesterday, ${clock}`;
+        if (days === 1) return `Tomorrow, ${clock}`;
+        const day = d.getFullYear() === ref.getFullYear() ? dayFormat.format(d) : dayYearFormat.format(d);
+        return `${day}, ${clock}`;
+    }
+
+    /** The full local date and time, for a title attribute. */
+    function formatWhenFull(iso) {
+        const d = toDate(iso);
+        return d ? tidyClock(fullFormat.format(d)) : '';
+    }
+
+    /** "2:02:11 pm" in the viewer's zone. */
+    function formatClock(date) {
+        return tidyClock(clockSecondsFormat.format(toDate(date) || new Date()));
+    }
+
+    /** A <time> element as an HTML string: human text, full value in the tooltip. */
+    function whenHtml(iso) {
+        const d = toDate(iso);
+        if (!d) return '—';
+        return `<time datetime="${escapeHtml(d.toISOString())}" title="${escapeHtml(formatWhenFull(d))}">${escapeHtml(formatWhen(d))}</time>`;
+    }
+
+    /** Kept for older callers; now the same human, local text. */
+    function formatDate(iso) {
+        return formatWhen(iso);
+    }
+
+    /* ---- icons and status badges ---- */
+
+    // 16x16 stroke icons, one shape per state so colour is never the only cue.
     const ICON_PATHS = {
         clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
         lock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
@@ -67,7 +147,12 @@
         x: '<path d="M4 4l8 8M12 4l-8 8"/>',
         draft: '<path d="M4 2h5.5L12.5 5v9H4z"/><path d="M9 2v3.5h3.5"/>',
         play: '<circle cx="8" cy="8" r="6"/><path d="M6.75 5.75L10.5 8l-3.75 2.25z"/>',
-        info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.25V11M8 5v.01"/>'
+        info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.25V11M8 5v.01"/>',
+        eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+        'eye-off': '<path d="M2 2l12 12"/><path d="M6.3 3.9A6.4 6.4 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-2 2.5M9.7 12.1A6.4 6.4 0 0 1 8 12.5C4 12.5 1.5 8 1.5 8a11 11 0 0 1 2.4-2.9"/><path d="M6.6 6.6a2 2 0 0 0 2.8 2.8"/>',
+        pause: '<circle cx="8" cy="8" r="6"/><path d="M6.5 5.75v4.5M9.5 5.75v4.5"/>',
+        wifi: '<path d="M2 6.5a9 9 0 0 1 12 0M4 9a6 6 0 0 1 8 0M6.2 11.4a3 3 0 0 1 3.6 0"/><path d="M8 13.5v.01"/>',
+        refresh: '<path d="M13 4v3.5H9.5"/><path d="M13 7.5A5 5 0 1 0 12 11"/>'
     };
 
     function icon(name, className) {
@@ -80,7 +165,7 @@
         DRAFT: ['Draft', 'draft'],
         ACTIVE: ['Active', 'play'],
         COMPLETED: ['Completed', 'check'],
-        PENDING_FUNDING: ['Pending funding', 'clock'],
+        PENDING_FUNDING: ['Pending', 'clock'],
         FUNDED: ['Funded', 'lock'],
         SUBMITTED: ['Submitted', 'inbox'],
         RELEASED: ['Released', 'check'],
@@ -91,12 +176,20 @@
         RESOLVED: ['Resolved', 'check']
     };
 
-    function statusBadge(status) {
-        const meta = STATUS_META[status];
-        const label = meta ? meta[0] : status;
-        const modifier = meta ? ` pill--${status.toLowerCase().replace(/_/g, '-')}` : '';
-        return `<span class="pill${modifier}" data-status="${escapeHtml(status)}">${meta ? icon(meta[1]) : ''}${escapeHtml(label)}</span>`;
+    function statusLabel(status) {
+        const found = STATUS_META[status];
+        if (found) return found[0];
+        // An unknown code never reaches the screen as a raw constant.
+        return String(status || '').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
     }
+
+    function statusBadge(status) {
+        const found = STATUS_META[status];
+        const modifier = found ? ` pill--${String(status).toLowerCase().replace(/_/g, '-')}` : '';
+        return `<span class="pill${modifier}" data-status="${escapeHtml(status)}">${found ? icon(found[1]) : ''}${escapeHtml(statusLabel(status))}</span>`;
+    }
+
+    /* ---- toasts ---- */
 
     const MAX_TOASTS = 4;
 
@@ -148,9 +241,48 @@
         el.restartTimer();
     }
 
+    /* ---- requests ---- */
+
+    /** Plain-language replacements for the stable server codes. Validation messages pass through. */
+    const FRIENDLY = {
+        CSRF_INVALID: 'Your session changed in another tab. Reload this page to continue.',
+        INVALID_TRANSITION: 'This milestone changed while you were looking. We refreshed it. Check its new status and try again.',
+        REVIEW_WINDOW_EXPIRED: 'The review window has closed. The payment will be released automatically.',
+        MAX_REVISIONS_REACHED: 'You have used both change requests. You can approve or raise a dispute.',
+        FORBIDDEN: 'Your account cannot do this.',
+        SELF_CONTRACT: 'You cannot create a contract with yourself. Use the freelancer’s own email.',
+        FREELANCER_NOT_FOUND: 'We could not find a freelancer with that email. Check the address, or ask them to create an account first.',
+        INVALID_FREELANCER: 'That email belongs to an account that is not a freelancer.',
+        INVALID_AMOUNT: 'Enter an amount greater than ₹0.00.',
+        FILE_TOO_LARGE: 'That file is over 10 MB. Choose a smaller one or compress it.',
+        INVALID_FILE: 'We could not read that file. Choose a different one.',
+        DISPUTE_ALREADY_OPEN: 'A dispute is already open for this milestone.',
+        DISPUTE_ALREADY_RESOLVED: 'This dispute has already been decided.',
+        INVALID_CREDENTIALS: 'The email or password is not right. Check both and try again.',
+        EMAIL_EXISTS: 'An account with this email already exists. Sign in instead.',
+        UNAUTHORIZED: 'Your session has ended. Sign in again to continue.',
+        IDEMPOTENCY_IN_PROGRESS: 'That is already being processed. Give it a moment.',
+        NETWORK_ERROR: 'We could not reach the server. Nothing was changed. Try again.'
+    };
+
+    function friendlyMessage(status, code, serverMessage) {
+        if (FRIENDLY[code]) return FRIENDLY[code];
+        if (code === 'GRACE_PERIOD_ACTIVE') return serverMessage || 'The grace period is still running.';
+        if (code === 'VALIDATION_ERROR' || code === 'INVALID_INPUT') return serverMessage || 'Check the highlighted details and try again.';
+        if (/_NOT_FOUND$/.test(code) || code === 'NOT_FOUND') return 'We could not find that. It may have been removed. Refresh the page.';
+        if (status >= 500) return 'Something went wrong on our side. Nothing was changed. Try again in a moment.';
+        return serverMessage || 'Something went wrong. Try again.';
+    }
+
     const inFlight = new Map();
     let pendingWrites = 0;
     let sessionExpired = false;
+    let writeLock = '';
+
+    /** While a write is locked (session changed, offline) requests are refused with the reason. */
+    function lockWrites(reason) {
+        writeLock = reason || '';
+    }
 
     function setPending(delta) {
         pendingWrites += delta;
@@ -178,6 +310,9 @@
         if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
             return send(path, method, opts);
         }
+        if (writeLock && !path.startsWith('/api/auth/')) {
+            return Promise.reject({ status: 0, code: 'WRITES_LOCKED', message: writeLock });
+        }
 
         const signature = `${method} ${path} ${bodySignature(opts.body)}`;
         if (inFlight.has(signature)) return inFlight.get(signature);
@@ -189,6 +324,10 @@
         });
         inFlight.set(signature, promise);
         return promise;
+    }
+
+    function announce(name, detail) {
+        window.dispatchEvent(new CustomEvent(name, { detail }));
     }
 
     async function send(path, method, opts) {
@@ -227,12 +366,14 @@
             res = await fetch(`${contextPath}${path}`, fetchOpts);
             text = await res.text();
         } catch (_) {
+            announce('escrow:network', { ok: false });
             throw {
                 status: 0,
                 code: 'NETWORK_ERROR',
-                message: 'Could not reach the server. Check the connection and try again.'
+                message: FRIENDLY.NETWORK_ERROR
             };
         }
+        announce('escrow:network', { ok: true });
 
         let data = null;
         if (text) {
@@ -244,14 +385,20 @@
         }
 
         if (!res.ok) {
+            const code = (data && data.code) ? data.code : `HTTP_${res.status}`;
+            const serverMessage = (data && data.message) ? data.message : '';
             const err = {
                 status: res.status,
-                code: (data && data.code) ? data.code : `HTTP_${res.status}`,
-                message: (data && data.message) ? data.message : (res.statusText || 'Request failed')
+                code,
+                serverMessage,
+                message: friendlyMessage(res.status, code, serverMessage)
             };
+            if (code === 'CSRF_INVALID') {
+                announce('escrow:session-changed', { reason: 'csrf' });
+            }
             if (res.status === 401 && userId && !path.startsWith('/api/auth/') && !sessionExpired) {
                 sessionExpired = true;
-                toast('Your session has expired. Redirecting to sign in.', 'error');
+                toast('Your session has ended. Taking you to sign in.', 'error');
                 setTimeout(() => { window.location.href = `${contextPath}/login`; }, 1500);
             }
             throw err;
@@ -271,6 +418,105 @@
         }
     }
 
+    /* ---- name book: ids in, names out. A number never reaches the screen. ---- */
+
+    const nameBook = (function () {
+        const users = new Map();
+        const contracts = new Map();
+        const milestones = new Map();
+        const detailed = new Set();
+        let loading = null;
+        let lastLoad = 0;
+
+        if (userId && userName) users.set(userId, userName);
+
+        async function mapLimit(items, limit, task) {
+            let index = 0;
+            const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+                while (index < items.length) {
+                    const item = items[index];
+                    index += 1;
+                    await task(item);
+                }
+            });
+            await Promise.all(workers);
+        }
+
+        /** Reads GET /api/contracts; with details, also each contract's milestones (cached once per contract). */
+        function load(options) {
+            const wantDetails = Boolean(options && options.details);
+            if (loading) return wantDetails ? loading.then(() => load(options)) : loading;
+            loading = (async () => {
+                try {
+                    const summaries = await request('/api/contracts');
+                    summaries.forEach(c => {
+                        users.set(c.clientId, c.clientName);
+                        users.set(c.freelancerId, c.freelancerName);
+                        contracts.set(c.id, { id: c.id, title: c.title, clientId: c.clientId, freelancerId: c.freelancerId });
+                    });
+                    if (wantDetails) {
+                        const todo = summaries.filter(c => !detailed.has(c.id) || (options && options.force));
+                        await mapLimit(todo, 6, async c => {
+                            const detail = await request(`/api/contracts/${c.id}`);
+                            detail.milestones.forEach(m => milestones.set(m.id, { title: m.title, contractId: c.id }));
+                            detailed.add(c.id);
+                        });
+                    }
+                    lastLoad = Date.now();
+                } finally {
+                    loading = null;
+                }
+            })();
+            return loading;
+        }
+
+        return {
+            load,
+            lastLoad: () => lastLoad,
+            /** Name for a user id: "You", a real name, or a role word. Never a number. */
+            user(id, fallback) {
+                if (id === null || id === undefined) return fallback || 'Platform';
+                if (userId && Number(id) === userId) return 'You';
+                return users.get(Number(id)) || fallback || 'Another member';
+            },
+            /** Same as user() but never "You"; for sentences that name a person. */
+            person(id, fallback) {
+                const name = users.get(Number(id));
+                return name || fallback || 'Another member';
+            },
+            hasUser: id => users.has(Number(id)),
+            contract(id) {
+                const c = contracts.get(Number(id));
+                return c ? c.title : '';
+            },
+            contractRecord: id => contracts.get(Number(id)) || null,
+            milestone(id) {
+                const m = milestones.get(Number(id));
+                return m ? m.title : '';
+            },
+            milestoneRecord: id => milestones.get(Number(id)) || null,
+            addMilestone(id, title, contractId) {
+                if (id !== undefined && id !== null && title) {
+                    milestones.set(Number(id), { title, contractId: contractId === undefined ? null : Number(contractId) });
+                }
+            },
+            addUser(id, name) {
+                if (id !== undefined && id !== null && name) users.set(Number(id), name);
+            },
+            addContract(c) {
+                if (!c) return;
+                contracts.set(Number(c.id), { id: Number(c.id), title: c.title, clientId: c.clientId, freelancerId: c.freelancerId });
+                if (c.clientId) users.set(Number(c.clientId), c.clientName);
+                if (c.freelancerId) users.set(Number(c.freelancerId), c.freelancerName);
+            }
+        };
+    })();
+
+    function firstName(fullName) {
+        const first = String(fullName || '').trim().split(/\s+/)[0];
+        return first || 'them';
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         const main = document.querySelector('main');
         if (main && !main.id) {
@@ -283,9 +529,10 @@
             logoutBtn.addEventListener('click', async () => {
                 try {
                     await request('/api/auth/logout', { method: 'POST', idempotent: false });
+                    announce('escrow:signed-out', {});
                     window.location.href = `${contextPath}/login`;
                 } catch (err) {
-                    toast(err.message || 'Logout failed', 'error');
+                    toast(err.message || 'Sign out failed. Try again.', 'error');
                 }
             });
         }
@@ -298,15 +545,28 @@
         contextPath,
         userId,
         userRole,
+        userName,
+        userEmail,
         isDevProfile,
+        roleLabel,
         uuid,
         escapeHtml,
         formatInr,
         formatDate,
+        formatWhen,
+        formatWhenFull,
+        formatClock,
+        whenHtml,
         icon,
+        statusLabel,
         statusBadge,
         toast,
         request,
-        refreshNavWallet
+        lockWrites,
+        refreshNavWallet,
+        getCsrfToken,
+        setCsrfToken,
+        nameBook,
+        firstName
     };
 })();

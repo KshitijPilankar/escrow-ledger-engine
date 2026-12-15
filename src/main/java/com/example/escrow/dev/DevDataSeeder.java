@@ -20,8 +20,8 @@ public class DevDataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         authService.seedUserIfMissing("admin@escrow.test", "Admin@1234", "Platform Admin", UserRole.ADMIN);
-        authService.seedUserIfMissing("arbitrator@escrow.test", "Arbitrator@1234", "Lead Arbitrator", UserRole.ARBITRATOR);
-        authService.seedUserIfMissing("client@escrow.test", "Client@1234", "Demo Client", UserRole.CLIENT);
-        authService.seedUserIfMissing("freelancer@escrow.test", "Freelancer@1234", "Demo Freelancer", UserRole.FREELANCER);
+        authService.seedUserIfMissing("arbitrator@escrow.test", "Arbitrator@1234", "Rohan Kulkarni", UserRole.ARBITRATOR);
+        authService.seedUserIfMissing("client@escrow.test", "Client@1234", "Aarav Mehta", UserRole.CLIENT);
+        authService.seedUserIfMissing("freelancer@escrow.test", "Freelancer@1234", "Priya Nair", UserRole.FREELANCER);
     }
 }

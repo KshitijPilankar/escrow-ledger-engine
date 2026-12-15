@@ -1,11 +1,17 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title><c:out value="${pageTitle != null ? pageTitle : 'Milestone Escrow'}" /> — Milestone Escrow</title>
+    <title><c:choose>
+        <c:when test="${not empty pageFullTitle}"><c:out value="${pageFullTitle}" /></c:when>
+        <c:otherwise><c:out value="${pageTitle != null ? pageTitle : 'Milestone Escrow'}" /> &mdash; Milestone Escrow</c:otherwise>
+    </c:choose></title>
+    <c:if test="${not empty pageDescription}">
+        <meta name="description" content="<c:out value='${pageDescription}'/>">
+    </c:if>
     <meta name="context-path" content="<c:out value='${pageContext.request.contextPath}'/>">
     <c:if test="${not empty csrfToken}">
         <meta name="csrf-token" content="<c:out value='${csrfToken}'/>">
@@ -13,19 +19,27 @@
     <c:if test="${not empty currentUserId}">
         <meta name="user-id" content="<c:out value='${currentUserId}'/>">
         <meta name="user-role" content="<c:out value='${currentUserRole}'/>">
+        <meta name="user-name" content="<c:out value='${currentUserName}'/>">
+        <meta name="user-email" content="<c:out value='${currentUserEmail}'/>">
     </c:if>
-    <%-- Inline icon: stops the browser requesting /favicon.ico, which would 404 and log a console error. --%>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23182030'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='13' font-weight='700' text-anchor='middle' fill='%23e6edf7'%3EME%3C/text%3E%3C/svg%3E">
-    <meta name="dev-profile"content="<c:out value='${isDevProfile ? "true" : "false"}'/>">
-    <%-- Before Tailwind, so the cascade layer order is declared first. --%>
+    <%-- Inline icon: stops the browser requesting /favicon.ico, which would 404 and log a console error.
+         A favicon cannot read CSS variables, so its two colours are copied from --brand-600 and --ink-0. --%>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23315eff'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='13' font-weight='700' text-anchor='middle' fill='%23ffffff'%3EME%3C/text%3E%3C/svg%3E">
+    <meta name="dev-profile" content="<c:out value='${isDevProfile ? "true" : "false"}'/>">
+    <%-- Before Tailwind, so the cascade layer order is declared first. Pages are styled by these two files alone. --%>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/tokens.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/components.css">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"
             onerror="var s=document.createElement('script');s.src='${pageContext.request.contextPath}/js/tailwind-fallback.js';document.head.appendChild(s);"></script>
 </head>
-<body class="min-h-screen antialiased flex flex-col">
+<body<c:if test="${isDevProfile}"> data-dev="true"</c:if>>
 
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div id="progress-bar" class="progress-bar" aria-hidden="true"></div>
+
+<c:if test="${isDevProfile}">
+    <%@ include file="dev-role-switcher.jspf" %>
+</c:if>
 
 <c:if test="${not empty currentUserId}">
     <nav class="app-nav" aria-label="Main">
@@ -49,21 +63,25 @@
                 <c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}">
                     <div id="nav-wallet-pill" class="wallet-chip">
                         <span>Wallet</span>
-                        <span id="nav-wallet-balance" class="money">&#8212;</span>
+                        <span id="nav-wallet-balance" class="money">&mdash;</span>
                     </div>
                 </c:if>
 
-                <div class="app-user">
+                <div class="app-user" title="<c:out value='${currentUserEmail}'/>">
                     <span class="app-user__name"><c:out value="${currentUserName}" /></span>
-                    <span class="app-user__email"><c:out value="${currentUserEmail}" /></span>
+                    <span class="app-user__email"><c:choose>
+                        <c:when test="${currentUserRole eq 'CLIENT'}">Client</c:when>
+                        <c:when test="${currentUserRole eq 'FREELANCER'}">Freelancer</c:when>
+                        <c:when test="${currentUserRole eq 'ARBITRATOR'}">Arbitrator</c:when>
+                        <c:otherwise>Admin</c:otherwise>
+                    </c:choose></span>
                 </div>
 
-                <span class="role-chip"><c:out value="${currentUserRole}" /></span>
-
-                <button id="nav-logout-btn" type="button" class="btn btn--quiet">Logout</button>
+                <button id="nav-logout-btn" type="button" class="btn btn--quiet">Sign out</button>
             </div>
         </div>
     </nav>
 </c:if>
 
+<div id="status-region" class="status-region" aria-live="polite"></div>
 <div id="toast-container" class="toast-region" role="region" aria-label="Notifications" aria-live="polite"></div>

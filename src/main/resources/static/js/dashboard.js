@@ -1,18 +1,27 @@
+/*
+ * Dashboard: wallet, contracts and milestones, the arbitrator queue and the dev fast-forward list.
+ * Built only from EscrowUi primitives (Stepper, NextCue, ContractProgress, dialogs) and docs/screens/dashboard.md.
+ * Nothing here shows an id, a raw status code or a UTC time: names come from the contracts the API returns.
+ */
 document.addEventListener('DOMContentLoaded', () => {
     const api = window.EscrowApi;
     const ui = window.EscrowUi;
     const role = api.userRole;
+    const book = api.nameBook;
 
     const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
     const GRACE_MS = 48 * 60 * 60 * 1000;
     const MAX_REVISIONS = 2;
+    const COLLAPSE_AFTER = 6;
+    const DONE = new Set(['RELEASED', 'REFUNDED', 'CANCELLED']);
 
     const esc = api.escapeHtml;
     const money = paise => esc(api.formatInr(paise));
-    const when = iso => esc(api.formatDate(iso));
+    const first = api.firstName;
 
     let contracts = null;
     let disputes = null;
+    let walletEntries = null;
     let boundaryTimer = null;
     const milestoneIndex = new Map();
     const sequence = { wallet: 0, contracts: 0, disputes: 0 };
@@ -77,10 +86,67 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadFailed(container, title, err, retry) {
-        container.replaceChildren(ui.emptyState({ title, body: err.message, actionLabel: 'Retry', onAction: retry }));
+        container.replaceChildren(ui.emptyState({ title, body: err.message, actionLabel: 'Try again', onAction: retry }));
+    }
+
+    function skeletonCards(container, count) {
+        const nodes = [];
+        for (let i = 0; i < count; i += 1) nodes.push(ui.skeletonCard());
+        container.replaceChildren(...nodes);
     }
 
     /* ---- wallet ---- */
+
+    function walletRow(entry) {
+        const title = entry.milestoneTitle || 'a milestone';
+        const record = book.milestoneRecord(entry.milestoneId);
+        const contract = record ? book.contractRecord(record.contractId) : null;
+        const received = entry.transactionType === 'RELEASE';
+        const type = received ? 'Payment received' : 'Refund received';
+        let subject;
+        if (received) {
+            const payer = contract ? book.person(contract.clientId, '') : '';
+            subject = payer ? `Paid by ${payer} · ${title}` : `Payment for ${title}`;
+        } else {
+            subject = `Refunded · ${title}`;
+        }
+        const sign = entry.amountPaise >= 0 ? '+ ' : '− ';
+        const absolute = Math.abs(entry.amountPaise);
+        return `
+            <tr>
+                <td class="nowrap muted">${api.whenHtml(entry.createdAt)}</td>
+                <td class="strong">${esc(type)}</td>
+                <td>${esc(subject)}</td>
+                <td class="num"><span class="money ${entry.amountPaise >= 0 ? 'money--in' : 'money--out'}">${sign}${money(absolute)}</span></td>
+            </tr>`;
+    }
+
+    function walletTable(entries) {
+        return `
+            <table class="data-table data-table--stack">
+                <thead><tr><th>When</th><th>What</th><th>Details</th><th class="num">Amount</th></tr></thead>
+                <tbody>${entries.map(walletRow).join('')}</tbody>
+            </table>`;
+    }
+
+    function renderWallet() {
+        const entriesEl = document.getElementById('wallet-entries-container');
+        const viewAll = document.getElementById('wallet-view-all');
+        if (!entriesEl || !walletEntries) return;
+        if (!walletEntries.length) {
+            entriesEl.replaceChildren(ui.emptyState({
+                title: 'No wallet activity yet',
+                body: 'Entries appear when money is locked or paid.'
+            }));
+            if (viewAll) viewAll.hidden = true;
+            return;
+        }
+        entriesEl.innerHTML = walletTable(walletEntries.slice(0, 8));
+        if (viewAll) {
+            viewAll.hidden = walletEntries.length <= 8;
+            viewAll.textContent = `View all ${walletEntries.length}`;
+        }
+    }
 
     async function loadWallet() {
         const balanceEl = document.getElementById('wallet-balance-card');
@@ -94,30 +160,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 api.request('/api/wallet/entries')
             ]);
             if (mine !== sequence.wallet) return;
-            balanceEl.textContent = api.formatInr(wallet.balancePaise);
+            const text = api.formatInr(wallet.balancePaise);
+            if (balanceEl.textContent !== text) balanceEl.textContent = text;
+            // One step smaller above 14 characters; the figure never wraps.
+            balanceEl.dataset.long = String(text.length > 14);
             api.refreshNavWallet();
-
-            if (!entries.length) {
-                entriesEl.replaceChildren(ui.emptyState({
-                    title: 'No wallet entries yet',
-                    body: role === 'CLIENT'
-                        ? 'Refunds and reclaimed amounts appear here.'
-                        : 'Payments appear here when a milestone is released to you.'
-                }));
-                return;
-            }
-            const rows = entries.slice(0, 8).map(e => `
-                <tr>
-                    <td class="nowrap muted">${when(e.createdAt)}</td>
-                    <td class="strong">${esc(e.transactionType)}</td>
-                    <td>#${esc(e.milestoneId)} ${esc(e.milestoneTitle)}</td>
-                    <td class="num"><span class="money ${e.amountPaise >= 0 ? 'money--in' : 'money--out'}">${e.amountPaise >= 0 ? '+' : ''}${money(e.amountPaise)}</span></td>
-                </tr>`).join('');
-            entriesEl.innerHTML = `
-                <table class="data-table data-table--stack">
-                    <thead><tr><th>Time</th><th>Type</th><th>Milestone</th><th class="num">Amount</th></tr></thead>
-                    <tbody>${rows}</tbody>
-                </table>`;
+            walletEntries = entries;
+            renderWallet();
         } catch (err) {
             if (mine !== sequence.wallet) return;
             balanceEl.textContent = '—';
@@ -127,80 +176,75 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ---- milestones ---- */
 
-    function actionButton(action, id, label, variant, disabled) {
-        return `<button type="button" id="act-${action}-${id}" class="btn ${variant}" data-action="${action}" data-id="${id}"${disabled ? ' disabled' : ''}>${label}</button>`;
+    function actionButton(action, id, label, variant, disabled, describedBy) {
+        return `<button type="button" id="act-${action}-${id}" class="btn ${variant}" data-action="${action}" data-id="${id}" data-write`
+            + `${disabled ? ' disabled' : ''}${describedBy ? ` aria-describedby="${describedBy}"` : ''}>${esc(label)}</button>`;
     }
 
-    function note(text, waiting) {
-        return `<p class="action-note${waiting ? ' action-note--wait' : ''}">${text}</p>`;
+    function note(text, waiting, id) {
+        return `<p${id ? ` id="${id}"` : ''} class="action-note${waiting ? ' action-note--wait' : ''}">${esc(text)}</p>`;
     }
 
     function uploadForm(m) {
         return `
-            <form class="upload upload-deliverable-form" data-id="${m.id}">
+            <form class="upload upload-deliverable-form" data-id="${m.id}" data-write>
                 <label class="field__label" for="file-${m.id}">Deliverable file (up to 10 MB)</label>
                 <div class="upload__row">
                     <input id="file-${m.id}" class="file-input" type="file" name="file" required aria-describedby="file-error-${m.id}">
-                    <button type="submit" id="upload-${m.id}" class="btn btn--neutral btn--lg">Submit work</button>
+                    <button type="submit" id="upload-${m.id}" class="btn btn--primary btn--lg">Deliver work</button>
                 </div>
                 <p id="file-error-${m.id}" class="field__error" role="alert" hidden></p>
             </form>`;
     }
 
-    /** Only actions legal for this role, state and time; anything blocked says why. */
+    function isWindowClosed(m) {
+        return m.status === 'SUBMITTED' && Date.now() > Date.parse(m.reviewDeadline);
+    }
+
+    /** What the viewer can do now. Only legal actions show; anything blocked says why. */
     function milestoneActions(contract, m) {
         const buttons = [];
         const notes = [];
         let form = '';
-        const windowClosed = m.status === 'SUBMITTED' && Date.now() > Date.parse(m.reviewDeadline);
-        const closedNote = 'Review window closed, awaiting auto-release.';
+        const closed = isWindowClosed(m);
 
         if (role === 'CLIENT') {
             if (m.status === 'PENDING_FUNDING') {
                 const active = contract.status === 'ACTIVE';
-                buttons.push(actionButton('fund', m.id, 'Fund escrow', 'btn--settle btn--lg', !active));
-                buttons.push(actionButton('cancel', m.id, 'Cancel', 'btn--quiet'));
-                if (!active) notes.push(note(`You can fund once ${esc(contract.freelancerName)} accepts the contract.`, true));
+                const why = `why-fund-${m.id}`;
+                buttons.push(actionButton('fund', m.id, 'Lock funds', 'btn--settle btn--lg', !active, active ? '' : why));
+                buttons.push(actionButton('cancel', m.id, 'Cancel milestone', 'btn--quiet'));
+                if (!active) notes.push(note(`You can lock funds once ${first(contract.freelancerName)} accepts the contract.`, true, why));
             } else if (m.status === 'FUNDED') {
                 const unlocksAt = Date.parse(m.dueAt) + GRACE_MS;
                 const unlocked = Date.now() > unlocksAt;
-                buttons.push(actionButton('reclaim', m.id, 'Reclaim overdue funds',
-                    unlocked ? 'btn--danger btn--lg' : 'btn--neutral', !unlocked));
-                buttons.push(actionButton('dispute', m.id, 'Open dispute', 'btn--quiet'));
+                const why = `why-reclaim-${m.id}`;
+                buttons.push(actionButton('reclaim', m.id, 'Take the money back',
+                    unlocked ? 'btn--danger btn--lg' : 'btn--neutral', !unlocked, unlocked ? '' : why));
+                buttons.push(actionButton('dispute', m.id, 'Raise a dispute', 'btn--quiet'));
                 if (!unlocked) {
-                    notes.push(note(`Reclaim unlocks ${when(new Date(unlocksAt).toISOString())}, 48 hours after the due date.`));
+                    notes.push(note(`Unlocks ${api.formatWhen(new Date(unlocksAt))}, 48 hours after the due date.`, false, why));
                 }
             } else if (m.status === 'SUBMITTED') {
-                if (windowClosed) {
-                    notes.push(note(closedNote, true));
-                } else {
-                    const left = Math.max(MAX_REVISIONS - m.revisionCount, 0);
-                    buttons.push(actionButton('approve', m.id, 'Approve &amp; Release', 'btn--settle btn--lg'));
-                    buttons.push(actionButton('request-changes', m.id, `Request changes (${left} left)`,
-                        'btn--quiet', left === 0));
-                    buttons.push(actionButton('dispute', m.id, 'Open dispute', 'btn--quiet'));
-                    if (left === 0) notes.push(note('Both change requests are used. Approve or open a dispute.'));
-                }
+                const left = Math.max(MAX_REVISIONS - m.revisionCount, 0);
+                const whyApprove = `why-approve-${m.id}`;
+                const whyChanges = `why-changes-${m.id}`;
+                buttons.push(actionButton('approve', m.id, 'Approve and release', 'btn--settle btn--lg', closed, closed ? whyApprove : ''));
+                buttons.push(actionButton('request-changes', m.id, `Request changes (${left} left)`,
+                    'btn--quiet', closed || left === 0, closed ? whyApprove : (left === 0 ? whyChanges : '')));
+                buttons.push(actionButton('dispute', m.id, 'Raise a dispute', 'btn--quiet', closed, closed ? whyApprove : ''));
+                if (closed) notes.push(note('Review window closed, payment is automatic.', true, whyApprove));
+                else if (left === 0) notes.push(note('You have used both change requests.', false, whyChanges));
             }
         } else if (role === 'FREELANCER') {
-            if (m.status === 'PENDING_FUNDING') {
-                notes.push(note(contract.status === 'DRAFT'
-                    ? 'Accept the contract so the client can fund it.'
-                    : `Waiting for ${esc(contract.clientName)} to fund this milestone. Do not start yet.`, true));
-            } else if (m.status === 'FUNDED') {
+            if (m.status === 'FUNDED') {
                 form = uploadForm(m);
-                buttons.push(actionButton('dispute', m.id, 'Open dispute', 'btn--quiet'));
-            } else if (m.status === 'SUBMITTED') {
-                if (windowClosed) {
-                    notes.push(note(closedNote, true));
-                } else {
-                    notes.push(note(`Waiting for ${esc(contract.clientName)} to review.`, true));
-                    buttons.push(actionButton('dispute', m.id, 'Open dispute', 'btn--quiet'));
-                }
+                buttons.push(actionButton('dispute', m.id, 'Raise a dispute', 'btn--quiet'));
+            } else if (m.status === 'SUBMITTED' && !closed) {
+                buttons.push(actionButton('dispute', m.id, 'Raise a dispute', 'btn--quiet'));
             }
         }
 
-        if (m.status === 'DISPUTED') notes.push(note('Funds are held until an arbitrator decides.', true));
         if (m.latestDeliverableId) buttons.push(actionButton('deliverable', m.id, 'Deliverable details', 'btn--quiet'));
         if (m.latestDisputeStatus) buttons.push(actionButton('dispute-details', m.id, 'Dispute details', 'btn--quiet'));
 
@@ -208,27 +252,125 @@ document.addEventListener('DOMContentLoaded', () => {
         return form + bar + notes.join('');
     }
 
-    function milestoneHtml(contract, m) {
-        const deliverable = m.latestDeliverableId
-            ? `<span>Latest file: <strong>${esc(m.latestDeliverableName)}</strong> (${esc(ui.formatBytes(m.latestDeliverableSizeBytes))})</span>`
-            : '';
+    /** The "What happens next?" sentence for this viewer, in local time. */
+    function cueFor(contract, m) {
+        const amount = api.formatInr(m.amountPaise);
+        const freelancer = first(contract.freelancerName);
+        const client = first(contract.clientName);
+        const due = api.formatWhen(m.dueAt);
+        const review = api.formatWhen(m.reviewDeadline);
+        const unlock = api.formatWhen(new Date(Date.parse(m.dueAt) + GRACE_MS));
+        const overdue = Date.now() > Date.parse(m.dueAt);
+        const unlocked = Date.now() > Date.parse(m.dueAt) + GRACE_MS;
+        const revising = m.revisionCount > 0;
+        const closed = isWindowClosed(m);
+        const isClient = role === 'CLIENT';
+        const isFreelancer = role === 'FREELANCER';
+
+        switch (m.status) {
+            case 'PENDING_FUNDING':
+                if (contract.status === 'DRAFT') {
+                    if (isFreelancer) return `${client} invited you. Accept the contract to start. Nothing is locked yet.`;
+                    if (isClient) return `Waiting for ${freelancer} to accept the contract. You can add milestones while you wait.`;
+                    return `Waiting for ${freelancer} to accept the contract.`;
+                }
+                if (isClient) return `Lock ${amount} to start. ${freelancer} begins once the money is locked. You can cancel until then.`;
+                if (isFreelancer) return `Waiting for ${client} to lock ${amount}. You do not need to start yet.`;
+                return `${client} has not locked ${amount} yet.`;
+            case 'FUNDED':
+                if (isClient) {
+                    if (revising) return `${freelancer} is revising. Changes requested ${m.revisionCount} of ${MAX_REVISIONS}. New due date ${due}.`;
+                    if (unlocked) return `The grace period is over. You can take ${amount} back now, or keep waiting for ${freelancer}.`;
+                    if (overdue) return `The due date has passed. You can take the money back from ${unlock}.`;
+                    return `${amount} is locked. ${freelancer} is due to deliver by ${due}. If nothing arrives, you can take the money back from ${unlock}.`;
+                }
+                if (isFreelancer) {
+                    if (revising) return `${client} asked for changes. Revise and deliver again by ${due}.`;
+                    if (overdue) return `The due date has passed. Deliver now: ${client} can take the money back from ${unlock}.`;
+                    return `${amount} is locked for you. Deliver by ${due}.`;
+                }
+                return `${amount} is locked. ${freelancer} is due to deliver by ${due}.`;
+            case 'SUBMITTED':
+                if (isClient) {
+                    if (closed) return `The review window is closed. ${amount} will be paid to ${freelancer} automatically within a minute.`;
+                    return `Review ${freelancer}’s work by ${review}. Approve to pay ${freelancer}, ask for changes, or raise a dispute. If you do nothing, ${amount} is paid to ${freelancer} automatically at that time.`;
+                }
+                if (isFreelancer) {
+                    if (closed) return 'The review window is closed. Your payment is on its way automatically.';
+                    return `${client} is reviewing. If nothing changes, you are paid automatically on ${review}.`;
+                }
+                return `${freelancer} delivered. ${client} reviews by ${review}; after that ${amount} is paid to ${freelancer} automatically.`;
+            case 'DISPUTED':
+                return `A dispute is open. A neutral arbitrator will decide who receives ${amount}. Nothing moves until then.`;
+            case 'RELEASED':
+                if (isFreelancer) return `Done. ${amount} is now in your wallet.`;
+                return `Done. ${amount} was paid to ${freelancer}.`;
+            case 'REFUNDED':
+                if (isClient) return `${amount} was returned to your wallet.`;
+                return `The milestone was refunded to ${client}.`;
+            case 'CANCELLED':
+                return 'This milestone was cancelled before any money was locked.';
+            default:
+                return 'We will show the next step here as soon as it is known.';
+        }
+    }
+
+    function stepperContext(m) {
+        const captions = {};
+        const chips = [];
+        if (m.status === 'FUNDED') {
+            captions[1] = `Due ${api.formatWhen(m.dueAt)}`;
+            if (m.revisionCount > 0) chips.push({ text: `Changes requested (${m.revisionCount} of ${MAX_REVISIONS})`, tone: 'info' });
+        } else if (m.status === 'SUBMITTED') {
+            chips.push({ text: `Review by ${api.formatWhen(m.reviewDeadline)}`, tone: 'wait' });
+        }
+        return { hasDeliverable: Boolean(m.latestDeliverableId), captions, chips };
+    }
+
+    function detailItem(label, valueHtml) {
+        return `<div class="details__item"><dt class="details__label">${esc(label)}</dt><dd class="details__value">${valueHtml}</dd></div>`;
+    }
+
+    function milestoneDetails(contract, m) {
+        const items = [detailItem('Due', api.whenHtml(m.dueAt))];
+        if (m.status === 'SUBMITTED') items.push(detailItem('Review by', api.whenHtml(m.reviewDeadline)));
+        if (m.revisionCount > 0) items.push(detailItem('Changes requested', `${esc(m.revisionCount)} of ${MAX_REVISIONS}`));
+        if (m.status === 'FUNDED' && role === 'CLIENT') {
+            items.push(detailItem('Money can be taken back from', api.whenHtml(new Date(Date.parse(m.dueAt) + GRACE_MS))));
+        }
+        if (m.latestDeliverableId) {
+            const name = m.latestDeliverableName || 'file';
+            items.push(detailItem('Deliverable',
+                `<span title="${esc(name)}">${esc(ui.middleTruncate(name, 32))}</span> · ${esc(ui.formatBytes(m.latestDeliverableSizeBytes))}`
+                + ` · uploaded ${api.whenHtml(m.latestDeliverableUploadedAt)}`));
+        }
+        return `<dl class="details">${items.join('')}</dl>`;
+    }
+
+    function descriptionHtml(m) {
+        if (!m.description) return '';
+        const long = m.description.length > 280 || m.description.split('\n').length > 6;
+        return `<div class="note">
+            <p id="desc-${m.id}" class="description${long ? ' clamp' : ''}">${esc(m.description)}</p>
+            ${long ? `<button type="button" class="link-action" data-clamp-toggle="desc-${m.id}" aria-controls="desc-${m.id}" aria-expanded="false">Show more</button>` : ''}
+        </div>`;
+    }
+
+    function milestoneHtml(contract, m, count) {
         return `
-            <article class="milestone" data-milestone="${m.id}" tabindex="-1">
-                <div class="record-head">
-                    <div class="record-head__main">
-                        <h4 class="record-title"><span>${esc(m.title)}</span> ${api.statusBadge(m.status)}</h4>
-                        ${m.description ? `<p class="description">${esc(m.description)}</p>` : ''}
-                        <p class="meta">
-                            <span>Milestone ${esc(m.seq)} (ID ${esc(m.id)})</span>
-                            <span>Due <strong>${when(m.dueAt)}</strong></span>
-                            ${m.status === 'SUBMITTED' ? `<span>Review by <strong>${when(m.reviewDeadline)}</strong></span>` : ''}
-                            <span>Revisions <strong>${esc(m.revisionCount)} of ${MAX_REVISIONS}</strong></span>
-                            ${deliverable}
-                        </p>
+            <article class="milestone" data-milestone="${m.id}" tabindex="-1" aria-labelledby="ms-title-${m.id}">
+                <div class="milestone__top">
+                    <div class="milestone__title-block">
+                        <p class="milestone__eyebrow">Milestone ${esc(m.seq)} of ${esc(count)}</p>
+                        <h4 id="ms-title-${m.id}" class="record-title"><span>${esc(m.title)}</span> ${api.statusBadge(m.status)}</h4>
                     </div>
                     <span class="money milestone__amount">${money(m.amountPaise)}</span>
                 </div>
+                ${descriptionHtml(m)}
+                ${ui.stepperHtml(m.status, stepperContext(m))}
+                ${ui.nextCueHtml(cueFor(contract, m))}
                 ${milestoneActions(contract, m)}
+                ${milestoneDetails(contract, m)}
             </article>`;
     }
 
@@ -236,92 +378,153 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function addMilestoneForm(c) {
         const id = c.id;
-        return `
-            <details class="disclosure" id="add-${id}" ${c.milestones.length ? '' : 'open'}>
-                <summary>Add milestone</summary>
-                <form class="form-grid form-grid--milestone add-milestone-form" data-contract-id="${id}">
-                    <div class="field">
-                        <label class="field__label" for="ms-title-${id}">Title</label>
-                        <input id="ms-title-${id}" class="input" name="title" type="text" required maxlength="160" placeholder="Wireframes">
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="ms-desc-${id}">Description (optional)</label>
-                        <input id="ms-desc-${id}" class="input" name="description" type="text" placeholder="Deliverable scope">
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="ms-amount-${id}">Amount (₹)</label>
-                        <input id="ms-amount-${id}" class="input" name="amountInr" type="number" step="0.01" min="1" required placeholder="5000">
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="ms-due-${id}">Due date and time (UTC)</label>
-                        <input id="ms-due-${id}" class="input" name="dueAt" type="datetime-local" required aria-describedby="ms-due-hint-${id}">
-                        <span id="ms-due-hint-${id}" class="field__hint">Enter the time in UTC.</span>
-                    </div>
-                    <p class="alert form-grid__full" role="alert" hidden></p>
-                    <div class="form-grid__actions">
-                        <button type="submit" id="ms-submit-${id}" class="btn btn--neutral btn--lg">Add milestone</button>
-                    </div>
-                </form>
-            </details>`;
+        const body = `
+            <form class="form-grid form-grid--milestone add-milestone-form" data-contract-id="${id}" data-write novalidate>
+                <div class="field">
+                    <label class="field__label" for="ms-title-${id}">Milestone title</label>
+                    <input id="ms-title-${id}" class="input" name="title" type="text" required maxlength="160" placeholder="Homepage design">
+                </div>
+                <div class="field">
+                    <label class="field__label" for="ms-desc-${id}">Description (optional)</label>
+                    <input id="ms-desc-${id}" class="input" name="description" type="text" placeholder="What will be delivered">
+                </div>
+                <div class="field">
+                    <label class="field__label" for="ms-amount-${id}">Amount (₹)</label>
+                    <input id="ms-amount-${id}" class="input" name="amountInr" type="number" inputmode="decimal" step="0.01" min="1" required placeholder="45000">
+                </div>
+                <div class="field">
+                    <label class="field__label" for="ms-due-${id}">Due date and time</label>
+                    <input id="ms-due-${id}" class="input" name="dueAt" type="datetime-local" required
+                           data-counterparty="${esc(first(c.freelancerName))}" aria-describedby="ms-due-hint-${id}">
+                    <span id="ms-due-hint-${id}" class="field__hint">${esc(first(c.freelancerName))} will see this in their own local time.</span>
+                </div>
+                <p class="alert form-grid__full" role="alert" hidden></p>
+                <div class="form-grid__actions">
+                    <button type="submit" id="ms-submit-${id}" class="btn btn--primary btn--lg">Add milestone</button>
+                </div>
+            </form>`;
+        return ui.disclosureHtml({ id: `add-${id}`, summary: 'Add milestone', body, open: !c.milestones.length });
+    }
+
+    function contractProgress(c) {
+        const counted = c.milestones.filter(m => m.status !== 'CANCELLED');
+        const released = counted.filter(m => m.status === 'RELEASED');
+        const sum = list => list.reduce((total, m) => total + Number(m.amountPaise || 0), 0);
+        return ui.contractProgressHtml({
+            released: released.length,
+            total: counted.length,
+            releasedPaise: sum(released),
+            totalPaise: sum(counted)
+        });
+    }
+
+    function counterparty(c) {
+        if (role === 'CLIENT') return `with ${c.freelancerName}`;
+        if (role === 'FREELANCER') return `from ${c.clientName}`;
+        return `${c.clientName} pays ${c.freelancerName}`;
     }
 
     function contractHtml(c) {
         const accept = role === 'FREELANCER' && c.status === 'DRAFT'
-            ? `<button type="button" id="accept-${c.id}" class="btn btn--neutral btn--lg" data-accept-contract="${c.id}">Accept contract</button>`
+            ? `<button type="button" id="accept-${c.id}" class="btn btn--primary btn--lg" data-accept-contract="${c.id}" data-write>Accept contract</button>`
             : '';
         const canAdd = role === 'CLIENT' && (c.status === 'DRAFT' || c.status === 'ACTIVE');
-        const milestones = c.milestones.length
-            ? c.milestones.map(m => milestoneHtml(c, m)).join('')
-            : note('No milestones yet.');
+        const count = c.milestones.length;
+        const open = c.milestones.filter(m => !DONE.has(m.status));
+        const done = c.milestones.filter(m => DONE.has(m.status));
+        // Past a handful of milestones the finished ones fold away; open work stays in view.
+        const fold = count > COLLAPSE_AFTER && done.length > 0;
+        const shown = fold ? open : c.milestones;
+
+        let milestones = shown.map(m => milestoneHtml(c, m, count)).join('');
+        if (fold) {
+            milestones += ui.disclosureHtml({
+                id: `done-${c.id}`,
+                summary: `Show ${done.length} completed`,
+                body: `<div class="list">${done.map(m => milestoneHtml(c, m, count)).join('')}</div>`
+            });
+        }
+        if (!count) {
+            milestones = `<div class="empty-state"><h3 class="empty-state__title">No milestones yet</h3>
+                <p class="empty-state__body">${role === 'CLIENT' ? 'Add the first one below.' : 'The client adds milestones. They appear here.'}</p></div>`;
+        }
+
         return `
-            <div class="panel panel--stack">
+            <article class="panel panel--stack contract" data-contract="${c.id}">
                 <div class="record-head">
                     <div class="record-head__main">
                         <h3 class="record-title"><span>${esc(c.title)}</span> ${api.statusBadge(c.status)}</h3>
-                        <p class="meta">
-                            <span>Contract #${esc(c.id)}</span>
-                            <span>Client <strong>${esc(c.clientName)}</strong></span>
-                            <span>Freelancer <strong>${esc(c.freelancerName)}</strong></span>
-                            <span>Review window <strong>${esc(c.reviewWindowHours)} h</strong></span>
-                        </p>
+                        <p class="contract-head__sub">${esc(counterparty(c))} · ${esc(c.reviewWindowHours)} ${c.reviewWindowHours === 1 ? 'hour' : 'hours'} to review</p>
                     </div>
                     ${accept}
                 </div>
+                ${count ? contractProgress(c) : ''}
                 ${milestones}
                 ${canAdd ? addMilestoneForm(c) : ''}
-            </div>`;
+            </article>`;
+    }
+
+    function copyEmailButton() {
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'btn btn--quiet';
+        copy.textContent = 'Copy my email';
+        copy.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(api.userEmail);
+                api.toast('Email copied.', 'success');
+            } catch (_) {
+                api.toast('Could not copy. Select the email above and copy it.', 'error');
+            }
+        });
+        return copy;
     }
 
     function contractsEmptyState() {
         if (role === 'CLIENT') {
             return {
-                title: 'No contracts yet',
-                body: 'Create a contract with a freelancer, then add milestones and fund them.',
-                actionLabel: 'Start a contract',
-                onAction: () => document.getElementById('contract-freelancer-email').focus()
+                title: 'You have no contracts yet',
+                body: 'Create one to lock your first milestone.',
+                actionLabel: 'Create contract',
+                onAction: () => document.getElementById('contract-freelancer-email')?.focus()
             };
         }
-        return {
-            title: 'No contracts yet',
-            body: role === 'FREELANCER'
-                ? 'Ask your client to create a contract using the email you signed in with.'
-                : 'Contracts appear here once clients create them.'
-        };
+        if (role === 'FREELANCER') {
+            return {
+                title: 'No contracts yet',
+                body: `When a client adds you by email, it appears here. Your email: ${api.userEmail}.`,
+                extra: copyEmailButton()
+            };
+        }
+        return { title: 'No contracts yet', body: 'Contracts appear here once clients create them.' };
     }
 
-    const nowForInput = () => new Date().toISOString().slice(0, 16);
+    const nowForInput = () => {
+        const d = new Date();
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        return d.toISOString().slice(0, 16);
+    };
 
     function renderContracts() {
         const container = document.getElementById('contracts-container');
         if (!container || !contracts) return;
         milestoneIndex.clear();
-        contracts.forEach(c => c.milestones.forEach(m => {
-            milestoneIndex.set(String(m.id), Object.assign({ freelancerName: c.freelancerName }, m));
-        }));
+        contracts.forEach(c => {
+            book.addContract(c);
+            c.milestones.forEach(m => {
+                book.addMilestone(m.id, m.title, c.id);
+                milestoneIndex.set(String(m.id), Object.assign({
+                    freelancerName: c.freelancerName,
+                    clientName: c.clientName,
+                    contractStatus: c.status
+                }, m));
+            });
+        });
         syncList(container, contracts, c => c.id, contractHtml, contractsEmptyState());
         // Set outside the markup so the moving clock never forces a re-render.
         container.querySelectorAll('input[type="datetime-local"]').forEach(input => { input.min = nowForInput(); });
         renderAdminFastForward();
+        renderWallet();
         scheduleBoundaryRender();
     }
 
@@ -342,6 +545,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    /* ---- dev only: fast-forward a deadline ---- */
+
     function renderAdminFastForward() {
         const container = document.getElementById('admin-fastforward-container');
         if (!container) return;
@@ -353,22 +558,24 @@ document.addEventListener('DOMContentLoaded', () => {
             const submitted = m.status === 'SUBMITTED';
             // DUE only moves due_at back; once the grace period is already over, pressing it again does nothing.
             const alreadyPast = !submitted && Date.parse(m.dueAt) + GRACE_MS < Date.now();
+            const next = submitted
+                ? `Review closes ${api.whenHtml(m.reviewDeadline)}`
+                : `Due ${api.whenHtml(m.dueAt)}`;
             return `
                 <div class="milestone">
                     <div class="record-head">
                         <div class="record-head__main">
-                            <h3 class="record-title"><span>${esc(m.title)}</span> ${api.statusBadge(m.status)}</h3>
+                            <h3 class="record-title"><span>${esc(m.title)} · ${esc(contractTitle)}</span> ${api.statusBadge(m.status)}</h3>
                             <p class="meta">
-                                <span>Milestone ID ${esc(m.id)}</span>
-                                <span>${esc(contractTitle)}</span>
                                 <span class="money">${money(m.amountPaise)}</span>
+                                <span>${next}</span>
                             </p>
-                            ${alreadyPast ? `<p id="ff-note-${m.id}" class="meta">Grace period is over. The client can reclaim this milestone now.</p>` : ''}
+                            ${alreadyPast ? `<p id="ff-note-${m.id}" class="meta">The grace period is over. The client can take the money back now.</p>` : ''}
                         </div>
                         <button type="button" id="ff-${m.id}" class="btn btn--neutral" data-fastforward-id="${m.id}"
-                                data-fastforward-deadline="${submitted ? 'REVIEW' : 'DUE'}"
+                                data-fastforward-deadline="${submitted ? 'REVIEW' : 'DUE'}" data-write
                                 ${alreadyPast ? `disabled aria-describedby="ff-note-${m.id}"` : ''}>
-                            ${submitted ? 'Expire review (auto-release)' : 'Expire due date and grace period'}
+                            ${submitted ? 'End the review window now' : 'Make the due date and grace period pass'}
                         </button>
                     </div>
                 </div>`;
@@ -379,7 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const container = document.getElementById('contracts-container');
         if (!container) return;
         const mine = ++sequence.contracts;
-        if (!contracts) container.replaceChildren(ui.skeleton(5));
+        if (!contracts) skeletonCards(container, 2);
         try {
             const summaries = await api.request('/api/contracts');
             const details = await Promise.all(summaries.map(s => api.request(`/api/contracts/${s.id}`)));
@@ -389,7 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             if (mine !== sequence.contracts) return;
             // Keep what is on screen; only a first load has nothing to fall back to.
-            if (contracts) api.toast(`${err.message} Showing the last loaded data.`, 'error');
+            if (contracts) api.toast(`${err.message} Showing what we last loaded.`, 'error');
             else loadFailed(container, 'Could not load contracts', err, loadContracts);
         }
     }
@@ -397,27 +604,26 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ---- arbitrator queue ---- */
 
     function disputeHtml(d) {
+        const long = d.reason.length > 280 || d.reason.split('\n').length > 6;
         return `
-            <article class="panel panel--stack" data-dispute="${d.id}">
+            <article class="panel panel--stack" data-dispute="${d.id}" tabindex="-1" aria-labelledby="dp-title-${d.id}">
                 <div class="record-head">
                     <div class="record-head__main">
-                        <h3 class="record-title"><span>${esc(d.contractTitle)}: ${esc(d.milestoneTitle)}</span> ${api.statusBadge(d.milestoneStatus)}</h3>
-                        <p class="meta">
-                            <span>Dispute #${esc(d.id)}</span>
-                            <span>Client <strong>${esc(d.clientName)}</strong></span>
-                            <span>Freelancer <strong>${esc(d.freelancerName)}</strong></span>
-                            <span>Opened by <strong>${esc(d.openedByName)}</strong></span>
-                            <span>${when(d.openedAt)}</span>
-                        </p>
+                        <h3 id="dp-title-${d.id}" class="record-title"><span>Dispute on “${esc(d.milestoneTitle)}”</span> ${api.statusBadge(d.milestoneStatus)}</h3>
+                        <p class="contract-head__sub">${esc(d.contractTitle)} · ${esc(d.clientName)} (client) · ${esc(d.freelancerName)} (freelancer)</p>
+                        <p class="meta"><span>Opened by <strong>${esc(d.openedByName)}</strong></span><span>${api.whenHtml(d.openedAt)}</span></p>
                     </div>
                     <span class="money milestone__amount">${money(d.amountPaise)}</span>
                 </div>
+                ${ui.stepperHtml('DISPUTED', { hasDeliverable: Boolean(d.latestDeliverableId) })}
+                ${ui.nextCueHtml(`Decide who receives ${api.formatInr(d.amountPaise)}. The full amount goes to one side and this cannot be undone.`)}
                 <div class="note">
                     <span class="note__label">Reason</span>
-                    <p class="note__text">${esc(d.reason)}</p>
+                    <p id="reason-${d.id}" class="note__text${long ? ' clamp' : ''}">${esc(d.reason)}</p>
+                    ${long ? `<button type="button" class="link-action" data-clamp-toggle="reason-${d.id}" aria-controls="reason-${d.id}" aria-expanded="false">Show more</button>` : ''}
                 </div>
                 <div class="action-bar">
-                    <button type="button" id="resolve-${d.id}" class="btn btn--neutral btn--lg" data-resolve-dispute="${d.id}">Record decision</button>
+                    <button type="button" id="resolve-${d.id}" class="btn btn--primary btn--lg" data-resolve-dispute="${d.id}" data-write>Record decision</button>
                     ${d.latestDeliverableId
                         ? `<button type="button" id="evidence-${d.id}" class="btn btn--quiet" data-evidence="${d.id}">Deliverable details</button>`
                         : '<p class="action-note">No deliverable was uploaded.</p>'}
@@ -429,24 +635,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const container = document.getElementById('arbitrator-disputes-container');
         if (!container) return;
         const mine = ++sequence.disputes;
-        if (!disputes) container.replaceChildren(ui.skeleton(4));
+        if (!disputes) skeletonCards(container, 2);
         try {
             const rows = await api.request('/api/disputes');
             if (mine !== sequence.disputes) return;
             disputes = rows;
             syncList(container, rows, d => d.id, disputeHtml, {
                 title: 'No open disputes',
-                body: 'New disputes appear here. Press Refresh to check again.'
+                body: 'A dispute appears here when a client or freelancer raises one.'
             });
         } catch (err) {
             if (mine !== sequence.disputes) return;
-            if (disputes) api.toast(`${err.message} Showing the last loaded data.`, 'error');
+            if (disputes) api.toast(`${err.message} Showing what we last loaded.`, 'error');
             else loadFailed(container, 'Could not load disputes', err, loadDisputes);
         }
     }
 
-    function refreshAll() {
-        return Promise.all([loadWallet(), loadContracts(), loadDisputes()]);
+    async function refreshAll() {
+        // Contracts first: the wallet rows name the payer from them.
+        await Promise.all([loadContracts(), loadDisputes()]);
+        await loadWallet();
     }
 
     /* ---- forms ---- */
@@ -457,15 +665,42 @@ document.addEventListener('DOMContentLoaded', () => {
         alert.hidden = !message;
     }
 
+    const FIELD_ERRORS = {
+        SELF_CONTRACT: 'contract-freelancer-email',
+        FREELANCER_NOT_FOUND: 'contract-freelancer-email',
+        INVALID_FREELANCER: 'contract-freelancer-email'
+    };
+
+    /** A server complaint about one field goes under that field; anything else goes above the button. */
+    function showFormFailure(form, err) {
+        const fieldId = FIELD_ERRORS[err.code];
+        const target = fieldId ? document.getElementById(`${fieldId}-error`) : null;
+        if (target) {
+            target.textContent = err.message;
+            target.hidden = false;
+            document.getElementById(fieldId).setAttribute('aria-invalid', 'true');
+            document.getElementById(fieldId).focus();
+            return;
+        }
+        formError(form, err.message || 'Something went wrong. Try again.');
+    }
+
     /** Busy submit button; on failure the form keeps what was typed and says why. */
-    function submitForm(form, task) {
+    function submitForm(form, task, onFail) {
         formError(form, '');
+        form.querySelectorAll('[aria-invalid="true"]').forEach(c => {
+            c.setAttribute('aria-invalid', 'false');
+            const message = document.getElementById(`${c.id}-error`);
+            if (message) message.hidden = true;
+        });
         return ui.withBusy(form.querySelector('[type="submit"]'), async () => {
             try {
                 await task();
                 await refreshAll();
             } catch (err) {
-                formError(form, err.message || 'Something went wrong.');
+                if (onFail) onFail();
+                showFormFailure(form, err);
+                if (err.code !== 'WRITES_LOCKED') api.toast(err.message, 'error');
             }
         });
     }
@@ -490,6 +725,17 @@ document.addEventListener('DOMContentLoaded', () => {
         return !problem;
     }
 
+    /** Optimistic row for a write that moves no money: dashed border and "Saving…" until the server answers. */
+    function pendingCard(title, detail) {
+        const card = document.createElement('article');
+        card.className = 'panel panel--stack is-pending';
+        card.setAttribute('aria-busy', 'true');
+        card.innerHTML = `<h3 class="record-title"><span>${esc(title)}</span></h3>`
+            + (detail ? `<p class="contract-head__sub">${esc(detail)}</p>` : '')
+            + '<p class="pending-note" role="status">Saving…</p>';
+        return card;
+    }
+
     const createContractForm = document.getElementById('create-contract-form');
     if (createContractForm) {
         createContractForm.addEventListener('submit', e => {
@@ -497,6 +743,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const freelancerEmail = document.getElementById('contract-freelancer-email').value.trim();
             const title = document.getElementById('contract-title').value.trim();
             const reviewWindowHours = Number(document.getElementById('contract-review-hours').value || 72);
+            const container = document.getElementById('contracts-container');
+            const pending = pendingCard(title || 'New contract', `with ${freelancerEmail}`);
+            container.querySelectorAll('.empty-state').forEach(node => node.remove());
+            container.prepend(pending);
             submitForm(createContractForm, async () => {
                 await api.request('/api/contracts', {
                     method: 'POST',
@@ -505,6 +755,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 api.toast('Contract created. It starts once the freelancer accepts.', 'success');
                 createContractForm.reset();
+                document.getElementById('contract-review-hours').value = '72';
+            }, () => {
+                // Rolled back: the row goes, the typed values stay.
+                pending.remove();
+                if (contracts) renderContracts();
             });
         });
     }
@@ -514,18 +769,33 @@ document.addEventListener('DOMContentLoaded', () => {
         if (addForm) {
             e.preventDefault();
             const field = name => addForm.querySelector(`[name="${name}"]`).value.trim();
-            // The field is labelled UTC. Without the Z the browser would read it as local time.
-            const due = new Date(`${field('dueAt')}Z`);
+            const due = new Date(field('dueAt'));
+            if (!field('title') || !field('amountInr') || Number.isNaN(due.getTime())) {
+                formError(addForm, 'Add a title, an amount and a due date.');
+                return;
+            }
+            const amountPaise = Math.round(Number(field('amountInr')) * 100);
+            if (!(amountPaise > 0)) {
+                formError(addForm, FRIENDLY_AMOUNT);
+                return;
+            }
             if (!(due.getTime() > Date.now())) {
-                formError(addForm, 'Due date must be in the future (UTC).');
+                formError(addForm, 'Pick a due date and time in the future.');
                 return;
             }
             const body = {
                 title: field('title'),
                 description: field('description'),
-                amountPaise: Math.round(Number(field('amountInr')) * 100),
+                amountPaise,
                 dueAt: due.toISOString()
             };
+            const card = addForm.closest('.contract');
+            const pending = pendingCard(body.title, `${api.formatInr(amountPaise)} · due ${api.formatWhen(due)}`);
+            pending.classList.remove('panel', 'panel--stack');
+            pending.classList.add('milestone');
+            const anchor = card.querySelector('.disclosure');
+            if (anchor) card.insertBefore(pending, anchor);
+            else card.appendChild(pending);
             submitForm(addForm, async () => {
                 await api.request(`/api/contracts/${addForm.dataset.contractId}/milestones`, {
                     method: 'POST',
@@ -534,7 +804,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 api.toast('Milestone added.', 'success');
                 addForm.reset();
-            });
+            }, () => pending.remove());
             return;
         }
 
@@ -547,29 +817,32 @@ document.addEventListener('DOMContentLoaded', () => {
             ui.withBusy(upload.querySelector('[type="submit"]'), async () => {
                 try {
                     await api.request(`/api/milestones/${upload.dataset.id}/deliverables`, { method: 'POST', body: data });
-                    api.toast('Deliverable submitted for review.', 'success');
+                    api.toast('Work delivered. The client now has a review window.', 'success');
                     upload.reset();
                     await refreshAll();
                 } catch (err) {
-                    fileError(upload, err.message || 'Upload failed.');
+                    fileError(upload, err.message || 'Upload failed. Try again.');
                 }
             });
         }
     });
+
+    const FRIENDLY_AMOUNT = 'Enter an amount greater than ₹0.00.';
 
     document.addEventListener('change', e => {
         const upload = e.target.closest('.upload-deliverable-form');
         if (upload) checkFile(upload);
     });
 
-    // Shows the typed UTC time in the user's own zone.
+    // The due date is typed in the viewer's own time; show how the other person will read it.
     document.addEventListener('input', e => {
         if (e.target.name !== 'dueAt') return;
         const hint = document.getElementById(e.target.getAttribute('aria-describedby'));
-        const due = new Date(`${e.target.value}Z`);
+        const due = new Date(e.target.value);
+        const who = e.target.dataset.counterparty || 'They';
         hint.textContent = Number.isNaN(due.getTime())
-            ? 'Enter the time in UTC.'
-            : `Your local time: ${due.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`;
+            ? `${who} will see this in their own local time.`
+            : `${who} will see this as ${api.formatWhen(due)}.`;
     });
 
     document.addEventListener('focusin', e => {
@@ -601,30 +874,53 @@ document.addEventListener('DOMContentLoaded', () => {
                 await api.request(path, Object.assign({ method: 'POST' }, options));
                 api.toast(success, 'success');
             } catch (err) {
-                api.toast(err.message || 'Action failed', 'error');
+                api.toast(err.message || 'That did not work. Try again.', 'error');
             }
             await refreshAll();
         });
     }
 
+    function milestoneTitleFor(id) {
+        const m = milestoneIndex.get(String(id));
+        return m ? m.title : 'the milestone';
+    }
+
     document.addEventListener('click', async e => {
+        const clamp = e.target.closest('[data-clamp-toggle]');
+        if (clamp) {
+            const target = document.getElementById(clamp.dataset.clampToggle);
+            const expanded = target.dataset.expanded !== 'true';
+            target.dataset.expanded = String(expanded);
+            clamp.setAttribute('aria-expanded', String(expanded));
+            clamp.textContent = expanded ? 'Show less' : 'Show more';
+            return;
+        }
+        if (e.target.closest('#wallet-view-all')) {
+            const content = document.createElement('div');
+            content.className = 'table-wrap';
+            content.innerHTML = walletTable((walletEntries || []).slice(0, 200));
+            ui.drawer({ title: 'Wallet activity', content });
+            return;
+        }
+
         const button = e.target.closest('button');
         if (!button || button.disabled) return;
         const data = button.dataset;
 
         if (data.acceptContract) {
             await postFrom(button, `/api/contracts/${data.acceptContract}/accept`,
-                { idempotent: false }, 'Contract accepted.');
+                { idempotent: false }, 'Contract accepted. The client can now lock funds.');
         } else if (data.action) {
             const milestone = milestoneIndex.get(data.id);
             if (!milestone) return;
+            milestone.onPending = label => ui.stepperPending(document.querySelector(`[data-milestone="${data.id}"] .stepper-block`), label);
             if (data.action === 'deliverable') {
                 ui.deliverableDetails(milestone);
             } else if (data.action === 'dispute-details') {
                 ui.disputeDetails(milestone);
             } else if (data.action === 'request-changes') {
                 await postFrom(button, `/api/milestones/${data.id}/request-changes`,
-                    { body: {} }, 'Changes requested. The due date moved by 72 hours.');
+                    { body: {} }, `Changes requested. The due date moved out by 72 hours.`);
             } else if (DIALOGS[data.action]) {
                 await DIALOGS[data.action](milestone);
                 await afterDialog(`[data-milestone="${data.id}"]`);
@@ -632,6 +928,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (data.resolveDispute) {
             const dispute = disputes.find(d => String(d.id) === data.resolveDispute);
             if (!dispute) return;
+            dispute.onPending = label => ui.stepperPending(document.querySelector(`[data-dispute="${dispute.id}"] .stepper-block`), label);
             await ui.resolveDispute(dispute);
             await afterDialog('#refresh-dashboard-btn');
         } else if (data.evidence) {
@@ -640,7 +937,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (data.fastforwardId) {
             await postFrom(button, `/api/dev/milestones/${data.fastforwardId}/expire`,
                 { idempotent: false, body: { deadline: data.fastforwardDeadline } },
-                `Deadline expired for milestone ${data.fastforwardId}.`);
+                `Deadline passed for “${milestoneTitleFor(data.fastforwardId)}”.`);
         }
     });
 
@@ -648,6 +945,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (refreshButton) {
         refreshButton.addEventListener('click', () => ui.withBusy(refreshButton, refreshAll));
     }
+    window.addEventListener('escrow:retry', refreshAll);
 
     refreshAll();
 });
