@@ -380,6 +380,8 @@
         .data-table--stack td:nth-child(4) { grid-area: amount; }
     }
     .nowrap { white-space: nowrap; }
+    /* One line with an ellipsis; the full text is in the title attribute. Keeps dense tables scannable. */
+    .clip { display: block; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .muted { color: var(--color-text-muted); }
     .strong { color: var(--color-text-strong); font-weight: 600; }
 
@@ -474,7 +476,10 @@
     .app-brand {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: var(--space-2);
+        min-width: var(--target-min);
+        min-height: var(--target-min);
         margin-right: var(--space-2);
         color: var(--color-text-strong);
         font-weight: 600;

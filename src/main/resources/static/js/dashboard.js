@@ -351,6 +351,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         syncList(container, candidates, x => x.m.id, ({ contractTitle, m }) => {
             const submitted = m.status === 'SUBMITTED';
+            // DUE only moves due_at back; once the grace period is already over, pressing it again does nothing.
+            const alreadyPast = !submitted && Date.parse(m.dueAt) + GRACE_MS < Date.now();
             return `
                 <div class="milestone">
                     <div class="record-head">
@@ -361,9 +363,11 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <span>${esc(contractTitle)}</span>
                                 <span class="money">${money(m.amountPaise)}</span>
                             </p>
+                            ${alreadyPast ? `<p id="ff-note-${m.id}" class="meta">Grace period is over. The client can reclaim this milestone now.</p>` : ''}
                         </div>
                         <button type="button" id="ff-${m.id}" class="btn btn--neutral" data-fastforward-id="${m.id}"
-                                data-fastforward-deadline="${submitted ? 'REVIEW' : 'DUE'}">
+                                data-fastforward-deadline="${submitted ? 'REVIEW' : 'DUE'}"
+                                ${alreadyPast ? `disabled aria-describedby="ff-note-${m.id}"` : ''}>
                             ${submitted ? 'Expire review (auto-release)' : 'Expire due date and grace period'}
                         </button>
                     </div>

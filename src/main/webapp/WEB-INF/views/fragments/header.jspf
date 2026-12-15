@@ -14,7 +14,9 @@
         <meta name="user-id" content="<c:out value='${currentUserId}'/>">
         <meta name="user-role" content="<c:out value='${currentUserRole}'/>">
     </c:if>
-    <meta name="dev-profile" content="<c:out value='${isDevProfile ? "true" : "false"}'/>">
+    <%-- Inline icon: stops the browser requesting /favicon.ico, which would 404 and log a console error. --%>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23182030'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='13' font-weight='700' text-anchor='middle' fill='%23e6edf7'%3EME%3C/text%3E%3C/svg%3E">
+    <meta name="dev-profile"content="<c:out value='${isDevProfile ? "true" : "false"}'/>">
     <%-- Before Tailwind, so the cascade layer order is declared first. --%>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/tokens.css">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"

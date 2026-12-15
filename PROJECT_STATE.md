@@ -40,9 +40,13 @@
 - [x] **Day 6: JSP Screens, Wallet & Ledger/Audit Inspector** *(Completed)*
   - Shared JSP header/layout with Tailwind CDN + local fallback in `static/js/tailwind-fallback.js`.
   - Login/Register, Dashboard (CLIENT, FREELANCER, ARBITRATOR, ADMIN dev fast-forward), Wallet, and Live 3s-polling Inspector (`/api/inspector/ledger`, `/audit`, `/accounts`, `/health`).
-- [ ] **Day 7: Concurrency Stress Tests, API Docs, README & Final Polish**
-  - 50 parallel approvals, approve-vs-dispute race x100, parallel idempotency key, two final milestones completing contract, dev-profile 404 check.
-  - README, API docs, and full test suite verification.
+- [x] **Day 7: Concurrency Stress Tests, Final UI Audit & README** *(Completed)*
+  - 50 parallel approvals, approve-vs-dispute race x100, 20-thread duplicate idempotency key, two final milestones completing the contract, dev-profile 404 check (Day 5).
+  - D3-D5 browser audit finished; recruiter-grade `README.md`; full suite verified.
+
+## PROJECT STATUS: COMPLETE (2026-12-15)
+
+Full suite: `.\mvnw.cmd test` -> **30 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS**.
 
 ---
 
@@ -160,4 +164,23 @@
 - **Verification:**
   - Ran `.\mvnw.cmd test` (adds [UiGapIntegrationTest.java](src/test/java/com/example/escrow/UiGapIntegrationTest.java)): **25/25 tests passed**.
   - Browser check against `escrow_test`: client, freelancer, arbitrator and admin flows, plus a 390px pass on the dashboard.
-  - Not checked in the browser: inspector at 390px, the admin fast-forward buttons, a full keyboard-only and reduced-motion pass.
+  - Not checked in the browser: inspector at 390px, the admin fast-forward buttons, a full keyboard-only and reduced-motion pass. (All four done in Day 7 below.)
+
+### Day 7: Concurrency Stress Tests, Final UI Audit, README (Completed)
+- **Stress suite:** [Day7ConcurrencyStressTest.java](src/test/java/com/example/escrow/Day7ConcurrencyStressTest.java), no `@Transactional`, scheduler off, `@AfterEach` asserts `unbalanced_transactions == 0`, `balance_drift == 0`, zero-sum ledger, two entries per transaction, and inspector health.
+  - 50 parallel approvals: 1 x 200, 49 x 409, 1 `RELEASE`, wallet credited once.
+  - Approve vs dispute x100: exactly one winner every round (last run 55 / 45), no 5xx.
+  - 20 parallel `fund` with one `Idempotency-Key`: one `FUND`, identical responses.
+  - Two final milestones approved together x10: both `RELEASED`, contract `COMPLETED`.
+- **Real bug found and fixed by the race test:** a client could `approve` (and `reclaim`) a `DISPUTED` milestone, because `TransitionPolicy` allows `DISPUTED -> RELEASED/REFUNDED` for the arbitrator and the client paths only checked the matrix. [EscrowService.java](src/main/java/com/example/escrow/service/EscrowService.java) now requires `SUBMITTED` for approve and `FUNDED` for reclaim. Regression: `clientCannotApproveOrReclaimADisputedMilestone`.
+- **D3-D5 audit (browser, with screenshots):**
+  - Inspector at 390px: no horizontal page scroll; ledger milestone column clipped to one line (`.clip`, full text in `title`); rows went from ~9 lines to 35px.
+  - Home link raised to a 44x44 tap target (`.app-brand`).
+  - Admin fast-forward: `REVIEW` auto-released (actor `SYSTEM / SCHEDULER`); `DUE` moved `due_at` past grace. The `DUE` button now disables with a reason once the grace period is already over.
+  - Keyboard only: native modal dialog traps focus, Esc closes, focus returns to the trigger, focus ring visible, skip link first.
+  - `prefers-reduced-motion: reduce` (emulated): dialog translate 0 / scale 1, transitions limited to opacity and colours, no keyframe animations running.
+  - Console: `/favicon.ico` 404 on every page fixed with an inline icon in [header.jspf](src/main/webapp/WEB-INF/views/fragments/header.jspf).
+  - Not verified: `/health-ui` (smoke page, still `slate-*`, C11); screen-reader pass; a real phone.
+- **README:** [README.md](README.md) (overview, architecture, state machine, guarantees, verified results, quick start, viva walkthrough, API table).
+- **Open items (not blocking):** B3-B6, C9, C11 in `UI_GAP_AUDIT.md`; separate DB users for app and migrations (the default is still `root` with a blank password for local WAMP).
+- **Verification:** `.\mvnw.cmd test` -> **30/30 passed** (Auth 5, Contract 2, Funding 4, Day4 3, Day5 Governance 2, Day5 DevDemo 1, Day6 2, UiGap 6, Day7 5).

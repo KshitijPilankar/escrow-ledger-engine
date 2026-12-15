@@ -48,14 +48,14 @@ Priority: **P1** wrong behaviour or a likely viva question, **P2** missing featu
 
 ## D. Day 7
 
-- [ ] 50 parallel approvals produce exactly one `RELEASE`
-- [ ] Approve vs dispute race, 100 rounds
-- [ ] Parallel idempotency key (an 8-thread version already exists in `FundingAndLedgerIntegrationTest`)
-- [ ] Two final milestones settled together complete the contract
+- [x] 50 parallel approvals produce exactly one `RELEASE` (`Day7ConcurrencyStressTest`)
+- [x] Approve vs dispute race, 100 rounds (found and fixed approve/reclaim on a `DISPUTED` milestone)
+- [x] Parallel idempotency key, 20 threads (`Day7ConcurrencyStressTest`)
+- [x] Two final milestones settled together complete the contract
 - [x] Dev endpoint returns 404 without the `dev` profile (`Day5GovernanceIntegrationTest`)
-- [ ] `README.md`
-- [ ] API docs
-- [ ] Full test suite pass, recorded in `PROJECT_STATE.md`
+- [x] `README.md`
+- [x] API docs (table and payloads in `README.md` and `gemini.md`)
+- [x] Full test suite pass, recorded in `PROJECT_STATE.md` (30/30)
 - [ ] Separate DB users for app and migrations (`architecture.md` §6); the default is currently `root` with a blank password
 
 ## Suggested order

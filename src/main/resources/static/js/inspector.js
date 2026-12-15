@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
             r => [
                 esc(api.formatDate(r.createdAt)),
                 esc(r.type),
-                `#${esc(r.milestoneId)} ${esc(r.milestoneTitle)}`,
+                `<span class="clip" title="#${esc(r.milestoneId)} ${esc(r.milestoneTitle)}">#${esc(r.milestoneId)} ${esc(r.milestoneTitle)}</span>`,
                 `#${esc(r.debitAccountId)} ${esc(r.debitAccountType)}`,
                 `#${esc(r.creditAccountId)} ${esc(r.creditAccountType)}`,
                 money(r.amountPaise),

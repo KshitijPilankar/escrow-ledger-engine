@@ -182,7 +182,8 @@ public class EscrowService {
         if (contract.clientId() != userId) {
             throw ApiException.forbidden("FORBIDDEN", "Only the contract client can approve this milestone");
         }
-        TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.RELEASED);
+        // The matrix also allows DISPUTED -> RELEASED (arbitrator only); a client approval must start from SUBMITTED.
+        requireClientSettlementSource(milestone.status(), MilestoneStatus.SUBMITTED, MilestoneStatus.RELEASED);
 
         Instant dbNow = milestoneDao.currentUtcTimestamp();
         if (milestone.reviewDeadline() == null || dbNow.isAfter(milestone.reviewDeadline())) {
@@ -277,7 +278,8 @@ public class EscrowService {
         if (contract.clientId() != userId) {
             throw ApiException.forbidden("FORBIDDEN", "Only the contract client can reclaim this milestone");
         }
-        TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.REFUNDED);
+        // The matrix also allows DISPUTED -> REFUNDED (arbitrator only); a client reclaim must start from FUNDED.
+        requireClientSettlementSource(milestone.status(), MilestoneStatus.FUNDED, MilestoneStatus.REFUNDED);
 
         Instant dbNow = milestoneDao.currentUtcTimestamp();
         Instant graceDeadline = milestone.dueAt().plus(48, ChronoUnit.HOURS);
@@ -339,6 +341,21 @@ public class EscrowService {
 
         AuditContext.record(null, milestoneId, MilestoneStatus.SUBMITTED.name(), MilestoneStatus.RELEASED.name());
         return true;
+    }
+
+    /**
+     * Client-initiated settlements are valid from exactly one source state. Checking only the
+     * transition matrix would let a client settle a DISPUTED milestone and override the arbitrator.
+     */
+    private static void requireClientSettlementSource(MilestoneStatus actual,
+                                                      MilestoneStatus required,
+                                                      MilestoneStatus target) {
+        if (actual != required) {
+            throw ApiException.conflict(
+                    "INVALID_TRANSITION",
+                    "Milestone cannot transition from " + actual + " to " + target);
+        }
+        TransitionPolicy.requireTransition(actual, target);
     }
 
     public void completeContractIfAllTerminal(long contractId, ContractStatus currentStatus) {
