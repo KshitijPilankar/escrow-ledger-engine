@@ -1,10 +1,13 @@
 package com.example.escrow.service;
 
+import com.example.escrow.aop.AuditContext;
+import com.example.escrow.aop.Audited;
 import com.example.escrow.domain.Contract;
 import com.example.escrow.domain.ContractRepository;
 import com.example.escrow.domain.ContractStatus;
 import com.example.escrow.domain.Milestone;
 import com.example.escrow.domain.MilestoneRepository;
+import com.example.escrow.domain.MilestoneStatus;
 import com.example.escrow.domain.TransitionPolicy;
 import com.example.escrow.domain.User;
 import com.example.escrow.domain.UserRepository;
@@ -42,6 +45,7 @@ public class ContractService {
     }
 
     @Transactional
+    @Audited(action = "CREATE_CONTRACT", entityType = "CONTRACT")
     public Contract createContract(Long actorId,
                                    UserRole actorRole,
                                    String freelancerEmail,
@@ -70,22 +74,28 @@ public class ContractService {
             throw ApiException.unprocessable("VALIDATION_ERROR", "Review window hours must be positive");
         }
 
-        Contract contract = new Contract(client, freelancer, title.trim(), windowHours);
-        return contractRepository.save(contract);
+        Contract contract = contractRepository.save(
+                new Contract(client, freelancer, title.trim(), windowHours));
+        AuditContext.record(actorId, contract.getId(), null, contract.getStatus().name());
+        return contract;
     }
 
     @Transactional
+    @Audited(action = "ACCEPT_CONTRACT", entityType = "CONTRACT")
     public Contract acceptContract(Long contractId, Long actorId, UserRole actorRole) {
         Contract contract = findContractOrThrow(contractId);
         if (actorRole != UserRole.FREELANCER || !contract.getFreelancer().getId().equals(actorId)) {
             throw ApiException.forbidden("FORBIDDEN", "Only the assigned freelancer can accept this contract");
         }
         TransitionPolicy.requireTransition(contract.getStatus(), ContractStatus.ACTIVE);
+        ContractStatus previous = contract.getStatus();
         contract.setStatus(ContractStatus.ACTIVE);
+        AuditContext.record(actorId, contract.getId(), previous.name(), ContractStatus.ACTIVE.name());
         return contractRepository.save(contract);
     }
 
     @Transactional
+    @Audited(action = "ADD_MILESTONE", entityType = "MILESTONE")
     public Milestone addMilestone(Long contractId,
                                   Long actorId,
                                   String title,
@@ -113,6 +123,7 @@ public class ContractService {
         jdbcTemplate.update(
                 "INSERT INTO accounts (type, milestone_id, balance_paise) VALUES ('ESCROW', ?, 0)",
                 milestone.getId());
+        AuditContext.record(actorId, milestone.getId(), null, MilestoneStatus.PENDING_FUNDING.name());
 
         return milestone;
     }

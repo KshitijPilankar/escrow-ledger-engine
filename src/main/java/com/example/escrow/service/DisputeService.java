@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class DisputeService {
@@ -47,6 +48,19 @@ public class DisputeService {
         this.ledgerPoster = ledgerPoster;
         this.escrowService = escrowService;
         this.objectMapper = objectMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public List<DisputeDao.MilestoneDisputeView> listForMilestone(long userId, UserRole role, long milestoneId) {
+        DisputeDao.MilestoneParties parties = disputeDao.findMilestoneParties(milestoneId);
+        boolean allowed = role == UserRole.ADMIN
+                || role == UserRole.ARBITRATOR
+                || parties.clientId() == userId
+                || parties.freelancerId() == userId;
+        if (!allowed) {
+            throw ApiException.forbidden("FORBIDDEN", "You do not have access to this milestone's disputes");
+        }
+        return disputeDao.findByMilestoneId(milestoneId);
     }
 
     @RetryOnDeadlock

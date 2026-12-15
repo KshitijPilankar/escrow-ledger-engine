@@ -44,6 +44,7 @@ JSON over HTTP, session cookie. POSTs marked * require an `Idempotency-Key` head
 | POST /api/milestones/{id}/request-changes * | client |
 | POST /api/milestones/{id}/reclaim * | client |
 | POST /api/milestones/{id}/disputes * | either party |
+| GET /api/milestones/{id}/disputes | either party, arbitrator, admin |
 | POST /api/disputes/{id}/resolve * | arbitrator |
 | GET /api/wallet, /api/wallet/entries | owner |
 | GET /api/inspector/ledger, /audit, /accounts | admin (all), parties (own contracts) |

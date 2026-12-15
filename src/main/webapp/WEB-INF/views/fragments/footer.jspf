@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <footer class="app-footer">
     Simulated payment gateway &middot; Amounts in INR &middot; Times shown in UTC
 </footer>

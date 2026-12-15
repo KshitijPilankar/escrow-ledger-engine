@@ -1,4 +1,4 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <!DOCTYPE html>
 <html lang="en" class="dark">
@@ -47,7 +47,7 @@
                 <c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}">
                     <div id="nav-wallet-pill" class="wallet-chip">
                         <span>Wallet</span>
-                        <span id="nav-wallet-balance" class="money">&#8377;0.00</span>
+                        <span id="nav-wallet-balance" class="money">&#8212;</span>
                     </div>
                 </c:if>
 

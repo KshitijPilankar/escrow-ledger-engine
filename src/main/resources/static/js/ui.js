@@ -27,11 +27,11 @@
         return node;
     }
 
-    /** rows: [{ label, value, money?: boolean, mono?: boolean }] */
+    /** rows: [{ label, value, money?: boolean, mono?: boolean, block?: boolean }] */
     function summaryList(rows) {
         const list = el('dl', 'summary');
         rows.filter(r => r && r.value !== undefined && r.value !== null && r.value !== '').forEach(r => {
-            const row = el('div', 'summary__row');
+            const row = el('div', r.block ? 'summary__row summary__row--block' : 'summary__row');
             const dd = el('dd', r.money ? 'money' : (r.mono ? 'mono' : ''), r.value);
             row.append(el('dt', '', r.label), dd);
             list.appendChild(row);
@@ -147,7 +147,8 @@
      * Confirmation or input dialog.
      *
      * options: { title, description, summary, fields, confirmLabel: string | (values) => string,
-     *            cancelLabel, tone: 'settle' | 'danger' | 'neutral', onConfirm(values, { idempotencyKey }) }
+     *            cancelLabel, tone: 'settle' | 'danger' | 'neutral', focusCancel,
+     *            onConfirm(values, { idempotencyKey }) }
      *
      * Resolves { confirmed, values, result }. A failed onConfirm keeps the dialog open with
      * the typed input intact; retrying unchanged values reuses the same Idempotency-Key.
@@ -286,7 +287,7 @@
             if (fields.length) {
                 fields[0].controls[0].focus();
             } else {
-                (tone === 'danger' ? cancel : confirm).focus();
+                (tone === 'danger' || options.focusCancel ? cancel : confirm).focus();
             }
         });
     }
@@ -328,6 +329,43 @@
         ].concat(extra || []);
     }
 
+    /*
+     * Fund and release cannot be undone, so focus starts on "Go back": pressing Enter twice
+     * on the opening button must not move money.
+     */
+
+    /** m: { id, title, amountPaise, freelancerName } */
+    async function confirmFund(m) {
+        const amount = api.formatInr(m.amountPaise);
+        const outcome = await dialog({
+            title: 'Fund this milestone?',
+            description: 'The amount moves from the payment gateway (simulated) into escrow. A funded milestone cannot be cancelled.',
+            summary: milestoneRows(m, [{ label: 'Held in escrow for', value: m.freelancerName }]),
+            confirmLabel: `Fund ${amount}`,
+            tone: 'settle',
+            focusCancel: true,
+            onConfirm: (_, { idempotencyKey }) => post(`/api/milestones/${m.id}/fund`, {}, idempotencyKey)
+        });
+        if (outcome.confirmed) api.toast(`${amount} is now held in escrow.`, 'success');
+        return outcome;
+    }
+
+    /** m: { id, title, amountPaise, freelancerName } */
+    async function confirmApprove(m) {
+        const amount = api.formatInr(m.amountPaise);
+        const outcome = await dialog({
+            title: 'Approve and release?',
+            description: 'The escrowed amount is paid to the freelancer. This cannot be undone.',
+            summary: milestoneRows(m, [{ label: 'Paid to', value: `${m.freelancerName} (wallet)` }]),
+            confirmLabel: `Release ${amount}`,
+            tone: 'settle',
+            focusCancel: true,
+            onConfirm: (_, { idempotencyKey }) => post(`/api/milestones/${m.id}/approve`, {}, idempotencyKey)
+        });
+        if (outcome.confirmed) api.toast(`${amount} released to ${m.freelancerName}.`, 'success');
+        return outcome;
+    }
+
     /** m: { id, title, amountPaise } */
     async function disputeReason(m) {
         const outcome = await dialog({
@@ -363,7 +401,7 @@
                 { label: 'Milestone', value: d.milestoneTitle },
                 { label: 'Amount in escrow', value: amount, money: true },
                 { label: 'Opened by', value: d.openedByName },
-                { label: 'Reason', value: d.reason }
+                { label: 'Reason', value: d.reason, block: true }
             ],
             fields: [
                 {
@@ -437,6 +475,86 @@
         return outcome;
     }
 
+    /* ---- read-only drawers ---- */
+
+    function formatBytes(bytes) {
+        const n = Number(bytes || 0);
+        if (n < 1024) return `${n} ${n === 1 ? 'byte' : 'bytes'}`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    /** Summary rows and a download link for the latest deliverable on a milestone or dispute row. */
+    function deliverableBlock(row) {
+        const node = el('div', 'list');
+        node.appendChild(summaryList([
+            { label: 'File', value: row.latestDeliverableName },
+            { label: 'Size', value: formatBytes(row.latestDeliverableSizeBytes) },
+            { label: 'Type', value: row.latestDeliverableContentType },
+            { label: 'Uploaded', value: api.formatDate(row.latestDeliverableUploadedAt) },
+            { label: 'SHA-256', value: row.latestDeliverableSha256, mono: true, block: true }
+        ]));
+        const link = el('a', 'btn btn--neutral btn--lg', 'Download file');
+        link.href = `${api.contextPath}/api/deliverables/${Number(row.latestDeliverableId)}/download`;
+        node.appendChild(link);
+        return node;
+    }
+
+    function deliverableDetails(row) {
+        drawer({ title: 'Deliverable', content: deliverableBlock(row) });
+    }
+
+    function disputeEntry(d) {
+        const node = el('section', 'list');
+        const head = el('div', 'section-head');
+        head.appendChild(el('h3', 'section-title', `Dispute #${d.id}`));
+        const badge = el('span');
+        badge.innerHTML = api.statusBadge(d.status);
+        head.appendChild(badge);
+        const outcomes = { RELEASE: 'Released to the freelancer', REFUND: 'Refunded to the client' };
+        node.append(head, summaryList([
+            { label: 'Opened by', value: d.openedByName },
+            { label: 'Opened', value: api.formatDate(d.openedAt) },
+            { label: 'Reason', value: d.reason, block: true },
+            { label: 'Outcome', value: d.resolution ? outcomes[d.resolution] : 'Waiting for an arbitrator. Funds are held.' },
+            { label: 'Decided by', value: d.resolvedByName },
+            { label: 'Decided', value: d.resolvedAt ? api.formatDate(d.resolvedAt) : '' },
+            { label: 'Arbitrator notes', value: d.notes, block: true }
+        ]));
+        return node;
+    }
+
+    /** m: { id }. Loads GET /api/milestones/{id}/disputes into a drawer. */
+    function disputeDetails(m) {
+        const content = el('div', 'list');
+        const load = async () => {
+            content.replaceChildren(skeleton(4));
+            try {
+                const disputes = await api.request(`/api/milestones/${m.id}/disputes`);
+                if (!disputes.length) {
+                    content.replaceChildren(emptyState({
+                        title: 'No disputes',
+                        body: 'Nobody has disputed this milestone.'
+                    }));
+                    return;
+                }
+                content.replaceChildren(...disputes.map(disputeEntry));
+                if (disputes[0].latestDeliverableId) {
+                    content.append(el('h3', 'section-title', 'Latest deliverable'), deliverableBlock(disputes[0]));
+                }
+            } catch (err) {
+                content.replaceChildren(emptyState({
+                    title: 'Could not load the dispute',
+                    body: err.message,
+                    actionLabel: 'Retry',
+                    onAction: load
+                }));
+            }
+        };
+        drawer({ title: 'Dispute details', content });
+        load();
+    }
+
     /* ---- small helpers ---- */
 
     /** Pending state for a button that is not inside a dialog. */
@@ -476,10 +594,15 @@
     window.EscrowUi = {
         dialog,
         drawer,
+        confirmFund,
+        confirmApprove,
         disputeReason,
         resolveDispute,
         confirmCancel,
         confirmReclaim,
+        deliverableDetails,
+        disputeDetails,
+        formatBytes,
         withBusy,
         emptyState,
         skeleton,

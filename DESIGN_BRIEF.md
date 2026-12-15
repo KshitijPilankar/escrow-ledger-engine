@@ -49,4 +49,4 @@ Each data component ships: ideal, empty (with next action), loading skeleton, lo
 
 ## Not done in this pass
 
-No reference benchmarking and no `/design-lab` directions: the scope was D0 to D2. Page layouts are unchanged.
+No reference benchmarking and no `/design-lab` directions: the scope was D0 to D2. The login, dashboard and inspector pages were rewritten onto the tokens afterwards.

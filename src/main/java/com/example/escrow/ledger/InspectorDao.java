@@ -163,6 +163,11 @@ public class InspectorDao {
                 SELECT a.id, a.actor_id, a.action, a.entity_type, a.entity_id, a.from_status, a.to_status, a.created_at
                 FROM audit_log a
                 WHERE (
+                    a.entity_type = 'CONTRACT' AND EXISTS (
+                        SELECT 1 FROM contracts c
+                        WHERE c.id = a.entity_id AND (c.client_id = ? OR c.freelancer_id = ?)
+                    )
+                ) OR (
                     a.entity_type = 'MILESTONE' AND EXISTS (
                         SELECT 1 FROM milestones m
                         JOIN contracts c ON c.id = m.contract_id
@@ -178,7 +183,7 @@ public class InspectorDao {
                 )
                 ORDER BY a.created_at DESC, a.id DESC
                 """;
-        return jdbcTemplate.query(sql, AUDIT_MAPPER, userId, userId, userId, userId);
+        return jdbcTemplate.query(sql, AUDIT_MAPPER, userId, userId, userId, userId, userId, userId);
     }
 
     public List<AccountRow> findAllAccounts() {

@@ -4,7 +4,7 @@ Grammar and rationale: [`DESIGN_BRIEF.md`](../DESIGN_BRIEF.md). Single source of
 
 ## Rules
 
-- New styles use semantic tokens, never raw hex or Tailwind `slate-*`. The three main pages still use `slate-*` until they are rewritten.
+- New styles use semantic tokens, never raw hex or Tailwind `slate-*`. Only `/health-ui` still uses `slate-*`.
 - `tokens.css` is plain CSS (no `@apply`, no `@theme`) so it works offline and without Tailwind. Component classes sit in `@layer components`, so a Tailwind utility on the same element wins.
 - One solid button per action group: `btn--settle` (money moves) or `btn--danger` (destructive or contested). Everything else is `btn--quiet` or `btn--neutral`.
 - Money: `.money` for a figure, `td.num` for columns. Signed values carry `+` or `-` as well as colour.
@@ -18,7 +18,9 @@ Grammar and rationale: [`DESIGN_BRIEF.md`](../DESIGN_BRIEF.md). Single source of
 | Confirm or collect input | `EscrowUi.dialog({ title, description, summary, fields, confirmLabel, tone, onConfirm })` |
 | Open dispute | `EscrowUi.disputeReason({ id, title, amountPaise })` |
 | Arbitrator decision | `EscrowUi.resolveDispute(disputeRow)` |
+| Fund / approve and release | `EscrowUi.confirmFund(m)` / `EscrowUi.confirmApprove(m)` |
 | Cancel / reclaim | `EscrowUi.confirmCancel(m)` / `EscrowUi.confirmReclaim(m)` |
+| Deliverable / dispute details | `EscrowUi.deliverableDetails(row)` / `EscrowUi.disputeDetails(m)` |
 | Read-only details | `EscrowUi.drawer({ title, content })` |
 | Pending button | `EscrowUi.withBusy(button, task)` |
 | Empty / loading | `EscrowUi.emptyState({...})` / `EscrowUi.skeleton(rows)` |

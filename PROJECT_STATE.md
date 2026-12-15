@@ -145,3 +145,19 @@
   - Ran `.\mvnw.cmd test` (including [Day6UiSmokeIntegrationTest.java](src/test/java/com/example/escrow/Day6UiSmokeIntegrationTest.java)): **19/19 tests passed**.
 - **Next (Day 7):**
   - Implement Day 7 concurrency stress tests (50 parallel approvals, approve-vs-dispute race x100, parallel idempotency key, two final milestones completing contract, dev-profile 404 check), API docs, and README.
+
+### UI Hardening: Design System, Gap Fixes & Page Rewrite (Completed, before Day 7)
+- **Fixes (IDs from [UI_GAP_AUDIT.md](docs/UI_GAP_AUDIT.md)):**
+  - A1-A8 fixed: UTC due dates, UTF-8 JSPs, audit rows for contract create/accept/add-milestone, reclaim and review-window button states, `@Future` on `dueAt`, wallet entry type.
+  - Scheduling moved from `EscrowApplication` to [SchedulingConfig.java](src/main/java/com/example/escrow/config/SchedulingConfig.java), gated by `escrow.scheduling.enabled` (default on, off in tests).
+  - `spring.web.resources.cache.cachecontrol.no-cache=true` so browsers revalidate JS/CSS and never run old scripts against new JSPs.
+- **API:**
+  - `GET /api/milestones/{id}/disputes` (parties, arbitrator, admin).
+  - `MilestoneResponse` adds `latestDeliverableSizeBytes`, `ContentType`, `Sha256`, `UploadedAt` and `latestDisputeStatus`; dispute views carry the same deliverable metadata.
+- **Frontend:**
+  - `/login`, `/dashboard`, `/inspector` rewritten on [tokens.css](src/main/resources/static/css/tokens.css) and `EscrowUi` ([DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)).
+  - Fund, Approve & Release, cancel, reclaim, dispute and resolve each confirm in a dialog. Money is shown as moved only after the server responds.
+- **Verification:**
+  - Ran `.\mvnw.cmd test` (adds [UiGapIntegrationTest.java](src/test/java/com/example/escrow/UiGapIntegrationTest.java)): **25/25 tests passed**.
+  - Browser check against `escrow_test`: client, freelancer, arbitrator and admin flows, plus a 390px pass on the dashboard.
+  - Not checked in the browser: inspector at 390px, the admin fast-forward buttons, a full keyboard-only and reduced-motion pass.

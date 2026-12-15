@@ -47,6 +47,13 @@ public class DisputeController {
         return ResponseEntity.ok(disputeDao.findOpenDisputes());
     }
 
+    @GetMapping("/api/milestones/{id}/disputes")
+    public ResponseEntity<List<DisputeDao.MilestoneDisputeView>> listMilestoneDisputes(@PathVariable long id,
+                                                                                       HttpServletRequest request) {
+        Actor actor = currentActor(request);
+        return ResponseEntity.ok(disputeService.listForMilestone(actor.userId(), actor.role(), id));
+    }
+
     @PostMapping("/api/milestones/{id}/disputes")
     public ResponseEntity<String> openDispute(@PathVariable long id,
                                               @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
