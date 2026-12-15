@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token preview (Stage 2, not a product screen)</title>
+<!-- Static review sheet. Uses tokens.css and its existing classes only; no new components. -->
+<link rel="stylesheet" href="../../src/main/resources/static/css/tokens.css">
+<style>
+    /* Review-sheet layout only. Colours come from tokens. */
+    .sheet { max-width: 72rem; margin: 0 auto; padding: var(--space-8) var(--space-4); display: grid; gap: var(--space-8); }
+    .sheet h1 { font-family: var(--font-display); font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: var(--leading-heading); margin: 0; color: var(--color-text-strong); }
+    .sheet h2 { font-size: var(--text-md); margin: 0 0 var(--space-3); color: var(--color-text-strong); }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--space-2); }
+    .sw { border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); overflow: hidden; font-size: var(--text-xs); background: var(--color-surface-1); }
+    .sw i { display: block; height: 2.5rem; }
+    .sw span { display: block; padding: var(--space-1) var(--space-2); color: var(--color-text-muted); }
+    .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+    .hero { padding: var(--space-12) var(--space-8); border-radius: var(--radius-media); background: linear-gradient(180deg, var(--color-hero-from), var(--color-hero-to)); border: 1px solid var(--color-border); }
+    .hero p { max-width: var(--measure-body); }
+    .media { aspect-ratio: 16 / 9; display: grid; place-items: center; border: 1px dashed var(--color-media-border); border-radius: var(--radius-media); background: var(--color-media-bg); color: var(--color-text-muted); }
+    .step { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
+    .step li { list-style: none; font-size: var(--text-sm); color: var(--color-text); }
+    .step b { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-pill); margin-right: var(--space-2); border: 2px solid var(--color-step-todo); color: var(--color-text-muted); }
+    .step .done b { background: var(--color-step-done); border-color: var(--color-step-done); color: var(--color-step-done-fg); }
+    .step .now b { border-color: var(--color-step-current); color: var(--color-step-current); }
+    .step .final b { background: var(--color-step-final); border-color: var(--color-step-final); color: var(--color-step-final-fg); }
+    .devbar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-4); background: var(--color-dev-bg); color: var(--color-dev-fg); border: 1px solid var(--color-dev-border); border-radius: var(--radius-control); font-size: var(--text-sm); font-weight: 600; }
+    .devbar button { min-height: var(--target-min); padding: 0 var(--space-3); border: 1px solid var(--color-dev-border); border-radius: var(--radius-chip); background: transparent; color: var(--color-dev-fg); font: inherit; }
+    .devbar button[aria-pressed="true"] { background: var(--color-dev-active-bg); color: var(--color-dev-active-fg); }
+    .elev { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); }
+    .elev div { padding: var(--space-5); background: var(--color-surface-1); border-radius: var(--radius-panel); border: 1px solid var(--color-border); font-size: var(--text-sm); }
+    .type-scale > * { margin: 0 0 var(--space-2); }
+</style>
+</head>
+<body>
+<main class="sheet">
+    <h1>Light-Mode FinTech tokens</h1>
+
+    <section>
+        <h2>Surfaces (canvas + 3 tiers) and text</h2>
+        <div class="swatches">
+            <div class="sw"><i style="background:var(--color-canvas)"></i><span>canvas</span></div>
+            <div class="sw"><i style="background:var(--color-surface-1)"></i><span>surface-1</span></div>
+            <div class="sw"><i style="background:var(--color-surface-2)"></i><span>surface-2</span></div>
+            <div class="sw"><i style="background:var(--color-surface-3)"></i><span>surface-3</span></div>
+            <div class="sw"><i style="background:var(--color-text-strong)"></i><span>text-strong</span></div>
+            <div class="sw"><i style="background:var(--color-text)"></i><span>text</span></div>
+            <div class="sw"><i style="background:var(--color-text-muted)"></i><span>text-muted</span></div>
+            <div class="sw"><i style="background:var(--color-border-control)"></i><span>border-control</span></div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Actions: one job per colour</h2>
+        <div class="row">
+            <button class="btn btn--lg" style="background:var(--color-action-primary);color:var(--color-action-fg)">Create contract (primary)</button>
+            <button class="btn btn--settle btn--lg">Fund &#8377;45,000.00 (settle)</button>
+            <button class="btn btn--danger btn--lg">Raise a dispute (danger)</button>
+            <button class="btn btn--neutral btn--lg">Neutral</button>
+            <button class="btn btn--quiet btn--lg">Quiet</button>
+            <button class="btn btn--neutral btn--lg" disabled>Disabled</button>
+        </div>
+    </section>
+
+    <section>
+        <h2>Status pills (label + icon-free here; icon added by EscrowApi.statusBadge)</h2>
+        <div class="row">
+            <span class="pill pill--pending-funding">Pending funding</span>
+            <span class="pill pill--funded">Funded</span>
+            <span class="pill pill--submitted">Submitted</span>
+            <span class="pill pill--disputed">Disputed</span>
+            <span class="pill pill--released">Released</span>
+            <span class="pill pill--refunded">Refunded</span>
+            <span class="pill pill--cancelled">Cancelled</span>
+            <span class="pill pill--draft">Draft</span>
+        </div>
+    </section>
+
+    <section>
+        <h2>Stepper tokens (Pending &rarr; Funded &rarr; Submitted &rarr; Released)</h2>
+        <ol class="step" style="padding:0;margin:0">
+            <li class="done"><b>&#10003;</b>Pending</li>
+            <li class="done"><b>&#10003;</b>Funded</li>
+            <li class="now"><b>3</b>Submitted</li>
+            <li><b>4</b>Released</li>
+        </ol>
+        <ol class="step" style="padding:0;margin:var(--space-3) 0 0">
+            <li class="done"><b>&#10003;</b>Pending</li>
+            <li class="done"><b>&#10003;</b>Funded</li>
+            <li class="done"><b>&#10003;</b>Submitted</li>
+            <li class="final"><b>&#10003;</b>Released</li>
+        </ol>
+    </section>
+
+    <section>
+        <h2>Dev-only role switcher chrome</h2>
+        <div class="devbar" role="group" aria-label="Dev role switcher preview">
+            <span>DEV ONLY &middot; Viewing as</span>
+            <button type="button" aria-pressed="true">Client</button>
+            <button type="button" aria-pressed="false">Freelancer</button>
+            <button type="button" aria-pressed="false">Arbitrator</button>
+            <button type="button" aria-pressed="false">Admin</button>
+        </div>
+    </section>
+
+    <section>
+        <h2>Money and tabular figures</h2>
+        <div class="panel">
+            <div class="money money--lg">&#8377;1,23,45,678.00</div>
+            <div class="money money--lg">&#8377;&nbsp;&nbsp;&nbsp;&nbsp;1,111.11</div>
+            <div class="money money--in">+ &#8377;45,000.00 released</div>
+            <div class="money money--out">&minus; &#8377;45,000.00 funded</div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Hero wash and video frame placeholder</h2>
+        <div class="hero">
+            <p style="margin:0 0 var(--space-3);color:var(--color-brand-ink);font-weight:600;font-size:var(--text-sm)">FOR FREELANCERS AND CLIENTS</p>
+            <p style="margin:0 0 var(--space-4);font-family:var(--font-display);font-size:var(--text-display);line-height:var(--leading-display);letter-spacing:var(--tracking-display);font-weight:700;color:var(--color-text-strong);text-wrap:balance">Get paid for the work you finish. Pay only for the work you get.</p>
+            <p style="color:var(--color-text)">Both sides see the money locked before work starts and released when it is approved.</p>
+            <div class="media" style="margin-top:var(--space-6);max-width:36rem">Launch video goes here (16:9)</div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Elevation: hairline first, shadow only on floating layers</h2>
+        <div class="elev">
+            <div style="box-shadow:var(--shadow-card)">card (hairline + shadow-card)</div>
+            <div style="box-shadow:var(--shadow-floating)">floating (menus, toasts)</div>
+            <div style="box-shadow:var(--shadow-overlay)">overlay (dialog, drawer)</div>
+        </div>
+    </section>
+
+    <section class="type-scale">
+        <h2>Type scale</h2>
+        <p style="font:700 var(--text-3xl)/var(--leading-heading) var(--font-display);letter-spacing:var(--tracking-display);color:var(--color-text-strong)">Page title 2rem</p>
+        <p style="font:600 var(--text-xl)/var(--leading-heading) var(--font-ui);color:var(--color-text-strong)">Section title 1.25rem</p>
+        <p style="font:400 var(--text-md)/var(--leading-body) var(--font-ui)">Body 1rem. Both sides see the same ledger, so nobody has to take anyone's word for it.</p>
+        <p style="font:400 var(--text-sm)/var(--leading-body) var(--font-ui);color:var(--color-text-muted)">Caption 0.875rem, muted. Verified 4.5:1 on every surface.</p>
+    </section>
+</main>
+</body>
+</html>

@@ -1,79 +1,186 @@
 /*
  * Milestone Escrow design tokens and shell primitives.
+ * THEME: Light-Mode FinTech (locked in Stage 2). Dark archive is out of scope.
+ *
+ * Two layers, one source of truth:
+ *   1. PRIMITIVES  raw values. Only this file may contain a hex or rgb() value.
+ *   2. SEMANTIC    what components, JSPs and JS consume. Never reference a primitive downstream.
+ *
  * Plain CSS on purpose: it works with the Tailwind v4 CDN, with the local
  * fallback, and with no Tailwind at all (offline viva).
  *
  * The layer order below matches Tailwind v4, so utilities on an element
  * still override these component classes.
+ *
+ * Contrast is verified by docs/tools/check_contrast.py (reads this file).
+ * Change a value here, re-run the script, and update docs/DESIGN_SYSTEM.md.
  */
 @layer theme, base, components, utilities;
 
-/* ------------------------------------------------------------------ tokens */
+/* ================================================================ PRIMITIVES */
 
 :root {
-    color-scheme: dark;
+    /* Ink: cool blue-slate neutrals (Stripe ink family), never Tailwind's untinted grays. */
+    --ink-0: #ffffff;
+    --ink-25: #f6f9fc;
+    --ink-50: #eef2f8;
+    --ink-100: #e3e9f2;
+    --ink-200: #d3dce8;
+    --ink-300: #b6c3d4;
+    --ink-400: #7c8da4;
+    --ink-500: #526380;
+    --ink-600: #4a5b72;
+    --ink-700: #3a4a60;
+    --ink-800: #26364d;
+    --ink-900: #182838;
 
-    /* Surfaces: canvas + 3 tiers */
-    --color-canvas: #080c13;
-    --color-surface-1: #0f1622;
-    --color-surface-2: #161f2e;
-    --color-surface-3: #1f2a3c;
-    --color-backdrop: rgb(3 6 11 / 0.72);
+    /* Brand blue (RazorpayX family): navigation, links, primary action, focus. */
+    --brand-50: #eef3ff;
+    --brand-100: #dde7ff;
+    --brand-200: #c0d0ff;
+    --brand-300: #96afff;
+    --brand-400: #6a8cff;
+    --brand-500: #4a70ff;
+    --brand-600: #315eff;
+    --brand-700: #284fe0;
+    --brand-800: #2142b8;
+    --brand-900: #1b3590;
 
-    /* Hairlines, plus a 3:1 boundary for form controls */
-    --color-border: rgb(148 163 184 / 0.16);
-    --color-border-strong: rgb(148 163 184 / 0.3);
-    --color-border-control: #66758c;
+    /* Green: money moves (settle) and positive money. */
+    --green-50: #e8f7f0;
+    --green-100: #cdeedd;
+    --green-200: #a9dcc4;
+    --green-300: #7cc7a4;
+    --green-400: #4eaf84;
+    --green-500: #2a966a;
+    --green-600: #0f7a55;
+    --green-700: #0c6a4a;
+    --green-800: #0a5a3f;
+    --green-900: #084a33;
 
-    /* Text */
-    --color-text-strong: #f0f4fa;
-    --color-text: #c6cfdc;
-    --color-text-muted: #93a1b5;
+    /* Red: destructive, contested, negative money. */
+    --red-50: #fff0f2;
+    --red-100: #ffdde2;
+    --red-200: #f3b8c1;
+    --red-300: #ec8b9a;
+    --red-400: #e05b72;
+    --red-500: #cf3a55;
+    --red-600: #b4233c;
+    --red-700: #9e1f35;
+    --red-800: #881a2d;
+    --red-900: #6e1425;
 
-    /* Actions: one job per colour */
-    --color-action-fg: #ffffff;
-    --color-action-settle: #0f7a55;
-    --color-action-settle-hover: #0c6a4a;
-    --color-action-settle-pressed: #0a5a3f;
-    --color-action-danger: #b4233c;
-    --color-action-danger-hover: #9e1f35;
-    --color-action-danger-pressed: #881a2d;
-    --color-action-neutral: #1f2a3c;
-    --color-action-neutral-hover: #2a374d;
-    --color-action-neutral-pressed: #33425b;
-    --color-focus: #7cb7ff;
+    /* Status-only hues. Compact scales: they never carry an action. */
+    --amber-50: #fff6e0;
+    --amber-100: #ffeab8;
+    --amber-200: #f0cf86;
+    --amber-700: #8a5a00;
+    --amber-800: #6b4600;
+    --violet-50: #f0ecff;
+    --violet-100: #e3dcff;
+    --violet-200: #cdc2f5;
+    --violet-700: #5b3fc4;
+    --violet-800: #46309a;
+    --teal-50: #e6f6f8;
+    --teal-100: #cdecf0;
+    --teal-200: #a6d8df;
+    --teal-700: #0b6572;
+    --teal-800: #084f59;
 
-    /* Signed money (always paired with + or -) */
-    --color-money-in: #6fe0ae;
-    --color-money-out: #ff9aa8;
+    /* Hairline and overlay alphas, written once. */
+    --alpha-hairline: rgb(24 40 56 / 0.1);
+    --alpha-hairline-strong: rgb(24 40 56 / 0.18);
+    --alpha-backdrop: rgb(24 40 56 / 0.48);
+    --alpha-shadow-1: rgb(24 40 56 / 0.06);
+    --alpha-shadow-2: rgb(24 40 56 / 0.1);
+    --alpha-shadow-3: rgb(24 40 56 / 0.16);
+}
 
-    /* MilestoneStatus (7) */
-    --status-pending-funding-fg: #f5c46b;
-    --status-pending-funding-bg: #2a2113;
-    --status-pending-funding-border: #6b5224;
-    --status-funded-fg: #8ec5ff;
-    --status-funded-bg: #10233d;
-    --status-funded-border: #285488;
-    --status-submitted-fg: #c4b2ff;
-    --status-submitted-bg: #1f1a3d;
-    --status-submitted-border: #4f4391;
-    --status-disputed-fg: #ff9aa8;
-    --status-disputed-bg: #331520;
-    --status-disputed-border: #8a2f45;
-    --status-released-fg: #6fe0ae;
-    --status-released-bg: #0d2a1f;
-    --status-released-border: #1f6b4b;
-    --status-refunded-fg: #78dce8;
-    --status-refunded-bg: #0c282d;
-    --status-refunded-border: #1f6570;
-    --status-cancelled-fg: #a9b4c4;
-    --status-cancelled-bg: #171e2a;
-    --status-cancelled-border: #3f4b60;
+/* ================================================================== SEMANTIC */
 
-    /* ContractStatus (4) */
-    --status-draft-fg: #c6cfdc;
-    --status-draft-bg: #161f2e;
-    --status-draft-border: #3f4b60;
+:root {
+    color-scheme: light;
+
+    /* ---- Surfaces: canvas + 3 tiers ---------------------------------------
+     * canvas    page background
+     * surface-1 cards, panels, nav, dialogs (white)
+     * surface-2 nested regions: a milestone inside a contract, a table header, hover rows
+     * surface-3 selected, pressed, toast, segmented thumb
+     */
+    --color-canvas: var(--ink-25);
+    --color-surface-1: var(--ink-0);
+    --color-surface-2: var(--ink-50);
+    --color-surface-3: var(--ink-100);
+    --color-backdrop: var(--alpha-backdrop);
+
+    /* ---- Hairlines, plus a 3:1 boundary for form controls ---------------- */
+    --color-border: var(--alpha-hairline);
+    --color-border-strong: var(--alpha-hairline-strong);
+    --color-border-control: var(--ink-400);
+
+    /* ---- Text ------------------------------------------------------------ */
+    --color-text-strong: var(--ink-900);
+    --color-text: var(--ink-700);
+    --color-text-muted: var(--ink-500);
+    --color-link: var(--brand-700);
+    --color-link-hover: var(--brand-900);
+
+    /* ---- Actions: one job per colour -------------------------------------
+     * primary = go somewhere or create something (brand blue)
+     * settle  = money moves (green)
+     * danger  = destructive or contested (red)
+     * neutral = everything else
+     * One solid button per action group.
+     */
+    --color-action-fg: var(--ink-0);
+    --color-action-primary: var(--brand-600);
+    --color-action-primary-hover: var(--brand-700);
+    --color-action-primary-pressed: var(--brand-800);
+    --color-action-settle: var(--green-600);
+    --color-action-settle-hover: var(--green-700);
+    --color-action-settle-pressed: var(--green-800);
+    --color-action-danger: var(--red-600);
+    --color-action-danger-hover: var(--red-700);
+    --color-action-danger-pressed: var(--red-800);
+    --color-action-neutral: var(--ink-50);
+    --color-action-neutral-hover: var(--ink-100);
+    --color-action-neutral-pressed: var(--ink-200);
+    --color-focus: var(--brand-600);
+    --color-brand-tint: var(--brand-50);
+    --color-brand-tint-strong: var(--brand-100);
+    --color-brand-ink: var(--brand-800);
+
+    /* ---- Signed money (always paired with + or -) ------------------------ */
+    --color-money-in: var(--green-700);
+    --color-money-out: var(--red-600);
+
+    /* ---- MilestoneStatus (7) ---------------------------------------------- */
+    --status-pending-funding-fg: var(--amber-700);
+    --status-pending-funding-bg: var(--amber-50);
+    --status-pending-funding-border: var(--amber-200);
+    --status-funded-fg: var(--brand-800);
+    --status-funded-bg: var(--brand-50);
+    --status-funded-border: var(--brand-200);
+    --status-submitted-fg: var(--violet-700);
+    --status-submitted-bg: var(--violet-50);
+    --status-submitted-border: var(--violet-200);
+    --status-disputed-fg: var(--red-600);
+    --status-disputed-bg: var(--red-50);
+    --status-disputed-border: var(--red-200);
+    --status-released-fg: var(--green-700);
+    --status-released-bg: var(--green-50);
+    --status-released-border: var(--green-200);
+    --status-refunded-fg: var(--teal-700);
+    --status-refunded-bg: var(--teal-50);
+    --status-refunded-border: var(--teal-200);
+    --status-cancelled-fg: var(--ink-600);
+    --status-cancelled-bg: var(--ink-50);
+    --status-cancelled-border: var(--ink-300);
+
+    /* ---- ContractStatus (4) ----------------------------------------------- */
+    --status-draft-fg: var(--ink-700);
+    --status-draft-bg: var(--ink-50);
+    --status-draft-border: var(--ink-300);
     --status-active-fg: var(--status-funded-fg);
     --status-active-bg: var(--status-funded-bg);
     --status-active-border: var(--status-funded-border);
@@ -82,16 +189,61 @@
     --status-completed-border: var(--status-released-border);
     /* CANCELLED is shared by contracts and milestones. */
 
-    /* Type */
+    /* ---- Milestone stepper: Pending > Funded > Submitted > Released ------- */
+    --color-step-done: var(--brand-600);
+    --color-step-done-fg: var(--ink-0);
+    --color-step-current: var(--brand-600);
+    --color-step-todo: var(--ink-400);
+    --color-step-line-done: var(--brand-600);
+    --color-step-line-todo: var(--ink-200);
+    --color-step-final: var(--green-600);
+    --color-step-final-fg: var(--ink-0);
+    --color-step-branch-fg: var(--status-disputed-fg);
+
+    /* ---- Dev-only chrome (role switcher, demo panels). Amber = "demo only". */
+    --color-dev-bg: var(--amber-50);
+    --color-dev-fg: var(--amber-800);
+    --color-dev-border: var(--amber-200);
+    --color-dev-active-bg: var(--amber-800);
+    --color-dev-active-fg: var(--ink-0);
+
+    /* ---- Marketing surfaces (landing page only) --------------------------- */
+    --color-hero-from: var(--brand-50);
+    --color-hero-to: var(--ink-25);
+    --color-media-bg: var(--ink-50);
+    --color-media-border: var(--ink-300);
+    --color-band: var(--brand-50);
+
+    /* ---- Elevation: hairlines first, shadow only for floating layers ------ */
+    --shadow-card: 0 1px 2px var(--alpha-shadow-1);
+    --shadow-floating: 0 8px 24px var(--alpha-shadow-2), 0 1px 3px var(--alpha-shadow-1);
+    --shadow-overlay: 0 16px 40px var(--alpha-shadow-3), 0 2px 6px var(--alpha-shadow-2);
+
+    /* ---- Type -------------------------------------------------------------
+     * OS faces only: the viva may be offline, so no web fonts.
+     * Display face has tighter tracking; figures are tabular everywhere money appears.
+     */
     --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --font-figures: "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
+    --numeric-figures: tabular-nums lining-nums;
+
     --text-xs: 0.75rem;
     --text-sm: 0.875rem;
     --text-md: 1rem;
     --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 2rem;
     --text-money-lg: 1.75rem;
+    --text-display: clamp(2.25rem, 1.4rem + 3.6vw, 3.5rem);
+    --leading-display: 1.1;
+    --leading-heading: 1.2;
+    --leading-body: 1.5;
+    --tracking-display: -0.02em;
+    --measure-body: 65ch;
 
-    /* Space (4 px scale) */
+    /* ---- Space (4 px scale; 10 and up for landing sections) --------------- */
     --space-1: 0.25rem;
     --space-2: 0.5rem;
     --space-3: 0.75rem;
@@ -99,13 +251,22 @@
     --space-5: 1.25rem;
     --space-6: 1.5rem;
     --space-8: 2rem;
+    --space-10: 2.5rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+    --space-20: 5rem;
+    --space-24: 6rem;
 
-    /* Shape. Named to avoid overriding Tailwind's own radius variables. */
+    /* ---- Shape. Named to avoid overriding Tailwind's own radius variables.
+     * Concentric rule: inner radius = outer radius - padding (floor 0).
+     */
     --radius-chip: 6px;
     --radius-control: 10px;
     --radius-panel: 16px;
+    --radius-media: 20px;
+    --radius-pill: 999px;
 
-    /* Motion */
+    /* ---- Motion ------------------------------------------------------------ */
     --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
@@ -147,7 +308,7 @@
     table,
     .money,
     .tabular {
-        font-variant-numeric: tabular-nums lining-nums;
+        font-variant-numeric: var(--numeric-figures);
     }
 
     button:not(:disabled) {
