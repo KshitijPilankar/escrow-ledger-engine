@@ -1,5 +1,17 @@
 # Dashboard (workspace)
 
+> **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
+>
+> - No wallet chip in the nav. The wallet card and activity sit below the contracts.
+> - **New contract** is a disclosure under the "Contracts and milestones" heading (client only). It opens itself when the client has no contracts.
+> - Finished milestones are compact: title, amount, one sentence, actions. No stepper.
+> - Status pills were removed from milestone and dispute cards; the stepper and the next-step sentence carry the state.
+> - Deliverable details live only in the **Deliverable details** drawer.
+> - Wallet empty copy: client "Refunds appear here.", freelancer "Payments appear here when a milestone is released."
+> - Past the grace period the freelancer reads "… can already take the money back."
+> - A lost connection shows only the offline bar, not an extra toast.
+> - Motion: press feedback and dialog or drawer entry only. Nothing animates when data refreshes.
+
 **Route / entry point:** `GET /dashboard`. After sign-in, from the nav brand, and from the landing page for signed-in users. One view, `dashboard.jsp`, with four role variants decided on the server.
 **Roles:** Client, Freelancer, Arbitrator, Admin (dev profile only). Anonymous users are redirected to `/login`.
 
@@ -182,7 +194,7 @@ Each applies to the whole page and to each list inside it.
 | # | State | What the user sees / can do |
 |---|---|---|
 | 1 | Ideal | **Client:** wallet card, recent activity, new-contract form, two contracts, one with three milestones at Funded, Submitted and Released. **Freelancer:** wallet card, activity, contracts with an Accept button on drafts and a Deliver button on funded milestones. **Arbitrator:** two open dispute cards, each with the stepper frozen at its pause, no wallet, no new-contract form. **Admin (dev):** demo fast-forward list and all contracts. Exactly one solid button per milestone. |
-| 2 | Empty | **Client, no contracts:** "You have no contracts yet. Create one to lock your first milestone." with a **Create contract** button that focuses the form. **Freelancer, no contracts:** "No contracts yet. When a client adds you by email, it appears here. Your email: priya@example.com." (their own email, with a Copy button). **Arbitrator, no disputes:** "No open disputes. A dispute appears here when a client or freelancer raises one." **Wallet activity empty:** "No wallet activity yet. Entries appear when money is locked or paid." **Contract with no milestones:** "No milestones yet. Add the first one below." |
+| 2 | Empty | **Client, no contracts:** "You have no contracts yet. Create one to lock your first milestone." with the **New contract** form already open above it. **Freelancer, no contracts:** "No contracts yet. When a client adds you by email, it appears here. Your email: priya@example.com." (their own email, with a Copy button). **Arbitrator, no disputes:** "No open disputes. A dispute appears here when a client or freelancer raises one." **Wallet activity empty:** "No wallet activity yet. Entries appear when money is locked or paid." **Contract with no milestones:** "No milestones yet. Add the first one below." |
 | 3 | Loading skeleton | First load only: a KPI skeleton and two contract-card skeletons with a four-dot stepper bar, same heights as the real cards, so nothing shifts. Refresh and polling update values in place; skeletons are never re-shown. |
 | 4 | Extreme / messy data | Contract title of 160 characters wraps. A contract with 40 milestones shows the first open ones and a **Show 32 completed** disclosure. Amount `₹99,99,99,999.00` stays on one line (the card scrolls horizontally inside its own container rather than clipping, and the KPI steps down one size). Name of 80 characters or non-Latin script wraps. Description of 2,000 characters is clamped to 6 lines with **Show more**. Deliverable name of 200 characters truncates in the middle with the full name in `title`. 100+ wallet entries: 8 shown and **View all**. At 390 px the wallet table stacks (existing `data-table--stack`) and the stepper goes vertical. |
 | 5 | Optimistic UI | **Money actions are not optimistic.** Pressing **Lock**, **Approve and release**, **Reclaim** or **Resolve** shows an immediate pending state: busy button, top progress bar, and the current stepper step relabels to "Locking…" / "Releasing…" with the ring held. The balance and the stepper advance **only after the server confirms**, and a toast says what happened. **Non-money actions** (accept contract, add milestone, create contract) show the new row at once with a dashed border and "Saving…"; on failure the row is removed, the form is refilled, and a toast says why. |

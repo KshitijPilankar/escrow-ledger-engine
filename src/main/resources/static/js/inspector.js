@@ -51,7 +51,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function walletLabel(userId) {
         if (userId === null || userId === undefined) return 'A wallet';
-        return Number(userId) === api.userId ? 'Your wallet' : `${possessive(book.person(userId))} wallet`;
+        if (Number(userId) === api.userId) return 'Your wallet';
+        // The name book is built from contracts, so an owner it cannot name is on none of them.
+        return book.hasUser(userId) ? `${possessive(book.person(userId))} wallet` : 'Wallet with no contracts';
     }
 
     function milestoneTitleOf(milestoneId, fallback) {
@@ -70,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function accountOwner(account) {
         if (account.type === 'EXTERNAL') return 'Platform';
-        if (account.type === 'WALLET') return book.user(account.userId);
+        if (account.type === 'WALLET') return book.user(account.userId, 'Not on a contract');
         const milestone = book.milestoneRecord(account.milestoneId);
         const contract = milestone ? book.contractRecord(milestone.contractId) : null;
         return contract ? book.user(contract.clientId) : 'Client';
@@ -90,9 +92,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return walletLabel(row.type === 'REFUND' ? contract.clientId : contract.freelancerId);
     }
 
-    function actor(actorId) {
+    /** fallback: the role word for an actor who is on no contract (only an arbitrator moves money that way). */
+    function actor(actorId, fallback) {
         if (actorId === null || actorId === undefined) return 'Automatic release';
-        return esc(book.user(actorId));
+        return esc(book.user(actorId, fallback));
     }
 
     const WHAT = {
@@ -114,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
         RESOLVE_DISPUTE: 'Decided the dispute on',
         RECLAIM: 'Took back the money from',
         AUTO_RELEASE: 'Automatic release paid',
-        DEMO_EXPIRE: 'Demo: moved the deadline for'
+        DEMO_EXPIRE: 'Fast-forwarded the deadline for'
     };
 
     function fallbackVerb(action) {
@@ -291,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 `${esc(from)} ${money(r.amountPaise)}`,
                 `${esc(to)} ${money(r.amountPaise)}`,
                 money(r.amountPaise),
-                actor(r.actorId)
+                actor(r.actorId, 'Arbitrator')
             ];
         }, {
             title: 'No money has moved yet',
@@ -313,7 +316,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     function statusTrail(row) {
-        if (!row.toStatus) return '';
+        // An action that changes no status (a fast-forwarded deadline) has no trail to show.
+        if (!row.toStatus || row.toStatus === row.fromStatus) return '';
         const to = api.statusBadge(row.toStatus);
         if (!row.fromStatus) return to;
         return `<span class="trail">${api.statusBadge(row.fromStatus)}<span class="trail__arrow" aria-hidden="true">→</span><span class="sr-only">to</span>${to}</span>`;
@@ -323,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const rows = state.audit.slice(0, state.limit.audit);
         syncTable(IDS.audit, AUDIT_COLUMNS, rows, r => r.id, r => [
             api.whenHtml(r.createdAt),
-            actor(r.actorId),
+            actor(r.actorId, r.action === 'RESOLVE_DISPUTE' ? 'Arbitrator' : undefined),
             esc(auditSentence(r)),
             statusTrail(r)
         ], {
@@ -341,26 +345,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let banner = null;
     function renderHealth() {
         const host = document.getElementById('health-banner-host');
-        const tiles = document.getElementById('health-tiles');
-        if (!host || !tiles) return;
+        if (!host) return;
         if (!banner) {
             banner = ui.healthBanner(state.health);
             host.appendChild(banner.node);
         } else {
             banner.update(state.health);
-        }
-        if (!state.health) return;
-        const tile = (label, count) => ui.statTileHtml({
-            label,
-            figure: String(count),
-            verdict: count === 0 ? 'All good' : 'Needs attention',
-            state: count === 0 ? 'ok' : 'bad'
-        });
-        const html = tile('Transactions out of balance', state.health.unbalancedTransactions)
-            + tile('Accounts that disagree with their entries', state.health.mismatchedAccounts);
-        if (tiles.renderedHtml !== html) {
-            tiles.innerHTML = html;
-            tiles.renderedHtml = html;
         }
     }
 
@@ -514,10 +504,6 @@ document.addEventListener('DOMContentLoaded', () => {
         node.dataset.state = 'loading';
     });
 
-    const refreshButton = document.getElementById('inspector-refresh-btn');
-    if (refreshButton) {
-        refreshButton.addEventListener('click', () => ui.withBusy(refreshButton, refresh));
-    }
     window.addEventListener('escrow:retry', refresh);
 
     refresh();

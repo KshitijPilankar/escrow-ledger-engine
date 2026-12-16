@@ -60,13 +60,6 @@
             </div>
 
             <div class="app-nav__group">
-                <c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}">
-                    <div id="nav-wallet-pill" class="wallet-chip">
-                        <span>Wallet</span>
-                        <span id="nav-wallet-balance" class="money">&mdash;</span>
-                    </div>
-                </c:if>
-
                 <div class="app-user" title="<c:out value='${currentUserEmail}'/>">
                     <span class="app-user__name"><c:out value="${currentUserName}" /></span>
                     <span class="app-user__email"><c:choose>

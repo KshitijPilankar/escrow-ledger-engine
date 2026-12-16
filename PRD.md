@@ -1,6 +1,6 @@
 # PRD: Milestone Escrow (UI redesign, Stages 1 and 2)
 
-Status: **Stages 1 and 2 approved 2026-12-16. Stages 3 and 4 built 2026-12-16; Stages 5 and 6 pending.** Written 2026-12-15. Scope is the user interface only. The ledger, concurrency, services and all 30 tests are fixed (see "Hard constraints").
+Status: **Stages 1 and 2 approved 2026-12-16. Stages 3 to 6 done 2026-12-16.** Written 2026-12-15. Scope is the user interface only. The ledger, concurrency, services and all 30 tests are fixed (see "Hard constraints").
 
 Companion documents: [`docs/screens/landing.md`](docs/screens/landing.md), [`auth.md`](docs/screens/auth.md), [`dashboard.md`](docs/screens/dashboard.md), [`inspector.md`](docs/screens/inspector.md), [`docs/DESIGN_REFS.md`](docs/DESIGN_REFS.md), [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
 
@@ -72,7 +72,7 @@ Hero headline (5-second test): **Get paid for the work you finish. Pay only for 
 
 ### In scope (this redesign)
 
-1. New public landing page at `/`: problem in 5 seconds, 3-step visual escrow flow (Lock, Deliver, Release), a clean 16:9 placeholder frame for a future launch video, proof strip, FAQ, one primary call to action.
+1. New public landing page at `/`: problem in 5 seconds, 3-step visual escrow flow (Lock, Deliver, Release), a 16:9 slot for a future launch video (shown once the file exists), proof strip, FAQ, one primary call to action.
 2. App screens restyled onto the Light-Mode FinTech tokens: `/login` (and `/register`), `/dashboard`, `/inspector`.
 3. **4-step visual milestone stepper** (Pending, Funded, Submitted, Released) on every milestone, plus branch end-caps for Disputed, Refunded, Cancelled.
 4. **"What happens next?" cue** on every milestone and every empty state.
@@ -214,8 +214,8 @@ Name resolution needs no Java change: `GET /api/contracts` already returns `clie
 | 2 | `DESIGN_REFS.md`, `DESIGN_SYSTEM.md`, `tokens.css`, contrast report | **Approved 2026-12-16** |
 | 3 | Components, showroom, component audit | Built. `/dev/ui-kit` (dev profile only) shows every primitive in every state. `check_contrast.py --raw-hex` reports 0 failures and no raw literals. |
 | 4 | Screen assembly | Built: landing, auth, dashboard, inspector. 30 of 30 tests pass unmodified. Checked in a browser at 1440 and 390 wide on the dev profile; the Stage 6 gate scores have not been run. |
-| 5 | Motion pass | Not started |
-| 6 | Reviewer gate | Not started |
+| 5 | Motion pass | **Done 2026-12-16.** Press feedback, dialog and drawer entry, one hero reveal on `/`. Nothing animates on polled data. Reduced motion (emulated) is opacity only. |
+| 6 | Reviewer gate | **Done 2026-12-16.** unslop 21 of 24, steve-jobs review 9 of 10, refactor-screen passed with Taste 14 of 16. All three scored by the builder; see `PROJECT_STATE.md` for what was not verified. |
 
 ## 14. Decisions (approved 2026-12-16)
 
@@ -231,7 +231,7 @@ Stages 1 and 2 were approved. The five open questions were answered as follows. 
 
 ### Seed names
 
-The four accounts keep their emails and passwords. Only the display name changes. The mapping below is my reading of your examples (the specs already use Aarav as the client and Priya as the freelancer). **Confirm the Arbitrator name when Stage 4 starts**: Rohan Kulkarni is assumed.
+The four accounts keep their emails and passwords. Only the display name changes. The mapping below is my reading of your examples (the specs already use Aarav as the client and Priya as the freelancer). Rohan Kulkarni is confirmed as the Arbitrator name (2026-12-16).
 
 | Email | Role | Old display name | New display name |
 |---|---|---|---|

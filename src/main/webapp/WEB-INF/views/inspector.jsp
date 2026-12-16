@@ -12,7 +12,6 @@
         </div>
         <div class="action-bar">
             <span id="inspector-last-updated" class="section-note tabular" role="status">Loading&hellip;</span>
-            <button id="inspector-refresh-btn" type="button" class="btn btn--quiet">Refresh now</button>
         </div>
     </div>
 
@@ -35,16 +34,8 @@
     <c:if test="${currentUserRole eq 'ADMIN'}">
         <section class="section" aria-label="Ledger health">
             <div id="health-banner-host"></div>
-            <div id="health-tiles" class="tile-grid"></div>
         </section>
     </c:if>
-
-    <nav class="anchor-nav" aria-label="On this page">
-        <span>On this page:</span>
-        <a href="#accounts">Accounts</a>
-        <a href="#money-trail">Money trail</a>
-        <a href="#audit-trail">Audit trail</a>
-    </nav>
 
     <section id="accounts" class="panel panel--stack" aria-labelledby="accounts-title">
         <div class="toolbar">
@@ -69,7 +60,6 @@
         <div class="toolbar">
             <div>
                 <h2 id="trail-title" class="section-title">Money trail</h2>
-                <p class="section-note">Each row is one movement of money. Rows are never changed.</p>
             </div>
             <div id="accounting-switch-host"></div>
         </div>
@@ -80,7 +70,6 @@
     <section id="audit-trail" class="panel panel--stack" aria-labelledby="audit-title">
         <div>
             <h2 id="audit-title" class="section-title">Audit trail</h2>
-            <p class="section-note">Who changed what, and when. Nothing here can be edited.</p>
         </div>
         <div id="inspector-audit-container" class="table-wrap table-wrap--scroll"></div>
         <div id="inspector-audit-more" class="table-more" hidden></div>

@@ -1,5 +1,13 @@
 # Landing page
 
+> **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
+>
+> - Hero: eyebrow and headline span the full width; below them, the sub-line, the one solid button and the small print sit beside an example milestone card.
+> - The video frame is rendered only when `video_src` is set. There is no visible "Launch video coming soon" box. To bring it back, include `media-frame.jspf` unconditionally in `landing.jsp`.
+> - Removed: the separate example section, the money-position strip and the section eyebrows.
+> - The three steps are a node, a verb and one sentence each.
+> - Motion: one reveal on the hero (opacity and a 12 px rise, staggered). Under reduced motion it fades only.
+
 **Route / entry point:** `GET /` (public). New `landing.jsp`. Today `/` redirects to `/login`; anonymous visitors will see this page instead (one-line `UiController.home` change, approved, PRD section 14 decision 2).
 **Roles:** Everyone who is not signed in. A signed-in user is redirected to `/dashboard` as before, so the "Start" button is never shown to someone who already has an account.
 
@@ -63,7 +71,7 @@ Mobile (390): single column. Order: header (brand + Sign in) > eyebrow > headlin
 | Sub-line | The client locks the money before work starts. It is released when the work is approved. Both sides can see exactly where it is. |
 | Primary button | Start a protected payment |
 | Secondary link | See how it works |
-| Hero small print | Amounts in INR. Demo environment with a simulated payment gateway. |
+| Hero small print | Amounts in INR. The payment gateway is simulated. |
 | Problem heading | Someone always has to go first. |
 | Problem card, freelancer | You delivered the work, then waited weeks for the invoice to be paid. |
 | Problem card, client | You paid upfront and the work never arrived, or came back wrong. |
@@ -82,7 +90,7 @@ Mobile (390): single column. Order: header (brand + Sign in) > eyebrow > headlin
 | FAQ 1 | **What if we disagree?** Either side can raise a dispute. A neutral arbitrator reads the evidence and sends the full amount to one side. |
 | FAQ 2 | **What if the client goes quiet?** After you deliver, the client has a review window set on the contract. If they do nothing, the money is released to you automatically. |
 | FAQ 3 | **What if the freelancer never delivers?** Once the due date and a 48-hour grace period have passed, the client can take the money back. |
-| FAQ 4 | **Is this real money?** No. This is a demo with a simulated payment gateway. The rules, ledger and timers are real; the bank is not. |
+| FAQ 4 | **Is this real money?** No. The payment gateway is simulated. The rules, ledger and timers are real; the bank is not. |
 | Stakes, failure | Without protection: weeks chasing an invoice, or paying for work that never arrives. |
 | Stakes, success | With it: work delivered, money released, and a receipt both sides can read. |
 | Closing button | Start a protected payment |

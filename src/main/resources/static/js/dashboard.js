@@ -106,9 +106,9 @@ document.addEventListener('DOMContentLoaded', () => {
         let subject;
         if (received) {
             const payer = contract ? book.person(contract.clientId, '') : '';
-            subject = payer ? `Paid by ${payer} · ${title}` : `Payment for ${title}`;
+            subject = payer ? `Paid by ${payer} for ${title}` : `Payment for ${title}`;
         } else {
-            subject = `Refunded · ${title}`;
+            subject = `Refund for ${title}`;
         }
         const sign = entry.amountPaise >= 0 ? '+ ' : '− ';
         const absolute = Math.abs(entry.amountPaise);
@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!walletEntries.length) {
             entriesEl.replaceChildren(ui.emptyState({
                 title: 'No wallet activity yet',
-                body: 'Entries appear when money is locked or paid.'
+                body: role === 'CLIENT' ? 'Refunds appear here.' : 'Payments appear here when a milestone is released.'
             }));
             if (viewAll) viewAll.hidden = true;
             return;
@@ -164,7 +164,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (balanceEl.textContent !== text) balanceEl.textContent = text;
             // One step smaller above 14 characters; the figure never wraps.
             balanceEl.dataset.long = String(text.length > 14);
-            api.refreshNavWallet();
             walletEntries = entries;
             renderWallet();
         } catch (err) {
@@ -223,7 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     unlocked ? 'btn--danger btn--lg' : 'btn--neutral', !unlocked, unlocked ? '' : why));
                 buttons.push(actionButton('dispute', m.id, 'Raise a dispute', 'btn--quiet'));
                 if (!unlocked) {
-                    notes.push(note(`Unlocks ${api.formatWhen(new Date(unlocksAt))}, 48 hours after the due date.`, false, why));
+                    notes.push(note('Unlocks 48 hours after the due date.', false, why));
                 }
             } else if (m.status === 'SUBMITTED') {
                 const left = Math.max(MAX_REVISIONS - m.revisionCount, 0);
@@ -274,8 +273,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (isClient) return `Waiting for ${freelancer} to accept the contract. You can add milestones while you wait.`;
                     return `Waiting for ${freelancer} to accept the contract.`;
                 }
-                if (isClient) return `Lock ${amount} to start. ${freelancer} begins once the money is locked. You can cancel until then.`;
-                if (isFreelancer) return `Waiting for ${client} to lock ${amount}. You do not need to start yet.`;
+                if (isClient) return `Lock ${amount} to start. ${freelancer} begins once the money is locked, and is due to deliver by ${due}. You can cancel until then.`;
+                if (isFreelancer) return `Waiting for ${client} to lock ${amount}. The work is due ${due}. You do not need to start yet.`;
                 return `${client} has not locked ${amount} yet.`;
             case 'FUNDED':
                 if (isClient) {
@@ -286,6 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (isFreelancer) {
                     if (revising) return `${client} asked for changes. Revise and deliver again by ${due}.`;
+                    if (unlocked) return `The due date has passed. Deliver now: ${client} can already take the money back.`;
                     if (overdue) return `The due date has passed. Deliver now: ${client} can take the money back from ${unlock}.`;
                     return `${amount} is locked for you. Deliver by ${due}.`;
                 }
@@ -316,35 +316,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function stepperContext(m) {
-        const captions = {};
         const chips = [];
-        if (m.status === 'FUNDED') {
-            captions[1] = `Due ${api.formatWhen(m.dueAt)}`;
-            if (m.revisionCount > 0) chips.push({ text: `Changes requested (${m.revisionCount} of ${MAX_REVISIONS})`, tone: 'info' });
-        } else if (m.status === 'SUBMITTED') {
-            chips.push({ text: `Review by ${api.formatWhen(m.reviewDeadline)}`, tone: 'wait' });
+        if (m.status === 'FUNDED' && m.revisionCount > 0) {
+            chips.push({ text: `Changes requested (${m.revisionCount} of ${MAX_REVISIONS})`, tone: 'info' });
         }
-        return { hasDeliverable: Boolean(m.latestDeliverableId), captions, chips };
-    }
-
-    function detailItem(label, valueHtml) {
-        return `<div class="details__item"><dt class="details__label">${esc(label)}</dt><dd class="details__value">${valueHtml}</dd></div>`;
-    }
-
-    function milestoneDetails(contract, m) {
-        const items = [detailItem('Due', api.whenHtml(m.dueAt))];
-        if (m.status === 'SUBMITTED') items.push(detailItem('Review by', api.whenHtml(m.reviewDeadline)));
-        if (m.revisionCount > 0) items.push(detailItem('Changes requested', `${esc(m.revisionCount)} of ${MAX_REVISIONS}`));
-        if (m.status === 'FUNDED' && role === 'CLIENT') {
-            items.push(detailItem('Money can be taken back from', api.whenHtml(new Date(Date.parse(m.dueAt) + GRACE_MS))));
-        }
-        if (m.latestDeliverableId) {
-            const name = m.latestDeliverableName || 'file';
-            items.push(detailItem('Deliverable',
-                `<span title="${esc(name)}">${esc(ui.middleTruncate(name, 32))}</span> · ${esc(ui.formatBytes(m.latestDeliverableSizeBytes))}`
-                + ` · uploaded ${api.whenHtml(m.latestDeliverableUploadedAt)}`));
-        }
-        return `<dl class="details">${items.join('')}</dl>`;
+        return { hasDeliverable: Boolean(m.latestDeliverableId), chips };
     }
 
     function descriptionHtml(m) {
@@ -356,13 +332,30 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>`;
     }
 
-    function milestoneHtml(contract, m, count) {
+    /** A finished milestone needs no stepper: what happened, the amount, and its records. */
+    function finishedMilestoneHtml(contract, m, count) {
         return `
-            <article class="milestone" data-milestone="${m.id}" tabindex="-1" aria-labelledby="ms-title-${m.id}">
+            <article class="milestone milestone--done" data-milestone="${m.id}" tabindex="-1" aria-labelledby="ms-head-${m.id}">
                 <div class="milestone__top">
                     <div class="milestone__title-block">
                         <p class="milestone__eyebrow">Milestone ${esc(m.seq)} of ${esc(count)}</p>
-                        <h4 id="ms-title-${m.id}" class="record-title"><span>${esc(m.title)}</span> ${api.statusBadge(m.status)}</h4>
+                        <h4 id="ms-head-${m.id}" class="record-title"><span>${esc(m.title)}</span></h4>
+                    </div>
+                    <span class="money milestone__amount">${money(m.amountPaise)}</span>
+                </div>
+                <p class="next-cue"><span class="next-cue__text">${esc(cueFor(contract, m))}</span></p>
+                ${milestoneActions(contract, m)}
+            </article>`;
+    }
+
+    function milestoneHtml(contract, m, count) {
+        if (DONE.has(m.status)) return finishedMilestoneHtml(contract, m, count);
+        return `
+            <article class="milestone" data-milestone="${m.id}" tabindex="-1" aria-labelledby="ms-head-${m.id}">
+                <div class="milestone__top">
+                    <div class="milestone__title-block">
+                        <p class="milestone__eyebrow">Milestone ${esc(m.seq)} of ${esc(count)}</p>
+                        <h4 id="ms-head-${m.id}" class="record-title"><span>${esc(m.title)}</span></h4>
                     </div>
                     <span class="money milestone__amount">${money(m.amountPaise)}</span>
                 </div>
@@ -370,7 +363,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${ui.stepperHtml(m.status, stepperContext(m))}
                 ${ui.nextCueHtml(cueFor(contract, m))}
                 ${milestoneActions(contract, m)}
-                ${milestoneDetails(contract, m)}
             </article>`;
     }
 
@@ -454,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="record-head">
                     <div class="record-head__main">
                         <h3 class="record-title"><span>${esc(c.title)}</span> ${api.statusBadge(c.status)}</h3>
-                        <p class="contract-head__sub">${esc(counterparty(c))} · ${esc(c.reviewWindowHours)} ${c.reviewWindowHours === 1 ? 'hour' : 'hours'} to review</p>
+                        <p class="contract-head__sub">${esc(counterparty(c))}, ${esc(c.reviewWindowHours)} ${c.reviewWindowHours === 1 ? 'hour' : 'hours'} to review</p>
                     </div>
                     ${accept}
                 </div>
@@ -484,9 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (role === 'CLIENT') {
             return {
                 title: 'You have no contracts yet',
-                body: 'Create one to lock your first milestone.',
-                actionLabel: 'Create contract',
-                onAction: () => document.getElementById('contract-freelancer-email')?.focus()
+                body: 'Create one above to lock your first milestone.'
             };
         }
         if (role === 'FREELANCER') {
@@ -521,6 +511,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
         syncList(container, contracts, c => c.id, contractHtml, contractsEmptyState());
+        const newContract = document.getElementById('new-contract');
+        if (newContract && !contracts.length) newContract.open = true;
         // Set outside the markup so the moving clock never forces a re-render.
         container.querySelectorAll('input[type="datetime-local"]').forEach(input => { input.min = nowForInput(); });
         renderAdminFastForward();
@@ -565,7 +557,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="milestone">
                     <div class="record-head">
                         <div class="record-head__main">
-                            <h3 class="record-title"><span>${esc(m.title)} · ${esc(contractTitle)}</span> ${api.statusBadge(m.status)}</h3>
+                            <h3 class="record-title"><span>${esc(m.title)} (${esc(contractTitle)})</span> ${api.statusBadge(m.status)}</h3>
                             <p class="meta">
                                 <span class="money">${money(m.amountPaise)}</span>
                                 <span>${next}</span>
@@ -596,8 +588,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             if (mine !== sequence.contracts) return;
             // Keep what is on screen; only a first load has nothing to fall back to.
-            if (contracts) api.toast(`${err.message} Showing what we last loaded.`, 'error');
-            else loadFailed(container, 'Could not load contracts', err, loadContracts);
+            if (!contracts) loadFailed(container, 'Could not load contracts', err, loadContracts);
+            // A lost connection already has its own bar.
+            else if (err.code !== 'NETWORK_ERROR') api.toast(`${err.message} Showing what we last loaded.`, 'error');
         }
     }
 
@@ -609,8 +602,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <article class="panel panel--stack" data-dispute="${d.id}" tabindex="-1" aria-labelledby="dp-title-${d.id}">
                 <div class="record-head">
                     <div class="record-head__main">
-                        <h3 id="dp-title-${d.id}" class="record-title"><span>Dispute on “${esc(d.milestoneTitle)}”</span> ${api.statusBadge(d.milestoneStatus)}</h3>
-                        <p class="contract-head__sub">${esc(d.contractTitle)} · ${esc(d.clientName)} (client) · ${esc(d.freelancerName)} (freelancer)</p>
+                        <h3 id="dp-title-${d.id}" class="record-title"><span>Dispute on “${esc(d.milestoneTitle)}”</span></h3>
+                        <p class="contract-head__sub">${esc(d.contractTitle)}: ${esc(d.clientName)} (client) and ${esc(d.freelancerName)} (freelancer)</p>
                         <p class="meta"><span>Opened by <strong>${esc(d.openedByName)}</strong></span><span>${api.whenHtml(d.openedAt)}</span></p>
                     </div>
                     <span class="money milestone__amount">${money(d.amountPaise)}</span>
@@ -646,8 +639,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         } catch (err) {
             if (mine !== sequence.disputes) return;
-            if (disputes) api.toast(`${err.message} Showing what we last loaded.`, 'error');
-            else loadFailed(container, 'Could not load disputes', err, loadDisputes);
+            if (!disputes) loadFailed(container, 'Could not load disputes', err, loadDisputes);
+            // A lost connection already has its own bar.
+            else if (err.code !== 'NETWORK_ERROR') api.toast(`${err.message} Showing what we last loaded.`, 'error');
         }
     }
 
@@ -682,7 +676,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById(fieldId).focus();
             return;
         }
-        formError(form, err.message || 'Something went wrong. Try again.');
+        formError(form, err.message || 'That was not saved. Your input is still here. Try again.');
     }
 
     /** Busy submit button; on failure the form keeps what was typed and says why. */
@@ -790,7 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 dueAt: due.toISOString()
             };
             const card = addForm.closest('.contract');
-            const pending = pendingCard(body.title, `${api.formatInr(amountPaise)} · due ${api.formatWhen(due)}`);
+            const pending = pendingCard(body.title, `${api.formatInr(amountPaise)}, due ${api.formatWhen(due)}`);
             pending.classList.remove('panel', 'panel--stack');
             pending.classList.add('milestone');
             const anchor = card.querySelector('.disclosure');
@@ -874,7 +868,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 await api.request(path, Object.assign({ method: 'POST' }, options));
                 api.toast(success, 'success');
             } catch (err) {
-                api.toast(err.message || 'That did not work. Try again.', 'error');
+                api.toast(err.message || 'That did not go through. Try again.', 'error');
             }
             await refreshAll();
         });

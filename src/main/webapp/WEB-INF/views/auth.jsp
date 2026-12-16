@@ -72,13 +72,12 @@
                     </div>
                     <p id="reg-role-error" class="field__error" hidden></p>
                 </fieldset>
-                <p class="form-note">Arbitrator and admin accounts are set up by the platform.</p>
                 <p class="alert" role="alert" hidden></p>
                 <button type="submit" class="btn btn--primary btn--lg">Create account</button>
             </form>
         </div>
 
-        <p class="auth__foot"><a class="link" href="${pageContext.request.contextPath}/">What is Milestone Escrow?</a></p>
+        <p class="auth__foot"><a class="link-action" href="${pageContext.request.contextPath}/">What is Milestone Escrow?</a></p>
     </div>
 </main>
 

@@ -184,3 +184,19 @@ Full suite: `.\mvnw.cmd test` -> **30 tests, 0 failures, 0 errors, 0 skipped, BU
 - **README:** [README.md](README.md) (overview, architecture, state machine, guarantees, verified results, quick start, viva walkthrough, API table).
 - **Open items (not blocking):** B3-B6, C9, C11 in `UI_GAP_AUDIT.md`; separate DB users for app and migrations (the default is still `root` with a blank password for local WAMP).
 - **Verification:** `.\mvnw.cmd test` -> **30/30 passed** (Auth 5, Contract 2, Funding 4, Day4 3, Day5 Governance 2, Day5 DevDemo 1, Day6 2, UiGap 6, Day7 5).
+
+---
+
+## UI Redesign: Stages 5 and 6 (Completed, 2026-12-16)
+
+- **Stage 5, motion:** press scale 0.97 on pressables, transform and opacity only, one staggered hero reveal on `/`. No animation on polled tables, ledger, balances or refresh. Reduced motion (emulated) leaves opacity only.
+- **Stage 6 scores (self-scored by the builder):**
+  - `unslop-anything`: **21/24** (was 17/24). Two detector hits waived as false positives (radio mark dot, reduced-motion loading pulse).
+  - `steve-jobs-design-review`: **9/10** (6 of 7 rows). Failed row: "experienced cold", because the reviewer built it.
+  - `refactor-screen`: passed. Taste Rubric **14/16** (Hierarchy 1, Character 1, rest 2). Ban list: no hits, counting one filled button per milestone card as one primary action per record.
+- **Browser checks at 1440x900 and 390x844:** landing top to bottom; sign-in; client, freelancer, arbitrator and admin views; inspector with a selection held across polls and new rows; Lock funds, Deliver, Approve and release, Raise dispute and Record decision end to end; two-tab session bar; keyboard skip link, Tab, Esc and focus return; loading, load-failure, busy and failed-action states.
+- **Changes beyond CSS, JS and JSP:** `GlobalExceptionHandler` now renders `not-found.jsp` for unknown addresses requested by a browser (404); API clients get the same JSON as before. Ledger, concurrency, service and test code are untouched.
+- **Removed from scope:** the visible "Launch video coming soon" box on `/`. The frame appears once `video_src` is set.
+- **Local data (`escrow_db` only):** four accounts renamed, seed milestone text replaced, test milestones added while checking the money actions.
+- **Verification:** `.\mvnw.cmd test` -> **30/30 passed**. `python docs/tools/check_contrast.py --raw-hex` -> 79 pairs, 0 failures, 0 raw literals.
+- **Not verified:** a physical phone, a screen reader, performance profiling, a review by someone who has not seen the app, `/health-ui`.

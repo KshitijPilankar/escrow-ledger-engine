@@ -275,6 +275,9 @@
     --duration-base: 200ms;
     --duration-slow: 240ms;
     --press-scale: 0.97;
+    /* Landing hero reveal only (the one signature moment). */
+    --reveal-shift: 0.75rem;
+    --reveal-stagger: 45ms;
 
     --target-min: 44px;
 }
@@ -328,7 +331,15 @@
         cursor: pointer;
     }
 
-    button:active:not(:disabled):not([aria-busy="true"]) {
+    /*
+     * Press feedback for everything pressable, link-buttons included. Motion is transform and
+     * opacity only: colour states change at once.
+     */
+    :where(button, a.btn, a.nav-link, a.link-action) {
+        transition: scale var(--duration-fast) var(--ease-enter);
+    }
+
+    :where(button, a.btn, a.nav-link, a.link-action):active:not(:disabled):not([aria-busy="true"]) {
         scale: var(--press-scale);
     }
 }
@@ -367,8 +378,7 @@
         color: var(--color-text-strong);
         background: var(--color-action-neutral);
         text-decoration: none;
-        transition: background-color var(--duration-fast) var(--ease-enter),
-                    scale var(--duration-fast) var(--ease-enter);
+        transition: scale var(--duration-fast) var(--ease-enter);
     }
     .btn--neutral { border-color: var(--color-border-strong); }
     .btn--quiet { background: transparent; border-color: var(--color-border-strong); }
@@ -666,7 +676,7 @@
     .nav-link:hover { color: var(--color-text-strong); background: var(--color-surface-2); }
     .nav-link[aria-current="page"] { color: var(--color-text-strong); background: var(--color-surface-3); }
 
-    .wallet-chip, .role-chip {
+    .role-chip {
         display: none;
         align-items: center;
         gap: var(--space-2);
@@ -686,7 +696,7 @@
     .label-long, .app-brand__name { display: none; }
 
     @media (min-width: 640px) {
-        .wallet-chip, .role-chip { display: inline-flex; }
+        .role-chip { display: inline-flex; }
         .label-short { display: none; }
         .label-long { display: inline; }
     }
@@ -922,16 +932,17 @@
 @keyframes escrow-pulse { 50% { opacity: 0.55; } }
 @keyframes escrow-slide { from { translate: -100% 0; } to { translate: 250% 0; } }
 
-/* Reduced motion: keep fades, drop movement and scaling. */
+/* Reduced motion: keep fades, drop all movement and scaling. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after, ::backdrop {
         scroll-behavior: auto !important;
-        transition-property: opacity, background-color, color, border-color !important;
+        transition-property: opacity !important;
     }
     .skeleton,
     .progress-bar[data-active="true"]::before { animation: none !important; }
     .progress-bar[data-active="true"]::before { width: 100%; }
-    .btn[aria-busy="true"]::before { animation-duration: 2s; }
-    button:active { scale: 1 !important; }
+    /* The busy ring stops turning and breathes instead. */
+    .btn[aria-busy="true"]::before { animation: escrow-pulse 1.4s ease-in-out infinite !important; }
+    :where(button, a.btn, a.nav-link, a.link-action, .radio-card):active { scale: 1 !important; }
     .dialog, .toast { translate: 0 0 !important; scale: 1 !important; }
 }

@@ -1,5 +1,11 @@
 # Sign in and create account
 
+> **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
+>
+> - The tab title follows the mode: "Create Account — Milestone Escrow" or "Sign In — Milestone Escrow".
+> - The line "Arbitrator and admin accounts are set up by the platform." was removed.
+> - Failure copy: "The server did not complete that. Your details are still here. Try again in a moment."
+
 **Route / entry point:** `GET /login` (sign in) and `GET /register` (create account). One view, `auth.jsp`, two modes toggled by a segmented control. Reached from the landing page ("Sign in", "Start a protected payment"), from a 401 redirect, or by typing the address.
 **Roles:** Anonymous only. A signed-in user is redirected to `/dashboard` (existing behaviour). Only Client and Freelancer can self-register; Arbitrator and Admin accounts are created by the platform.
 

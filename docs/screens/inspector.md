@@ -1,5 +1,12 @@
 # Live Ledger & Audit Inspector
 
+> **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
+>
+> - No **Refresh now** button (it polls every 3 seconds), no health tiles (the banner says the same), no on-page anchor links, no notes under Money trail or Audit trail.
+> - The sticky-header scroll box applies from 768 px up, so phones have one scroll, not two.
+> - While text is selected in a table, new data waits and appears when the selection is released.
+> - Motion: none.
+
 **Route / entry point:** `GET /inspector`. From the nav ("Ledger Inspector"), and from the landing page's "See how the ledger proves it" link (after sign-in).
 **Roles:** Client and Freelancer (their own accounts and activity), Admin (everything, plus ledger health). Arbitrator is redirected to `/dashboard` by the server and the nav hides the link. Anonymous users are redirected to `/login`.
 

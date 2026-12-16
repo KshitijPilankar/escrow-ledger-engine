@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
         name: 'Enter your full name.',
         role: 'Choose Client or Freelancer.',
         network: 'We could not reach the server. Your details are still here. Try again.',
-        other: 'Something went wrong on our side. Try again in a moment.'
+        other: 'The server did not complete that. Your details are still here. Try again in a moment.'
     };
 
     function formAlert(form, message) {
@@ -43,6 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
         tabLogin.setAttribute('aria-pressed', String(!register));
         tabRegister.setAttribute('aria-pressed', String(register));
         window.history.replaceState(null, '', `${api.contextPath}/${register ? 'register' : 'login'}`);
+        // The server titles the page on load; switching mode in place has to keep the title true.
+        document.title = `${register ? 'Create Account' : 'Sign In'} — Milestone Escrow`;
     }
 
     tabLogin.addEventListener('click', () => showMode('login'));

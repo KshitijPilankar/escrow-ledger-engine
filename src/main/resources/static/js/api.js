@@ -270,8 +270,8 @@
         if (code === 'GRACE_PERIOD_ACTIVE') return serverMessage || 'The grace period is still running.';
         if (code === 'VALIDATION_ERROR' || code === 'INVALID_INPUT') return serverMessage || 'Check the highlighted details and try again.';
         if (/_NOT_FOUND$/.test(code) || code === 'NOT_FOUND') return 'We could not find that. It may have been removed. Refresh the page.';
-        if (status >= 500) return 'Something went wrong on our side. Nothing was changed. Try again in a moment.';
-        return serverMessage || 'Something went wrong. Try again.';
+        if (status >= 500) return 'The server could not finish that. Nothing was changed. Try again in a moment.';
+        return serverMessage || 'The server refused that request. Refresh the page and try again.';
     }
 
     const inFlight = new Map();
@@ -407,17 +407,6 @@
         return data;
     }
 
-    async function refreshNavWallet() {
-        const el = document.getElementById('nav-wallet-balance');
-        if (!el) return;
-        try {
-            const wallet = await request('/api/wallet');
-            el.textContent = formatInr(wallet.balancePaise);
-        } catch (_) {
-            // Ignore if unauthenticated or role has no wallet
-        }
-    }
-
     /* ---- name book: ids in, names out. A number never reaches the screen. ---- */
 
     const nameBook = (function () {
@@ -536,9 +525,6 @@
                 }
             });
         }
-        if (userId && (userRole === 'CLIENT' || userRole === 'FREELANCER')) {
-            refreshNavWallet();
-        }
     });
 
     window.EscrowApi = {
@@ -563,7 +549,6 @@
         toast,
         request,
         lockWrites,
-        refreshNavWallet,
         getCsrfToken,
         setCsrfToken,
         nameBook,

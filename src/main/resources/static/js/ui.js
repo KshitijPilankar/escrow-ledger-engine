@@ -192,14 +192,14 @@
 
     /**
      * progress: { released, total, releasedPaise, totalPaise }
-     * "1 of 3 released · ₹45,000.00 of ₹1,35,000.00"
+     * "1 of 3 released, ₹45,000.00 of ₹1,35,000.00"
      */
     function contractProgressHtml(progress) {
         const total = Math.max(Number(progress.total) || 0, 0);
         const released = Math.min(Math.max(Number(progress.released) || 0, 0), total);
         const text = total === 0
             ? 'No milestones yet'
-            : `${released} of ${total} released · ${api.formatInr(progress.releasedPaise)} of ${api.formatInr(progress.totalPaise)}`;
+            : `${released} of ${total} released, ${api.formatInr(progress.releasedPaise)} of ${api.formatInr(progress.totalPaise)}`;
         return '<div class="contract-progress">'
             + `<p class="contract-progress__text tabular">${esc(text)}</p>`
             + `<progress class="contract-progress__bar" max="${total || 1}" value="${released}" aria-label="Milestones released">${esc(text)}</progress>`
@@ -807,7 +807,7 @@
                     finish({ confirmed: true, values: current, result });
                 } catch (err) {
                     setBusy(false);
-                    const message = (err && err.message) || 'Something went wrong. Try again.';
+                    const message = (err && err.message) || 'That did not go through. Refresh the page to check the milestone, then try again.';
                     alert.textContent = message;
                     alert.hidden = false;
                     confirm.focus();
