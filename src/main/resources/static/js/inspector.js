@@ -340,24 +340,34 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    /* ---- health (admin) ---- */
+    /* ---- health strip (admin) ---- */
 
-    let banner = null;
-    function renderHealth() {
-        const host = document.getElementById('health-banner-host');
+    let healthView = null;
+    /** health: the polled object, null while checking, false when the first check failed. */
+    function renderHealth(health) {
+        const host = document.getElementById('health-strip-host');
         if (!host) return;
-        if (!banner) {
-            banner = ui.healthBanner(state.health);
-            host.appendChild(banner.node);
+        const value = health === undefined ? state.health : health;
+        if (!healthView) {
+            healthView = ui.healthStrip(value, { onRefresh: () => refresh() });
+            host.appendChild(healthView.node);
         } else {
-            banner.update(state.health);
+            healthView.update(value);
         }
+    }
+
+    /* ---- sidebar wallet badge: the signed-in wallet is already in the polled accounts ---- */
+
+    function renderWalletBadge() {
+        const mine = (state.accounts || []).find(a => a.type === 'WALLET' && Number(a.userId) === api.userId);
+        if (mine) ui.setWalletBadge(mine.balancePaise);
     }
 
     /* ---- apply and poll ---- */
 
     function renderAll() {
         renderHealth();
+        renderWalletBadge();
         renderAccounts();
         renderLedger();
         renderAudit();
@@ -413,6 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function firstLoadFailed(err) {
+        renderHealth(false);
         Object.values(IDS).forEach(id => {
             const container = document.getElementById(id);
             container.dataset.state = 'error';
@@ -506,6 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('escrow:retry', refresh);
 
+    renderHealth(null); // the strip holds its place while the first check runs
     refresh();
     setInterval(refresh, POLL_MS);
     setInterval(stamp, 1000);

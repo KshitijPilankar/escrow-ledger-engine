@@ -118,6 +118,22 @@
         <div id="kit-progress-host" class="kit-states kit-states--2"></div>
     </section>
 
+    <section id="kit-healthstrip" class="kit-section" aria-labelledby="kit-healthstrip-title">
+        <div class="kit-section__head">
+            <h2 id="kit-healthstrip-title" class="kit-section__title">HealthStrip (v2.1)</h2>
+            <p class="kit-section__note">Admin inspector, top of the page. Updates in place; announces only a verdict change.</p>
+        </div>
+        <div id="kit-healthstrip-host" class="kit-states"></div>
+    </section>
+
+    <section id="kit-kpi" class="kit-section" aria-labelledby="kit-kpi-title">
+        <div class="kit-section__head">
+            <h2 id="kit-kpi-title" class="kit-section__title">KpiCard (v2.1)</h2>
+            <p class="kit-section__note">Dashboard strip. Loading, ideal, empty, huge value, error.</p>
+        </div>
+        <dl id="kit-kpi-host" class="kpi-strip"></dl>
+    </section>
+
     <section id="kit-health" class="kit-section" aria-labelledby="kit-health-title">
         <div class="kit-section__head"><h2 id="kit-health-title" class="kit-section__title">HealthBanner</h2></div>
         <div id="kit-health-host" class="kit-states"></div>

@@ -1,8 +1,10 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%-- DevRoleSwitcher. Included only when isDevProfile is true. The seeded credentials live here, in the dev
-     profile only, exactly as the old login quick-fill did. One click signs in as a role; no logout step. --%>
-<div id="dev-bar" class="dev-bar" role="region" aria-label="Developer role switcher">
+     profile only, exactly as the old login quick-fill did. One click signs in as a role; no logout step.
+     devPlacement: "top" (a sticky bar on signed-out pages) or "sidebar" (docked above the account block). --%>
+<div id="dev-bar" class="dev-bar dev-bar--<c:out value='${devPlacement}'/>" data-placement="<c:out value='${devPlacement}'/>"
+     role="region" aria-label="Developer role switcher">
     <span class="dev-bar__tag">DEV ONLY</span>
     <span class="dev-bar__label"><c:out value="${empty currentUserId ? 'Sign in as' : 'Viewing as'}" /></span>
     <div class="dev-bar__roles" role="group" aria-label="Role">

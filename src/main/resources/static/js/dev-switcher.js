@@ -14,10 +14,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const bar = document.getElementById('dev-bar');
     if (!bar) return;
 
-    // The sticky app nav sits directly under the sticky dev bar.
-    const syncOffset = () => document.documentElement.style.setProperty('--dev-bar-height', `${bar.offsetHeight}px`);
-    syncOffset();
-    if (typeof ResizeObserver === 'function') new ResizeObserver(syncOffset).observe(bar);
+    // On signed-out pages the bar is sticky at the top and the status bars sit under it.
+    // Docked in the sidebar it takes no page offset.
+    if (bar.dataset.placement !== 'sidebar') {
+        const syncOffset = () => document.documentElement.style.setProperty('--dev-bar-height', `${bar.offsetHeight}px`);
+        syncOffset();
+        if (typeof ResizeObserver === 'function') new ResizeObserver(syncOffset).observe(bar);
+    }
 
     function routeAfterSwitch(role) {
         const path = window.location.pathname.slice(api.contextPath.length);

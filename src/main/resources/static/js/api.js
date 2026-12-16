@@ -152,7 +152,15 @@
         'eye-off': '<path d="M2 2l12 12"/><path d="M6.3 3.9A6.4 6.4 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-2 2.5M9.7 12.1A6.4 6.4 0 0 1 8 12.5C4 12.5 1.5 8 1.5 8a11 11 0 0 1 2.4-2.9"/><path d="M6.6 6.6a2 2 0 0 0 2.8 2.8"/>',
         pause: '<circle cx="8" cy="8" r="6"/><path d="M6.5 5.75v4.5M9.5 5.75v4.5"/>',
         wifi: '<path d="M2 6.5a9 9 0 0 1 12 0M4 9a6 6 0 0 1 8 0M6.2 11.4a3 3 0 0 1 3.6 0"/><path d="M8 13.5v.01"/>',
-        refresh: '<path d="M13 4v3.5H9.5"/><path d="M13 7.5A5 5 0 1 0 12 11"/>'
+        refresh: '<path d="M13 4v3.5H9.5"/><path d="M13 7.5A5 5 0 1 0 12 11"/>',
+        // App shell (v2.1). The sidebar JSP inlines the same paths with the same stroke.
+        menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>',
+        grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
+        ledger: '<path d="M3.5 2.5h7l2 2v9h-9z"/><path d="M6 6.5h4M6 9h4M6 11.5h2.5"/>',
+        wallet: '<path d="M2.5 4.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-10z"/><path d="M2.5 4.5v-1a1 1 0 0 1 1-1h7"/><path d="M10.5 9h3"/>',
+        logout: '<path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/><path d="M10 5l3 3-3 3M13 8H6"/>',
+        arrow: '<path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5"/>',
+        scale: '<path d="M8 2.5v11M5 13.5h6"/><path d="M3 5h10"/><path d="M3 5l-1.5 4h3zM13 5l-1.5 4h3z"/>'
     };
 
     function icon(name, className) {

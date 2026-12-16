@@ -82,6 +82,34 @@ document.addEventListener('DOMContentLoaded', () => {
         healthHost.appendChild(cell);
     });
 
+    /* ---- HealthStrip (v2.1) ---- */
+    const stripHost = host('kit-healthstrip-host');
+    [['Checking', null],
+        ['Books balanced', { healthy: true, unbalancedTransactions: 0, mismatchedAccounts: 0 }],
+        ['Needs attention', { healthy: false, unbalancedTransactions: 1, mismatchedAccounts: 2 }],
+        ['Could not check', false]].forEach(([label, value]) => {
+        const cell = document.createElement('div');
+        cell.className = 'kit-state';
+        cell.innerHTML = `<p class="kit-state__label">${esc(label)}</p>`;
+        cell.appendChild(ui.healthStrip(value, { onRefresh: () => new Promise(done => setTimeout(done, 800)) }).node);
+        stripHost.appendChild(cell);
+    });
+
+    /* ---- KpiCard (v2.1): same markup as dashboard.jsp ---- */
+    const kpi = (tone, icon, label, value, note) => `
+        <div class="kpi-card" data-tone="${tone}">
+            <dt class="kpi-card__label">${esc(label)}</dt>
+            <dd class="kpi-card__value money"${value && value.length > 14 ? ' data-long="true"' : ''}>${value === null ? '<span class="skeleton"></span><span class="sr-only">Loading</span>' : esc(value)}</dd>
+            <dd class="kpi-card__note">${esc(note)}</dd>
+        </div>`;
+    host('kit-kpi-host').innerHTML = [
+        kpi('neutral', 'wallet', 'Wallet balance (loading)', null, 'Refunds land here.'),
+        kpi('locked', 'lock', 'Locked in escrow', '₹1,35,000.00', 'Across 3 milestones. Released when you approve the work.'),
+        kpi('settled', 'check', 'Released to you (empty)', '₹0.00', 'No refunds so far.'),
+        kpi('disputed', 'alert', 'In dispute (huge)', '₹99,99,99,999.00', '412 milestones waiting for an arbitrator.'),
+        kpi('neutral', 'clock', 'Oldest open dispute (error)', '—', 'Could not load. Use Refresh to try again.')
+    ].join('');
+
     /* ---- StatTile ---- */
     host('kit-tiles-host').innerHTML = [
         ui.statTileHtml({ label: 'Transactions out of balance', figure: '0', verdict: 'All good', state: 'ok' }),

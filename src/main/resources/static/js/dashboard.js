@@ -95,6 +95,79 @@ document.addEventListener('DOMContentLoaded', () => {
         container.replaceChildren(...nodes);
     }
 
+    /* ---- KPI strip (v2.1): three figures per role, from data this page already loads ---- */
+
+    const IN_ESCROW = new Set(['FUNDED', 'SUBMITTED', 'DISPUTED']);
+    const sumPaise = list => list.reduce((total, item) => total + (Number(item.amountPaise) || 0), 0);
+    const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+    /** Writes a KPI in place; never re-mounts the card, never animates the figure. */
+    function setKpi(name, value, note) {
+        const card = document.querySelector(`[data-kpi="${name}"]`);
+        if (!card) return;
+        const valueEl = card.querySelector('[data-kpi-value]');
+        const noteEl = card.querySelector('[data-kpi-note]');
+        if (valueEl.textContent !== value) valueEl.textContent = value;
+        // One step smaller above 14 characters; the figure never wraps.
+        valueEl.dataset.long = String(value.length > 14);
+        if (note !== undefined && noteEl && noteEl.textContent !== note) noteEl.textContent = note;
+    }
+
+    function kpisFailed(names) {
+        names.forEach(name => setKpi(name, '—', 'Could not load. Use Refresh to try again.'));
+    }
+
+    function renderKpis() {
+        if (!contracts) return;
+        const all = contracts.flatMap(c => c.milestones);
+        const locked = all.filter(m => IN_ESCROW.has(m.status));
+        const released = all.filter(m => m.status === 'RELEASED');
+        const refunded = all.filter(m => m.status === 'REFUNDED');
+        const lockedText = api.formatInr(sumPaise(locked));
+        const across = locked.length ? `Across ${count(locked.length, 'milestone', 'milestones')}.` : '';
+
+        if (role === 'CLIENT') {
+            setKpi('locked', lockedText, locked.length ? `${across} Released when you approve the work.` : 'Nothing is locked right now.');
+            setKpi('settled', api.formatInr(sumPaise(released)),
+                refunded.length ? `${api.formatInr(sumPaise(refunded))} was refunded to you.` : 'No refunds so far.');
+        } else if (role === 'FREELANCER') {
+            setKpi('locked', lockedText, locked.length ? `${across} Paid to you when the work is approved.` : 'Nothing is locked for you right now.');
+            setKpi('settled', api.formatInr(sumPaise(released)),
+                refunded.length ? `${api.formatInr(sumPaise(refunded))} went back to clients as refunds.` : 'No refunds so far.');
+        } else if (role === 'ADMIN') {
+            const disputed = all.filter(m => m.status === 'DISPUTED');
+            setKpi('locked', lockedText, locked.length ? `${across} Every contract counted.` : 'Nothing is locked right now.');
+            setKpi('disputed', api.formatInr(sumPaise(disputed)),
+                disputed.length ? `${count(disputed.length, 'milestone', 'milestones')} waiting for an arbitrator.` : 'No open disputes.');
+            setKpi('settled', api.formatInr(sumPaise(released) + sumPaise(refunded)),
+                `${api.formatInr(sumPaise(released))} released, ${api.formatInr(sumPaise(refunded))} refunded.`);
+        }
+    }
+
+    function age(iso) {
+        const ms = Date.now() - Date.parse(iso);
+        if (!(ms >= 0)) return '—';
+        const hours = Math.floor(ms / 3600000);
+        if (hours < 1) return 'Under an hour';
+        if (hours < 24) return count(hours, 'hour', 'hours');
+        return count(Math.floor(hours / 24), 'day', 'days');
+    }
+
+    function renderDisputeKpis() {
+        if (!disputes || role !== 'ARBITRATOR') return;
+        setKpi('open', String(disputes.length),
+            disputes.length ? 'Each decision sends the full amount to one side.' : 'Nothing to decide right now.');
+        setKpi('waiting', api.formatInr(sumPaise(disputes)),
+            disputes.length ? 'Held in escrow until you decide.' : 'No money is waiting on you.');
+        const oldest = disputes.slice().sort((a, b) => Date.parse(a.openedAt) - Date.parse(b.openedAt))[0];
+        if (oldest) {
+            const when = api.formatWhen(oldest.openedAt);
+            setKpi('oldest', age(oldest.openedAt), `On “${oldest.milestoneTitle}”, opened ${when.charAt(0).toLowerCase()}${when.slice(1)}.`);
+        } else {
+            setKpi('oldest', 'None open', 'The queue is empty.');
+        }
+    }
+
     /* ---- wallet ---- */
 
     function walletRow(entry) {
@@ -164,11 +237,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (balanceEl.textContent !== text) balanceEl.textContent = text;
             // One step smaller above 14 characters; the figure never wraps.
             balanceEl.dataset.long = String(text.length > 14);
+            ui.setWalletBadge(wallet.balancePaise);
             walletEntries = entries;
             renderWallet();
         } catch (err) {
             if (mine !== sequence.wallet) return;
             balanceEl.textContent = '—';
+            ui.setWalletBadge(null);
             loadFailed(entriesEl, 'Could not load the wallet', err, loadWallet);
         }
     }
@@ -517,6 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
         container.querySelectorAll('input[type="datetime-local"]').forEach(input => { input.min = nowForInput(); });
         renderAdminFastForward();
         renderWallet();
+        renderKpis();
         scheduleBoundaryRender();
     }
 
@@ -588,7 +664,10 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             if (mine !== sequence.contracts) return;
             // Keep what is on screen; only a first load has nothing to fall back to.
-            if (!contracts) loadFailed(container, 'Could not load contracts', err, loadContracts);
+            if (!contracts) {
+                loadFailed(container, 'Could not load contracts', err, loadContracts);
+                kpisFailed(['locked', 'settled', 'disputed']);
+            }
             // A lost connection already has its own bar.
             else if (err.code !== 'NETWORK_ERROR') api.toast(`${err.message} Showing what we last loaded.`, 'error');
         }
@@ -633,13 +712,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const rows = await api.request('/api/disputes');
             if (mine !== sequence.disputes) return;
             disputes = rows;
+            renderDisputeKpis();
             syncList(container, rows, d => d.id, disputeHtml, {
                 title: 'No open disputes',
                 body: 'A dispute appears here when a client or freelancer raises one.'
             });
         } catch (err) {
             if (mine !== sequence.disputes) return;
-            if (!disputes) loadFailed(container, 'Could not load disputes', err, loadDisputes);
+            if (!disputes) {
+                loadFailed(container, 'Could not load disputes', err, loadDisputes);
+                kpisFailed(['open', 'waiting', 'oldest']);
+            }
             // A lost connection already has its own bar.
             else if (err.code !== 'NETWORK_ERROR') api.toast(`${err.message} Showing what we last loaded.`, 'error');
         }

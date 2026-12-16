@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -26,6 +27,9 @@
          A favicon cannot read CSS variables, so its two colours are copied from --brand-600 and --ink-0. --%>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23315eff'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='13' font-weight='700' text-anchor='middle' fill='%23ffffff'%3EME%3C/text%3E%3C/svg%3E">
     <meta name="dev-profile" content="<c:out value='${isDevProfile ? "true" : "false"}'/>">
+    <%-- Both faces are used above the fold (Jakarta in headings, Inter in text): fetch them with the CSS, not after it. --%>
+    <link rel="preload" href="${pageContext.request.contextPath}/fonts/plus-jakarta-sans-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="${pageContext.request.contextPath}/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
     <%-- Before Tailwind, so the cascade layer order is declared first. Pages are styled by these two files alone. --%>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/tokens.css">
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/components.css">
@@ -37,44 +41,90 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div id="progress-bar" class="progress-bar" aria-hidden="true"></div>
 
+<c:choose>
+<c:when test="${not empty currentUserId}">
+<c:set var="roleLabel" value="${currentUserRole eq 'CLIENT' ? 'Client' : (currentUserRole eq 'FREELANCER' ? 'Freelancer' : (currentUserRole eq 'ARBITRATOR' ? 'Arbitrator' : 'Admin'))}" />
+<%-- AppShell (v2.1): persistent sidebar from 1024 px; below that the top bar opens the same sidebar as a drawer.
+     Icons are the 16 px stroke set from api.js (EscrowApi.icon), inlined so the shell renders before any script. --%>
+<div class="app-shell">
+    <header class="app-topbar">
+        <button type="button" class="icon-btn" data-sidebar-open aria-controls="app-sidebar" aria-expanded="false">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+            <span class="sr-only">Open menu</span>
+        </button>
+        <a href="${pageContext.request.contextPath}/dashboard" class="app-brand">
+            <span class="app-brand__mark" aria-hidden="true">ME</span>
+            <span>Milestone Escrow</span>
+        </a>
+    </header>
+    <div class="sidebar-scrim" data-sidebar-close hidden></div>
+
+    <aside id="app-sidebar" class="sidebar" aria-label="Sidebar">
+        <div class="sidebar__head">
+            <a href="${pageContext.request.contextPath}/dashboard" class="app-brand">
+                <span class="app-brand__mark" aria-hidden="true">ME</span>
+                <span>Milestone Escrow</span>
+            </a>
+            <button type="button" class="icon-btn sidebar__close" data-sidebar-close>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                <span class="sr-only">Close menu</span>
+            </button>
+        </div>
+
+        <nav class="sidebar__nav" aria-label="Main">
+            <a href="${pageContext.request.contextPath}/dashboard" class="side-link"
+               ${activePage == 'dashboard' ? 'aria-current="page"' : ''}>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+                Workspace
+            </a>
+            <c:if test="${currentUserRole ne 'ARBITRATOR'}">
+                <a href="${pageContext.request.contextPath}/inspector" class="side-link"
+                   ${activePage == 'inspector' ? 'aria-current="page"' : ''}>
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 2.5h7l2 2v9h-9z"/><path d="M6 6.5h4M6 9h4M6 11.5h2.5"/></svg>
+                    Ledger Inspector
+                </a>
+            </c:if>
+        </nav>
+
+        <c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}">
+            <div class="wallet-badge" data-wallet-badge>
+                <span class="wallet-badge__label">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 4.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-10z"/><path d="M2.5 4.5v-1a1 1 0 0 1 1-1h7"/><path d="M10.5 9h3"/></svg>
+                    Your wallet
+                </span>
+                <span class="wallet-badge__value money" data-wallet-badge-value><span class="skeleton"></span><span class="sr-only">Loading</span></span>
+            </div>
+        </c:if>
+
+        <div class="sidebar__foot">
+            <c:if test="${isDevProfile}">
+                <c:set var="devPlacement" value="sidebar" />
+                <%@ include file="dev-role-switcher.jspf" %>
+            </c:if>
+            <div class="account" title="<c:out value='${currentUserEmail}'/>">
+                <span class="account__avatar" aria-hidden="true"><c:out value="${fn:toUpperCase(fn:substring(fn:trim(currentUserName), 0, 1))}" /></span>
+                <span class="account__text">
+                    <span class="account__name"><c:out value="${currentUserName}" /></span>
+                    <span class="account__role"><c:out value="${roleLabel}" /></span>
+                </span>
+            </div>
+            <button id="nav-logout-btn" type="button" class="btn btn--quiet sidebar__signout">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/><path d="M10 5l3 3-3 3M13 8H6"/></svg>
+                Sign out
+            </button>
+        </div>
+    </aside>
+
+    <div class="app-shell__main">
+        <div id="status-region" class="status-region" aria-live="polite"></div>
+        <div id="toast-container" class="toast-region" role="region" aria-label="Notifications" aria-live="polite"></div>
+</c:when>
+<c:otherwise>
 <c:if test="${isDevProfile}">
+    <c:set var="devPlacement" value="top" />
     <%@ include file="dev-role-switcher.jspf" %>
 </c:if>
-
-<c:if test="${not empty currentUserId}">
-    <nav class="app-nav" aria-label="Main">
-        <div class="app-nav__inner">
-            <div class="app-nav__group">
-                <a href="${pageContext.request.contextPath}/dashboard" class="app-brand" aria-label="Milestone Escrow home">
-                    <span class="app-brand__mark" aria-hidden="true">ME</span>
-                    <span class="app-brand__name">Milestone Escrow</span>
-                </a>
-                <a href="${pageContext.request.contextPath}/dashboard" class="nav-link"
-                   ${activePage == 'dashboard' ? 'aria-current="page"' : ''}>Dashboard</a>
-                <c:if test="${currentUserRole ne 'ARBITRATOR'}">
-                    <a href="${pageContext.request.contextPath}/inspector" class="nav-link"
-                       ${activePage == 'inspector' ? 'aria-current="page"' : ''}>
-                        <span class="label-short">Ledger</span><span class="label-long">Ledger Inspector</span>
-                    </a>
-                </c:if>
-            </div>
-
-            <div class="app-nav__group">
-                <div class="app-user" title="<c:out value='${currentUserEmail}'/>">
-                    <span class="app-user__name"><c:out value="${currentUserName}" /></span>
-                    <span class="app-user__email"><c:choose>
-                        <c:when test="${currentUserRole eq 'CLIENT'}">Client</c:when>
-                        <c:when test="${currentUserRole eq 'FREELANCER'}">Freelancer</c:when>
-                        <c:when test="${currentUserRole eq 'ARBITRATOR'}">Arbitrator</c:when>
-                        <c:otherwise>Admin</c:otherwise>
-                    </c:choose></span>
-                </div>
-
-                <button id="nav-logout-btn" type="button" class="btn btn--quiet">Sign out</button>
-            </div>
-        </div>
-    </nav>
-</c:if>
-
 <div id="status-region" class="status-region" aria-live="polite"></div>
 <div id="toast-container" class="toast-region" role="region" aria-label="Notifications" aria-live="polite"></div>
+</c:otherwise>
+</c:choose>

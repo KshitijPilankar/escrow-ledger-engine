@@ -1,9 +1,11 @@
 /*
  * Shell UI primitives: dialogs, drawer, busy buttons, empty states, skeletons, Stepper, NextCue,
- * ContractProgress, StatTile, HealthBanner, FilterChips, Switch, Disclosure, PasswordField,
- * MediaFrame, SessionChangedBar and OfflineBar.
+ * ContractProgress, StatTile, HealthBanner, HealthStrip, FilterChips, Switch, Disclosure, PasswordField,
+ * MediaFrame, SessionChangedBar, OfflineBar, and the AppShell (sidebar drawer + wallet badge).
  * Loaded after api.js. User data only ever goes in through textContent or escapeHtml.
  * No business logic and no data fetching lives in a primitive (presets call the API on confirm only).
+ * One exception: on an app page whose script does not feed the sidebar wallet badge (main has no
+ * data-wallet-feed), the shell reads /api/wallet once so the badge never sits on a skeleton.
  */
 (function () {
     'use strict';
@@ -260,6 +262,68 @@
     }
 
     /**
+     * HealthStrip (v2.1, admin inspector): verdict | unbalanced transactions | balance drift | Refresh.
+     * health: { healthy, unbalancedTransactions, mismatchedAccounts }, null while checking, false if it failed.
+     * options: { onRefresh }.
+     * Returns { node, update(health), refreshButton }. Updates in place; text only changes when it differs.
+     */
+    function healthStrip(health, options) {
+        const opts = options || {};
+        const node = el('div', 'health-strip');
+        node.setAttribute('aria-label', 'Ledger health');
+        node.setAttribute('role', 'group');
+
+        const verdict = el('div', 'health-strip__item health-strip__verdict');
+        const verdictIcon = el('span');
+        verdictIcon.setAttribute('aria-hidden', 'true');
+        const verdictText = el('span');
+        verdict.append(verdictIcon, verdictText);
+
+        const metric = label => {
+            const item = el('div', 'health-strip__item');
+            const figure = el('span', 'health-strip__figure', '—');
+            item.append(el('span', 'health-strip__label', label), figure);
+            return { item, figure };
+        };
+        const unbalanced = metric('Unbalanced transactions');
+        const drift = metric('Balance drift');
+
+        const action = el('div', 'health-strip__item health-strip__action');
+        const refresh = button('', 'btn btn--quiet');
+        refresh.innerHTML = `${api.icon('refresh')}<span>Refresh</span>`;
+        if (opts.onRefresh) refresh.addEventListener('click', () => withBusy(refresh, opts.onRefresh));
+        action.appendChild(refresh);
+        node.append(verdict, unbalanced.item, drift.item, action);
+
+        // The verdict is the only live part: announced once when it changes, never on every poll.
+        const live = el('span', 'sr-only');
+        live.setAttribute('role', 'status');
+        node.appendChild(live);
+
+        const setFigure = (target, value) => {
+            const text = value === null ? '—' : String(value);
+            if (target.textContent !== text) target.textContent = text;
+            target.dataset.nonzero = String(Boolean(value));
+        };
+        const update = next => {
+            const state = next === false ? 'error' : (!next ? 'unknown' : (next.healthy ? 'ok' : 'bad'));
+            const LABEL = { ok: 'Books balanced', bad: 'Needs attention', unknown: 'Checking…', error: 'Could not check' };
+            const ICON = { ok: 'check', bad: 'alert', unknown: 'clock', error: 'wifi' };
+            if (node.dataset.state !== state) {
+                node.dataset.state = state;
+                verdictIcon.innerHTML = api.icon(ICON[state]);
+                verdictText.textContent = LABEL[state];
+                live.textContent = state === 'ok' || state === 'bad' ? healthText(next) : '';
+            }
+            setFigure(unbalanced.figure, next ? Number(next.unbalancedTransactions) || 0 : null);
+            setFigure(drift.figure, next ? Number(next.mismatchedAccounts) || 0 : null);
+            drift.item.title = 'Accounts whose stored balance disagrees with the sum of their entries';
+        };
+        update(health);
+        return { node, update, refreshButton: refresh };
+    }
+
+    /**
      * Single-choice filter chips. options: { label, items: [{ value, label, count? }], value, onChange(value) }
      * Returns { node, setValue(value), setCounts({ value: count }) }. Pressing a chip applies at once.
      */
@@ -394,8 +458,8 @@
         if (!region) {
             region = el('div', 'status-region');
             region.id = 'status-region';
-            const nav = document.querySelector('.app-nav');
-            if (nav) nav.after(region);
+            const shell = document.querySelector('.app-shell__main');
+            if (shell) shell.prepend(region);
             else document.body.prepend(region);
         }
         return region;
@@ -1193,12 +1257,74 @@
         });
     }
 
+    /* ======================================================= AppShell (v2.1) */
+
+    /** Sidebar wallet figure. paise: a number, or null when it could not be loaded. Updates in place. */
+    function setWalletBadge(paise) {
+        const value = document.querySelector('[data-wallet-badge-value]');
+        if (!value) return;
+        const text = paise === null || paise === undefined ? '—' : api.formatInr(paise);
+        if (value.textContent !== text) value.textContent = text;
+        value.title = paise === null || paise === undefined ? 'Could not load the wallet' : '';
+    }
+
+    /** Below 1024 px the sidebar is a slide-over drawer: scrim, Escape, focus in and back, page inert. */
+    function initShell() {
+        const sidebar = document.getElementById('app-sidebar');
+        if (!sidebar) return;
+        const opener = document.querySelector('[data-sidebar-open]');
+        const scrim = document.querySelector('.sidebar-scrim');
+        const behind = Array.from(document.querySelectorAll('.app-topbar, .app-shell__main'));
+        const desktop = window.matchMedia('(min-width: 1024px)');
+
+        const setOpen = open => {
+            if ((sidebar.dataset.open === 'true') === open) return;
+            sidebar.dataset.open = String(open);
+            if (scrim) scrim.hidden = !open;
+            if (opener) opener.setAttribute('aria-expanded', String(open));
+            behind.forEach(node => { node.inert = open; });
+            if (open) {
+                document.documentElement.setAttribute('data-drawer-open', '');
+                sidebar.setAttribute('role', 'dialog');
+                sidebar.setAttribute('aria-modal', 'true');
+                const first = sidebar.querySelector('.sidebar__close') || sidebar.querySelector('a, button');
+                if (first) first.focus();
+            } else {
+                document.documentElement.removeAttribute('data-drawer-open');
+                sidebar.removeAttribute('role');
+                sidebar.removeAttribute('aria-modal');
+                if (opener && !desktop.matches) opener.focus();
+            }
+        };
+
+        if (opener) opener.addEventListener('click', () => setOpen(true));
+        document.querySelectorAll('[data-sidebar-close]').forEach(node => node.addEventListener('click', () => setOpen(false)));
+        sidebar.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && sidebar.dataset.open === 'true') {
+                event.stopPropagation();
+                setOpen(false);
+            }
+        });
+        // A link inside the drawer navigates; close first so the next page never opens covered.
+        sidebar.addEventListener('click', event => {
+            if (event.target.closest('a[href]') && !desktop.matches) setOpen(false);
+        });
+        desktop.addEventListener('change', () => { if (desktop.matches) setOpen(false); });
+
+        if (document.querySelector('[data-wallet-badge-value]') && !document.querySelector('[data-wallet-feed]')) {
+            api.request('/api/wallet')
+                .then(wallet => setWalletBadge(wallet.balancePaise))
+                .catch(() => setWalletBadge(null));
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         initDeclarative();
         initPasswordFields();
         initMediaFrames();
         initSessionGuard();
         initOfflineBar();
+        initShell();
     });
 
     window.EscrowUi = {
@@ -1228,6 +1354,8 @@
         contractProgressHtml,
         statTileHtml,
         healthBanner,
+        healthStrip,
+        setWalletBadge,
         filterChips,
         switchControl,
         disclosureHtml,

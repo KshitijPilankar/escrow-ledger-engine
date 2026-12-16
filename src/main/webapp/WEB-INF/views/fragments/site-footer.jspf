@@ -1,0 +1,42 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%-- SiteFooter (v2.1, landing only, protected anchor): navy, four columns, then the disclosure row. --%>
+<footer class="site-footer" aria-labelledby="site-footer-title">
+    <div class="wrap">
+        <div class="site-footer__grid">
+            <div class="site-footer__brand">
+                <a href="${pageContext.request.contextPath}/" class="app-brand app-brand--inverse">
+                    <span class="app-brand__mark" aria-hidden="true">ME</span>
+                    <span id="site-footer-title">Milestone Escrow</span>
+                </a>
+                <p class="site-footer__summary">The client locks the money before work starts. It is released when the work is approved, and both sides can see where it is.</p>
+            </div>
+            <nav class="site-footer__col" aria-labelledby="footer-product">
+                <h2 id="footer-product" class="site-footer__heading">Product</h2>
+                <ul class="site-footer__links">
+                    <li><a href="${pageContext.request.contextPath}/register">Start a protected payment</a></li>
+                    <li><a href="${pageContext.request.contextPath}/login">Sign in</a></li>
+                </ul>
+            </nav>
+            <nav class="site-footer__col" aria-labelledby="footer-how">
+                <h2 id="footer-how" class="site-footer__heading">How escrow works</h2>
+                <ul class="site-footer__links">
+                    <li><a href="#how-it-works">Lock, deliver, release</a></li>
+                    <li><a href="#hero-title">Try the example</a></li>
+                    <li><a href="#questions">Disputes and deadlines</a></li>
+                </ul>
+            </nav>
+            <nav class="site-footer__col" aria-labelledby="footer-proof">
+                <h2 id="footer-proof" class="site-footer__heading">Ledger proof</h2>
+                <ul class="site-footer__links">
+                    <li><a href="#proof">What the tests check</a></li>
+                    <li><a href="${pageContext.request.contextPath}/login">Sign in to the live ledger</a></li>
+                </ul>
+            </nav>
+        </div>
+        <div class="site-footer__base">
+            <p class="site-footer__disclosure">Simulated payment gateway · Amounts in INR</p>
+            <p class="site-footer__note">No real money moves. The rules, ledger and timers are real; the bank is not.</p>
+        </div>
+    </div>
+</footer>

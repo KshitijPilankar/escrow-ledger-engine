@@ -1,5 +1,16 @@
 # Dashboard (workspace)
 
+> **v2.1 delta (2026-12-16, branch `feat/ui-v2.1-opus`).** Wins over everything below, including the Stage 5/6 note.
+>
+> - **Shell.** Persistent left sidebar (240 px) from 1024 px up: brand, **Workspace**, **Ledger Inspector** (hidden for arbitrators), live wallet badge (client and freelancer), dev role switcher (dev profile only), account and **Sign out** docked at the bottom. Below 1024 px a top bar with a menu button opens the same sidebar as a slide-over drawer (scrim, Escape closes, focus returns to the button, page behind is inert).
+> - **KPI strip (protected anchor)** above the contracts, three cards, computed in the browser from `/api/wallet`, `/api/contracts` and `/api/disputes` (no backend change):
+>   - Client: **Wallet balance** · **Locked in escrow** (funded + submitted + disputed) · **Settled** (released, with refunded as the note).
+>   - Freelancer: **Wallet balance** · **Locked for you** · **Released to you** (refunded to clients as the note).
+>   - Admin: **Locked in escrow** · **In dispute** · **Settled** (all contracts).
+>   - Arbitrator: **Open disputes** · **Waiting for a decision** (₹) · **Oldest dispute** (relative time).
+>   - States: loading (skeleton bars at final height), empty (₹0.00 with a plain note, never blank), error (— and "Could not load"), extreme (one step smaller past 14 characters, never wraps), role (each role gets its own three), optimistic N/A (read-only). Values update in place; no count-up.
+> - The old wallet balance card is now the first KPI card (`#wallet-balance-card` kept). **Recent wallet activity** stays below the contracts.
+
 > **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
 >
 > - No wallet chip in the nav. The wallet card and activity sit below the contracts.

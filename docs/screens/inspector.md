@@ -1,5 +1,10 @@
 # Live Ledger & Audit Inspector
 
+> **v2.1 delta (2026-12-16, branch `feat/ui-v2.1-opus`).** Wins over everything below, including the Stage 5/6 note.
+>
+> - Same sidebar shell as the dashboard.
+> - **Health strip (protected anchor), admin only**, at the top of the page: **Books balanced** (or **Needs attention**) · **Unbalanced transactions** n · **Balance drift** n accounts · a quiet **Refresh** button that runs the same poll at once. States: loading ("Checking…", figures as —), ok (green, check icon), bad (red, alert icon, `role="alert"`), stale (keeps the last values; the existing stale bar explains), role (not rendered for client or freelancer: health covers every account, which they cannot see).
+
 > **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
 >
 > - No **Refresh now** button (it polls every 3 seconds), no health tiles (the banner says the same), no on-page anchor links, no notes under Money trail or Audit trail.

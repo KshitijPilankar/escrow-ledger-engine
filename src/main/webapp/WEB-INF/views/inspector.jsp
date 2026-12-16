@@ -4,7 +4,7 @@
 <c:set var="activePage" value="inspector" />
 <%@ include file="fragments/header.jspf" %>
 
-<main id="main-content" class="page">
+<main id="main-content" class="page"<c:if test="${currentUserRole eq 'CLIENT' or currentUserRole eq 'FREELANCER'}"> data-wallet-feed</c:if>>
     <div class="page-header">
         <div>
             <h1 class="page-title">Live Ledger &amp; Audit Inspector</h1>
@@ -14,6 +14,11 @@
             <span id="inspector-last-updated" class="section-note tabular" role="status">Loading&hellip;</span>
         </div>
     </div>
+
+    <%-- HealthStrip (v2.1, protected anchor, admin only): the proof that the books balance, first thing on the page. --%>
+    <c:if test="${currentUserRole eq 'ADMIN'}">
+        <div id="health-strip-host"></div>
+    </c:if>
 
     <details class="disclosure">
         <summary>How to read this page</summary>
@@ -30,12 +35,6 @@
     </details>
 
     <div id="inspector-stale" class="status-bar status-bar--stale" role="status" hidden></div>
-
-    <c:if test="${currentUserRole eq 'ADMIN'}">
-        <section class="section" aria-label="Ledger health">
-            <div id="health-banner-host"></div>
-        </section>
-    </c:if>
 
     <section id="accounts" class="panel panel--stack" aria-labelledby="accounts-title">
         <div class="toolbar">

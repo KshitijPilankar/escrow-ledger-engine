@@ -111,6 +111,12 @@ pairs.append(("Step markers", "--color-step-todo", "--color-surface-1", 3.0, "up
 pairs.append(("Step markers", "--color-step-done", "--color-surface-1", 3.0, "done fill"))
 pairs.append(("Step markers", "--color-step-final", "--color-surface-1", 3.0, "Released fill"))
 
+# v2.1 inverse surface: the navy landing footer.
+for fg in ["--color-inverse-text-strong", "--color-inverse-text", "--color-inverse-text-muted", "--color-inverse-link-hover"]:
+    for bg in ["--color-inverse-bg", "--color-inverse-surface"]:
+        pairs.append(("Navy footer", fg, bg, 4.5, ""))
+pairs.append(("Navy footer", "--color-inverse-focus", "--color-inverse-bg", 3.0, "focus ring"))
+
 # Translucent hairline over the surface it sits on is decorative: reported, not gated.
 INFO = [("Hairline border (decorative, exempt)", "--color-border", "--color-surface-1"),
         ("Strong hairline (decorative, exempt)", "--color-border-strong", "--color-surface-1")]

@@ -95,7 +95,7 @@ Hero headline (5-second test): **Get paid for the work you finish. Pay only for 
 |---|---|
 | `src/main/java/` is untouched. All 30 tests keep passing without edits. | Only two Java edits are approved, both in Stage 4: `UiController.home` (landing route) and the four dev seed display names in `DevDataSeeder`. |
 | Light-Mode FinTech from Figma Page 1 only. | Dark archive ignored. |
-| No web fonts; the viva may be offline. | OS font stack only. |
+| No font CDN; the viva may be offline. | v2.1: two OFL faces bundled in `static/fonts/` (Plus Jakarta Sans for display and figures, Inter for text; latin + latin-ext so ₹ renders in the face), with metric-matched local fallbacks. Red Hat (FIN-D) was rejected: none of its three families has a ₹ glyph. |
 | Tailwind CDN with local fallback must keep working. | `tokens.css` stays plain CSS. |
 | Existing JS API surface (`EscrowApi`, `EscrowUi`) is extended, not replaced. | Stage 3 adds primitives. |
 

@@ -52,7 +52,7 @@ Labels sit above values and are de-emphasised; values carry the weight. Table he
 | Elevation | none (hairline), card, floating, overlay | `--shadow-*` |
 | Tap target | 44 px minimum; money-moving buttons use `btn--lg` | `--target-min` |
 
-Fonts: OS UI stack only (the viva may be offline). `--font-display` (Segoe UI Variable Display first) for landing headlines and page titles; `--font-ui` for everything else; `--font-figures` (monospace) only for hashes. Two families at most.
+Fonts (v2.1): bundled OFL `.woff2` in `static/fonts/`, so the offline viva still gets them. `--font-display` is Plus Jakarta Sans (500–800) for headlines, page titles, KPI and large ₹ figures; `--font-ui` is Inter (400–700, opsz pinned at 14) for everything else; each falls back to a metric-matched Arial face (`size-adjust`, ascent, descent overrides) so the swap does not shift layout. Both are subset to latin + latin-ext and carry ₹ (U+20B9); Red Hat was rejected because it has no ₹ glyph. `--font-figures` (monospace) only for hashes. Licences in `static/fonts/OFL.txt`.
 
 ## Surfaces (canvas + 3 tiers)
 
@@ -128,7 +128,7 @@ Preset dialogs call the API themselves and resolve `{ confirmed }`; the caller o
 - A lost connection becomes `NETWORK_ERROR` with a plain message.
 - A 401 on a signed-in page redirects to `/login`.
 
-## Contrast (computed from `tokens.css`, 79 pairs, 0 failures)
+## Contrast (computed from `tokens.css`, 88 pairs, 0 failures)
 
 Reproduce with `python docs/tools/check_contrast.py` (standard library only; exits 1 on any failure; add `--raw-hex` to list raw colours outside `tokens.css`). Text needs 4.5:1; UI parts need 3:1.
 
@@ -143,13 +143,14 @@ Reproduce with `python docs/tools/check_contrast.py` (standard library only; exi
 | Pill text directly on white, 6 statuses | 5.93 | 4.5 |
 | Dev chrome text | 7.80 | 4.5 |
 | Marketing washes (heading, body, muted on hero, band, media) | 5.41 | 4.5 |
+| Navy site footer (text, muted, link hover on inverse bg and surface; focus ring on inverse bg) | 8.43 | 4.5 (focus 3.0) |
 | Stepper tick on filled step | 5.03 | 4.5 |
 | Disputed branch label on white | 6.47 | 4.5 |
 | Focus ring on surface-1, canvas, surface-2 | 4.48 | 3.0 |
 | Form control border on surface-1 and canvas | 3.20 | 3.0 |
 | Stepper upcoming ring, done and Released fills on white | 3.39 | 3.0 |
 
-Selected rows (full 79-row table: run the script):
+Selected rows (full 88-row table: run the script):
 
 | Foreground | Background | Ratio |
 |---|---|---|

@@ -1,5 +1,13 @@
 # Landing page
 
+> **v2.1 delta (2026-12-16, branch `feat/ui-v2.1-opus`).** Wins over everything below, including the Stage 5/6 note.
+>
+> - **Split hero.** Left: two-tone headline (strong sentence + muted sentence), sub-line, one solid button **Start a protected payment**, text link **See how it works**, small print. Right: the **interactive escrow example card**.
+> - **Interactive escrow card (protected anchor).** Three step buttons, **1 Lock, 2 Deliver, 3 Release**, drive the stepper, the escrow and wallet balances, a three-node money track (Payment gateway, Escrow, Priya's wallet) and a money-flow badge. Values change instantly; only the marker on the track moves (transform). States: ideal (Lock selected on load), no-JS (Lock state rendered on the server; the step buttons still show but do nothing, so a noscript line says "Turn on JavaScript to step through the example."), reduced motion (marker jumps), extreme (₹ figures never wrap; card stacks under the copy below 1024 px), empty / error / optimistic / role: N/A, it is static example data with no request and no role.
+> - **Video slot.** `video_src` set in `landing.jsp` adds a two-option switch (**Try the example** / **Watch the video**) above the card; the card stays the default. No switch while `video_src` is empty.
+> - **Scroll reveal (supporting motion).** Every section after the hero fades in once with at most a 16 px rise (`IntersectionObserver`, opacity + translate). Visible without JS; reduced motion drops the rise.
+> - **Structured footer (protected anchor).** Dark navy, four columns: brand + one-line summary, Product, How escrow works, Ledger proof; bottom row carries "Simulated payment gateway · Amounts in INR".
+
 > **As built after Stages 5 and 6 (2026-12-16).** Where this note and the text below differ, this note wins.
 >
 > - Hero: eyebrow and headline span the full width; below them, the sub-line, the one solid button and the small print sit beside an example milestone card.
@@ -83,7 +91,7 @@ Mobile (390): single column. Order: header (brand + Sign in) > eyebrow > headlin
 | Example eyebrow | One milestone, four clear steps |
 | Example heading | Everyone sees the same progress. |
 | Example bullets | The stepper shows where the milestone is. The next action is always the one solid button. If you do nothing, the screen says what will happen and when. |
-| Example label | Example (not a real contract) |
+| Example label | Example milestone · not a real contract (card eyebrow; the separate bottom tag was cut in v2.1) |
 | Proof heading | Checked by tests, visible in the ledger |
 | Proof tiles | **50 → 1** Fifty simultaneous approvals of one milestone pay out exactly once. **= 0** Every ledger transaction sums to zero, enforced by the database. **1×** A retried request has its effect once, so a double tap cannot charge twice. **₹0.01** Money is tracked in whole paise, never decimals. |
 | Proof link | See how the ledger proves it |
