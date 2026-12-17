@@ -1,0 +1,22 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { session } from '@/lib/api'
+import App from './App'
+import './index.css'
+
+session.start()
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    {/* Strip the trailing slash Vite's base carries: routes are "/", "/contracts/42", … under /app. */}
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <TooltipProvider delayDuration={300}>
+        <App />
+        <Toaster position="bottom-right" richColors closeButton />
+      </TooltipProvider>
+    </BrowserRouter>
+  </StrictMode>,
+)
