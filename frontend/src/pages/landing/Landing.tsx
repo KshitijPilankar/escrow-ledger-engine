@@ -309,8 +309,8 @@ function Footer() {
           </div>
         </div>
         <div className="mt-14 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-          <p className="inline-flex items-center gap-2">
-            <span className="rounded-md bg-amber-400/15 px-2 py-0.5 font-semibold text-amber-300 ring-1 ring-amber-400/30">Simulated payment gateway</span>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <span className="shrink-0 rounded-md bg-amber-400/15 px-2 py-0.5 font-semibold whitespace-nowrap text-amber-300 ring-1 ring-amber-400/30">Simulated payment gateway</span>
             Amounts in INR · No real money moves
           </p>
           <p>© {new Date().getFullYear()} Milestone Escrow · Academic project</p>

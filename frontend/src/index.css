@@ -184,6 +184,9 @@
     [data-slot="dialog-content"]:has(.print-receipt) {
         position: static !important;
         transform: none !important;
+        /* Tailwind v4 centres dialogs with the separate `translate` property, which `transform` does not reset. */
+        translate: none !important;
+        scale: none !important;
         max-width: none !important;
         width: 100% !important;
         box-shadow: none !important;

@@ -22,7 +22,7 @@ import { Brand } from '@/components/brand'
 import { useDevSwitch, DevRoleSwitcher } from '@/components/dev-role-switcher'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
-import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
+import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser } from '@/lib/api'
 import { DEV_ACCOUNTS, useDevMode } from '@/lib/dev'
@@ -273,88 +273,91 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="Search and jump" description="Jump to a contract, a milestone, the inspector or a role" className="sm:max-w-xl">
-      <CommandInput placeholder="Search contracts, milestones, pages…" />
-      <CommandList className="max-h-96">
-        <CommandEmpty>Nothing matches. Try a contract or milestone name.</CommandEmpty>
-        <CommandGroup heading="Go to">
-          <CommandItem onSelect={() => run(() => navigate('/dashboard'))}>
-            <LayoutDashboard aria-hidden /> Workspace
-          </CommandItem>
-          {user.role !== 'ARBITRATOR' && (
-            <CommandItem onSelect={() => run(() => navigate('/inspector'))}>
-              <BookOpenCheck aria-hidden /> Ledger Inspector
+      {/* This shadcn CommandDialog no longer adds the cmdk root, and cmdk parts crash without it. */}
+      <Command>
+        <CommandInput placeholder="Search contracts, milestones, pages…" />
+        <CommandList className="max-h-96">
+          <CommandEmpty>Nothing matches. Try a contract or milestone name.</CommandEmpty>
+          <CommandGroup heading="Go to">
+            <CommandItem onSelect={() => run(() => navigate('/dashboard'))}>
+              <LayoutDashboard aria-hidden /> Workspace
             </CommandItem>
-          )}
-          {user.role === 'CLIENT' && (
-            <CommandItem onSelect={() => run(() => actions.open({ kind: 'create-contract' }))}>
-              <Plus aria-hidden /> New contract
+            {user.role !== 'ARBITRATOR' && (
+              <CommandItem onSelect={() => run(() => navigate('/inspector'))}>
+                <BookOpenCheck aria-hidden /> Ledger Inspector
+              </CommandItem>
+            )}
+            {user.role === 'CLIENT' && (
+              <CommandItem onSelect={() => run(() => actions.open({ kind: 'create-contract' }))}>
+                <Plus aria-hidden /> New contract
+              </CommandItem>
+            )}
+            <CommandItem onSelect={() => run(() => void refresh())}>
+              <RefreshCw aria-hidden /> Refresh data
             </CommandItem>
-          )}
-          <CommandItem onSelect={() => run(() => void refresh())}>
-            <RefreshCw aria-hidden /> Refresh data
-          </CommandItem>
-          <CommandItem onSelect={() => run(() => navigate('/'))}>
-            <Home aria-hidden /> Home page
-          </CommandItem>
-        </CommandGroup>
+            <CommandItem onSelect={() => run(() => navigate('/'))}>
+              <Home aria-hidden /> Home page
+            </CommandItem>
+          </CommandGroup>
 
-        {contracts.length > 0 && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading="Contracts">
-              {contracts.map((c) => (
-                <CommandItem
-                  key={`c-${c.id}`}
-                  value={`contract ${c.title} ${c.clientName} ${c.freelancerName} ${c.id}`}
-                  onSelect={() => run(() => navigate('/dashboard', { state: { contractId: c.id, at: Date.now() } }))}
-                >
-                  <FileText aria-hidden />
-                  <span className="truncate">{c.title}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {user.role === 'CLIENT' ? c.freelancerName : user.role === 'FREELANCER' ? c.clientName : `${c.clientName} → ${c.freelancerName}`}
-                  </span>
-                  <CommandShortcut>
-                    <StatusPill status={c.status} className="h-5 text-[10px]" />
-                  </CommandShortcut>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-            <CommandSeparator />
-            <CommandGroup heading="Milestones">
-              {contracts.flatMap((c) =>
-                c.milestones.map((m) => (
+          {contracts.length > 0 && (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Contracts">
+                {contracts.map((c) => (
                   <CommandItem
-                    key={`m-${m.id}`}
-                    value={`milestone ${m.title} ${c.title} ${m.id}`}
-                    onSelect={() => run(() => navigate('/dashboard', { state: { contractId: c.id, milestoneId: m.id, at: Date.now() } }))}
+                    key={`c-${c.id}`}
+                    value={`contract ${c.title} ${c.clientName} ${c.freelancerName} ${c.id}`}
+                    onSelect={() => run(() => navigate('/dashboard', { state: { contractId: c.id, at: Date.now() } }))}
                   >
-                    <span className="grid size-4 place-items-center rounded bg-muted text-[10px] font-bold">{m.seq}</span>
-                    <span className="truncate">{m.title}</span>
-                    <span className="truncate text-xs text-muted-foreground">{c.title}</span>
+                    <FileText aria-hidden />
+                    <span className="truncate">{c.title}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {user.role === 'CLIENT' ? c.freelancerName : user.role === 'FREELANCER' ? c.clientName : `${c.clientName} → ${c.freelancerName}`}
+                    </span>
                     <CommandShortcut>
-                      <StatusPill status={m.status} className="h-5 text-[10px]" />
+                      <StatusPill status={c.status} className="h-5 text-[10px]" />
                     </CommandShortcut>
                   </CommandItem>
-                )),
-              )}
-            </CommandGroup>
-          </>
-        )}
+                ))}
+              </CommandGroup>
+              <CommandSeparator />
+              <CommandGroup heading="Milestones">
+                {contracts.flatMap((c) =>
+                  c.milestones.map((m) => (
+                    <CommandItem
+                      key={`m-${m.id}`}
+                      value={`milestone ${m.title} ${c.title} ${m.id}`}
+                      onSelect={() => run(() => navigate('/dashboard', { state: { contractId: c.id, milestoneId: m.id, at: Date.now() } }))}
+                    >
+                      <span className="grid size-4 place-items-center rounded bg-muted text-[10px] font-bold">{m.seq}</span>
+                      <span className="truncate">{m.title}</span>
+                      <span className="truncate text-xs text-muted-foreground">{c.title}</span>
+                      <CommandShortcut>
+                        <StatusPill status={m.status} className="h-5 text-[10px]" />
+                      </CommandShortcut>
+                    </CommandItem>
+                  )),
+                )}
+              </CommandGroup>
+            </>
+          )}
 
-        {dev && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading="Dev · switch role">
-              {DEV_ACCOUNTS.map((a) => (
-                <CommandItem key={a.email} value={`switch role ${a.name} ${roleLabel(a.role)}`} disabled={a.role === user.role} onSelect={() => run(() => void switchTo(a))}>
-                  <UserRound aria-hidden /> {a.name}
-                  <span className="text-xs text-muted-foreground">{roleLabel(a.role)}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </>
-        )}
-      </CommandList>
+          {dev && (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Dev · switch role">
+                {DEV_ACCOUNTS.map((a) => (
+                  <CommandItem key={a.email} value={`switch role ${a.name} ${roleLabel(a.role)}`} disabled={a.role === user.role} onSelect={() => run(() => void switchTo(a))}>
+                    <UserRound aria-hidden /> {a.name}
+                    <span className="text-xs text-muted-foreground">{roleLabel(a.role)}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </>
+          )}
+        </CommandList>
+      </Command>
     </CommandDialog>
   )
 }

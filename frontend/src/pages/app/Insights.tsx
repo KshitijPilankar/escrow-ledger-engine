@@ -20,7 +20,8 @@ interface Kpi {
 function kpisFor(user: SessionUser, data: WorkspaceData): Kpi[] {
   const t = escrowTotals(data.contracts)
   const locked = t.locked + t.disputed
-  const lockedSub = `${data.contracts.reduce((n, c) => n + c.milestones.filter((m) => ['FUNDED', 'SUBMITTED', 'DISPUTED'].includes(m.status)).length, 0)} milestones held`
+  const held = data.contracts.reduce((n, c) => n + c.milestones.filter((m) => ['FUNDED', 'SUBMITTED', 'DISPUTED'].includes(m.status)).length, 0)
+  const lockedSub = `${held} milestone${held === 1 ? '' : 's'} held`
   const settled: Kpi = {
     label: 'Released / Refunded',
     paise: t.released,

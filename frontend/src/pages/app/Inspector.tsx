@@ -345,11 +345,13 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
           <tbody className="divide-y">
             {sorted.map((a) => (
               <tr key={a.id} className="hover:bg-muted/40">
-                <td className="px-4 py-2.5 font-medium">{accountName(a, user)}</td>
-                <td className="px-4 py-2.5">
+                <td className="px-4 py-2.5 font-medium">
+                  <span className="line-clamp-2 break-words" title={accountName(a, user)}>{accountName(a, user)}</span>
+                </td>
+                <td className="px-4 py-2.5 whitespace-nowrap">
                   <StatusPill tone={a.type === 'ESCROW' ? 'primary' : a.type === 'WALLET' ? 'success' : 'neutral'}>{ACCOUNT_TYPE_LABEL[a.type]}</StatusPill>
                 </td>
-                <td className={cn('px-4 py-2.5 text-right font-semibold tabular', a.balancePaise < 0 && 'text-rose-700')}>{formatInr(a.balancePaise)}</td>
+                <td className={cn('px-4 py-2.5 text-right font-semibold whitespace-nowrap tabular', a.balancePaise < 0 && 'text-rose-700')}>{formatInr(a.balancePaise)}</td>
               </tr>
             ))}
             {sorted.length === 0 && (
@@ -435,7 +437,8 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
 
 /* ================================================================ audit trail (3 s polling, patched in place) */
 
-const AuditRow = memo(function AuditRow({ row, fresh }: { row: AuditViewRow; fresh: boolean }) {
+// `names` is only a change signal: nameBook fills when the workspace loads, after the first poll may have rendered.
+const AuditRow = memo(function AuditRow({ row, fresh }: { row: AuditViewRow; fresh: boolean; names: object | null }) {
   return (
     <motion.li
       initial={fresh ? { backgroundColor: 'rgba(59,91,230,0.10)' } : false}
@@ -443,11 +446,12 @@ const AuditRow = memo(function AuditRow({ row, fresh }: { row: AuditViewRow; fre
       transition={{ duration: 2 }}
       className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm"
     >
-      <span className="w-36 shrink-0 text-xs text-muted-foreground" title={formatWhenFull(row.createdAt)}>
+      <span className="w-28 shrink-0 text-xs text-muted-foreground" title={formatWhenFull(row.createdAt)}>
         {formatWhen(row.createdAt)}
       </span>
       <span className="w-32 shrink-0 truncate font-medium">{nameBook.user(row.actorId, 'Platform (auto)')}</span>
-      <span className="min-w-0 flex-1">
+      {/* The basis makes the status pills wrap below before the action text gets squeezed. */}
+      <span className="min-w-0 flex-1 basis-48">
         {auditActionLabel(row.action)} <span className="text-muted-foreground">· {auditItem(row)}</span>
       </span>
       {(row.fromStatus || row.toStatus) && (
@@ -467,7 +471,7 @@ function sameIds(a: AuditViewRow[], b: AuditViewRow[]): boolean {
   return true
 }
 
-function AuditTrail({ paused }: { paused: boolean }) {
+function AuditTrail({ paused, names }: { paused: boolean; names: object | null }) {
   const [rows, setRows] = useState<AuditViewRow[] | null>(null)
   const [error, setError] = useState('')
   const seen = useRef<Set<number> | null>(null)
@@ -542,7 +546,7 @@ function AuditTrail({ paused }: { paused: boolean }) {
       ) : (
         <ol className="max-h-[28rem] divide-y overflow-y-auto" aria-live="polite" aria-relevant="additions">
           {rows.map((r) => (
-            <AuditRow key={r.id} row={r} fresh={freshIds.has(r.id)} />
+            <AuditRow key={r.id} row={r} fresh={freshIds.has(r.id)} names={names} />
           ))}
         </ol>
       )}
@@ -657,7 +661,7 @@ export default function Inspector() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         {accounts ? <AccountsCard accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
-        <AuditTrail paused={paused} />
+        <AuditTrail paused={paused} names={data} />
       </div>
       {ledger && accounts ? <MoneyTrail ledger={ledger} accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
     </div>

@@ -1,0 +1,1 @@
+import{Vt as e,_t as t,vt as n}from"./index-B_mxqB2t.js";e();var r=n();function i({className:e,...n}){return r.jsx(`div`,{"data-slot":`skeleton`,className:t(`animate-pulse rounded-md bg-muted`,e),...n})}export{i as t};

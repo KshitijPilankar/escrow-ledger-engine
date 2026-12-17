@@ -75,7 +75,7 @@ function Node({
     <motion.div
       animate={{ scale: active ? 1.04 : 1, y: active ? -2 : 0 }}
       transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-      className={cn('relative z-10 flex w-full flex-col items-center rounded-2xl bg-white p-3 text-center ring-1 shadow-sm', active ? ring : 'ring-border')}
+      className={cn('relative z-10 flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-white px-2 py-3 text-center ring-1 shadow-sm sm:px-3', active ? ring : 'ring-border')}
     >
       <span className={cn('grid size-9 place-items-center rounded-xl ring-1', ring)}>
         <Icon className={cn('size-4.5', icon)} aria-hidden />
@@ -90,7 +90,7 @@ function Node({
 function Beam({ active, color }: { active: boolean; color: string }) {
   const reduce = useReducedMotion()
   return (
-    <div className="relative mx-[-6px] h-1 flex-1 self-center overflow-hidden rounded-full bg-border" aria-hidden>
+    <div className="relative h-1 w-4 flex-none self-center overflow-hidden rounded-full bg-border sm:w-8" aria-hidden>
       <motion.div className="absolute inset-y-0 left-0 rounded-full" style={{ background: color }} initial={false} animate={{ width: active ? '100%' : '0%' }} transition={{ duration: 0.6, ease: 'easeOut' }} />
       {active && !reduce && (
         <motion.span
