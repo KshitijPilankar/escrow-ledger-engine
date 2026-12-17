@@ -1,0 +1,2 @@
+# React build output (frontend/ -> npm run build): store bytes as built, collapse in diffs
+src/main/resources/static/app/** -text -diff linguist-generated=true
