@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { session } from '@/lib/api'
+import { SessionProvider } from '@/lib/session-context'
 import App from './App'
 import './index.css'
 
@@ -13,10 +14,12 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* Strip the trailing slash Vite's base carries: routes are "/", "/contracts/42", … under /app. */}
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-      <TooltipProvider delayDuration={300}>
-        <App />
-        <Toaster position="bottom-right" richColors closeButton />
-      </TooltipProvider>
+      <SessionProvider>
+        <TooltipProvider delayDuration={300}>
+          <App />
+          <Toaster position="bottom-right" richColors closeButton />
+        </TooltipProvider>
+      </SessionProvider>
     </BrowserRouter>
   </StrictMode>,
 )

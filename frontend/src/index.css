@@ -51,6 +51,11 @@
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-navy: var(--navy);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
@@ -83,73 +88,45 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Light FinTech palette: cool paper background, navy ink, one confident blue, semantic money colours. */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: oklch(0.984 0.004 255);
+    --foreground: oklch(0.21 0.035 262);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.21 0.035 262);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --popover-foreground: oklch(0.21 0.035 262);
+    --primary: oklch(0.53 0.2 262);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.962 0.008 255);
+    --secondary-foreground: oklch(0.27 0.04 262);
+    --muted: oklch(0.966 0.006 255);
+    --muted-foreground: oklch(0.51 0.025 260);
+    --accent: oklch(0.955 0.02 262);
+    --accent-foreground: oklch(0.32 0.12 262);
+    --destructive: oklch(0.58 0.21 25);
+    --success: oklch(0.6 0.14 158);
+    --success-foreground: oklch(0.36 0.09 158);
+    --warning: oklch(0.76 0.15 72);
+    --warning-foreground: oklch(0.45 0.11 60);
+    --navy: oklch(0.2 0.05 264);
+    --border: oklch(0.918 0.009 255);
+    --input: oklch(0.9 0.01 255);
+    --ring: oklch(0.62 0.17 262);
+    --chart-1: oklch(0.53 0.2 262);
+    --chart-2: oklch(0.64 0.14 160);
+    --chart-3: oklch(0.76 0.15 72);
+    --chart-4: oklch(0.62 0.19 22);
+    --chart-5: oklch(0.7 0.03 260);
+    --radius: 0.75rem;
+    --sidebar: oklch(0.99 0.003 255);
+    --sidebar-foreground: oklch(0.27 0.035 262);
+    --sidebar-primary: oklch(0.53 0.2 262);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-accent: oklch(0.955 0.012 262);
+    --sidebar-accent-foreground: oklch(0.21 0.035 262);
+    --sidebar-border: oklch(0.925 0.008 255);
+    --sidebar-ring: oklch(0.62 0.17 262);
 }
 
 @layer base {
@@ -162,4 +139,58 @@
   html {
     @apply font-sans;
     }
+}
+
+@layer base {
+    body {
+        @apply antialiased;
+        font-feature-settings: "cv11", "ss01";
+    }
+    h1, h2, h3, h4 {
+        @apply font-heading tracking-tight;
+    }
+    ::selection {
+        background: color-mix(in oklch, var(--primary) 22%, transparent);
+    }
+}
+
+@utility tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Faint engineering grid with a soft radial light; used behind the landing hero and auth. */
+@utility grid-backdrop {
+    background-image:
+        radial-gradient(60% 55% at 70% 20%, color-mix(in oklch, var(--primary) 13%, transparent), transparent 70%),
+        radial-gradient(40% 40% at 10% 10%, color-mix(in oklch, var(--chart-2) 9%, transparent), transparent 70%),
+        linear-gradient(to right, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
+    background-size: auto, auto, 44px 44px, 44px 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Printing an escrow receipt: the app is hidden and only the certificate in the dialog prints. */
+@media print {
+    @page { margin: 14mm; }
+    #root, [data-sonner-toaster], [data-slot="dialog-overlay"], .no-print { display: none !important; }
+    [data-slot="dialog-content"]:has(.print-receipt) {
+        position: static !important;
+        transform: none !important;
+        max-width: none !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        animation: none !important;
+        border: 0 !important;
+    }
+    [data-slot="dialog-content"]:has(.print-receipt) > :not(.print-receipt) { display: none !important; }
+    .print-receipt { box-shadow: none !important; }
 }
