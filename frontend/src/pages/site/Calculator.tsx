@@ -6,8 +6,8 @@ import { AnimatedInr } from '@/components/animated-inr'
 import { Slider } from '@/components/ui/slider'
 import { formatInrShort } from '@/lib/api'
 
-const MIN = 5_000
-const MAX = 500_000
+export const MIN = 5_000
+export const MAX = 500_000
 const PRESETS = [25_000, 100_000, 250_000]
 
 /** Even split in whole rupees; the last milestone carries any remainder, so the parts always sum exactly. */
@@ -17,19 +17,25 @@ function split(totalRupees: number, parts: number): number[] {
   return Array.from({ length: parts }, (_, i) => (i === parts - 1 ? totalPaise - each * (parts - 1) : each))
 }
 
-export function EscrowCalculator() {
-  const [value, setValue] = useState(120_000)
+/** Controlled when `value` is given (the planner page shares it with the savings breakdown). */
+export function EscrowCalculator({ value: controlled, onValueChange }: { value?: number; onValueChange?: (rupees: number) => void } = {}) {
+  const [own, setOwn] = useState(120_000)
+  const value = controlled ?? own
+  const setValue = (v: number) => {
+    setOwn(v)
+    onValueChange?.(v)
+  }
   const [parts, setParts] = useState(3)
   const amounts = useMemo(() => split(value, parts), [value, parts])
   const totalPaise = value * 100
 
   return (
-    <div className="grid overflow-hidden rounded-3xl border bg-white shadow-sm lg:grid-cols-[1.05fr_1fr]">
+    <div className="grid overflow-hidden rounded-xl bg-white ring-1 ring-ink/8 lg:grid-cols-[1.05fr_1fr]">
       <div className="p-6 sm:p-8">
         <label htmlFor="calc-value" className="text-sm font-semibold text-muted-foreground">
           Project value
         </label>
-        <p className="mt-1 font-heading text-4xl font-extrabold tracking-tight tabular">
+        <p className="mt-1 font-heading text-4xl font-medium tracking-tight tabular">
           <AnimatedInr paise={totalPaise} short />
         </p>
         <Slider
@@ -74,7 +80,7 @@ export function EscrowCalculator() {
               aria-checked={parts === n}
               onClick={() => setParts(n)}
               className={cn(
-                'relative rounded-lg px-5 py-2 text-sm font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                'relative rounded-lg px-5 py-2 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                 parts === n ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -100,7 +106,7 @@ export function EscrowCalculator() {
         </dl>
       </div>
 
-      <div className="border-t bg-slate-50/80 p-6 sm:p-8 lg:border-t-0 lg:border-l">
+      <div className="border-t bg-alabaster-2/50 p-6 sm:p-8 lg:border-t-0 lg:border-l">
         <p className="text-sm font-semibold text-muted-foreground">What gets locked, and when</p>
         <ol className="mt-4 space-y-2.5">
           {amounts.map((paise, i) => (
@@ -121,7 +127,7 @@ export function EscrowCalculator() {
                   {i === 0 ? 'Locked before work starts' : `Locked before milestone ${i + 1} starts`} · auto-releases 72 h after delivery
                 </span>
               </span>
-              <AnimatedInr paise={paise} short className="tabular font-heading font-bold" />
+              <AnimatedInr paise={paise} short className="tabular font-heading font-medium" />
             </motion.li>
           ))}
         </ol>
@@ -129,7 +135,7 @@ export function EscrowCalculator() {
         <div className="mt-5 space-y-2 rounded-xl border border-dashed bg-white p-4 text-sm">
           <div className="flex justify-between"><span className="text-muted-foreground">Client pays</span><AnimatedInr paise={totalPaise} className="tabular font-semibold" /></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Platform fee</span><span className="tabular font-semibold">₹0.00</span></div>
-          <div className="flex justify-between border-t pt-2"><span className="font-semibold">Freelancer receives</span><AnimatedInr paise={totalPaise} className="tabular font-heading font-bold text-emerald-700" /></div>
+          <div className="flex justify-between border-t pt-2"><span className="font-semibold">Freelancer receives</span><AnimatedInr paise={totalPaise} className="tabular font-heading font-medium text-emerald-700" /></div>
           <p className="pt-1 text-xs text-muted-foreground">100% of every milestone. Payments in this build go through a simulated gateway.</p>
         </div>
       </div>

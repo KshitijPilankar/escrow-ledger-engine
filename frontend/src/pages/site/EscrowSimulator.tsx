@@ -81,7 +81,7 @@ function Node({
         <Icon className={cn('size-4.5', icon)} aria-hidden />
       </span>
       <span className="mt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</span>
-      <AnimatedInr paise={paise} short className="tabular font-heading text-[15px] font-bold text-foreground" />
+      <AnimatedInr paise={paise} short className="tabular font-heading text-[15px] font-medium text-foreground" />
       <span className="text-[10.5px] text-muted-foreground">{sub}</span>
     </motion.div>
   )
@@ -131,7 +131,7 @@ export function EscrowSimulator() {
       <div className="rounded-3xl border bg-white/90 p-5 shadow-[0_24px_60px_-20px_rgba(30,50,120,0.25)] backdrop-blur sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-heading text-sm font-bold">Live escrow simulator</p>
+            <p className="font-heading text-sm font-medium">Live escrow simulator</p>
             <p className="text-xs text-muted-foreground">Brand identity · milestone 1 of 3</p>
           </div>
           <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 ring-1 ring-amber-200">Simulated</span>
@@ -172,7 +172,7 @@ export function EscrowSimulator() {
 
         <div className="mt-5 min-h-[118px] overflow-hidden rounded-xl border bg-slate-50/70">
           <div className="flex items-center justify-between border-b bg-white/70 px-3 py-1.5">
-            <span className="text-[10.5px] font-bold tracking-wider text-muted-foreground uppercase">Double-entry ledger</span>
+            <span className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">Double-entry ledger</span>
             <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
               <CheckCircle2 className="size-3" aria-hidden /> Σ = ₹0.00
             </span>
@@ -198,7 +198,7 @@ export function EscrowSimulator() {
                   >
                     <span
                       className={cn(
-                        'w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10px] font-bold',
+                        'w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10px] font-semibold',
                         line.tone === 'out' ? 'bg-rose-50 text-rose-700' : line.tone === 'in' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600',
                       )}
                     >

@@ -31,7 +31,7 @@ export function MilestoneStepper({ status, className }: { status: MilestoneStatu
         return (
           <li key={step.key} className={cn('flex items-center', !last && 'flex-1')} aria-current={step.state === 'current' ? 'step' : undefined}>
             <div className="flex flex-col items-center gap-1">
-              <span className={cn('relative grid size-6 place-items-center rounded-full text-[11px] font-bold ring-1', dot)}>
+              <span className={cn('relative grid size-6 place-items-center rounded-full text-[11px] font-semibold ring-1', dot)}>
                 {step.state === 'done' ? (
                   <Check className="size-3.5" strokeWidth={3} aria-hidden />
                 ) : Icon ? (

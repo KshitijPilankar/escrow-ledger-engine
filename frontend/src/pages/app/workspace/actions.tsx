@@ -231,9 +231,9 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center py-4 text-center" role="status">
         <DialogTitle className="sr-only">{spec.successTitle}</DialogTitle>
         <SuccessRing />
-        <p className="mt-4 font-heading text-lg font-bold">{spec.successTitle}</p>
+        <p className="mt-4 font-heading text-lg font-medium">{spec.successTitle}</p>
         {spec.successBody && <p className="mt-1 text-sm text-muted-foreground">{spec.successBody}</p>}
-        {spec.amountPaise !== undefined && <p className="mt-3 font-heading text-2xl font-extrabold text-emerald-700 tabular">{formatInr(spec.amountPaise)}</p>}
+        {spec.amountPaise !== undefined && <p className="mt-3 font-heading text-2xl font-medium text-emerald-700 tabular">{formatInr(spec.amountPaise)}</p>}
       </motion.div>
     )
   }
@@ -241,13 +241,13 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold">{spec.title}</DialogTitle>
+        <DialogTitle className="text-lg font-semibold">{spec.title}</DialogTitle>
         <DialogDescription className="leading-relaxed">{spec.description}</DialogDescription>
       </DialogHeader>
       {spec.amountPaise !== undefined && (
         <div className="rounded-xl border bg-muted/50 px-4 py-3">
           <p className="text-xs font-medium text-muted-foreground">Amount</p>
-          <p className="font-heading text-2xl font-extrabold tabular">{formatInr(spec.amountPaise)}</p>
+          <p className="font-heading text-2xl font-medium tabular">{formatInr(spec.amountPaise)}</p>
         </div>
       )}
       <InlineError message={error} />
@@ -300,7 +300,7 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
   return (
     <form onSubmit={submit} className="contents" noValidate>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold">New contract</DialogTitle>
+        <DialogTitle className="text-lg font-semibold">New contract</DialogTitle>
         <DialogDescription>Invite a freelancer by email. You add milestones and lock money after they accept.</DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
@@ -394,7 +394,7 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
   return (
     <form onSubmit={submit} className="contents" noValidate>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold">Add a milestone</DialogTitle>
+        <DialogTitle className="text-lg font-semibold">Add a milestone</DialogTitle>
         <DialogDescription>To “{contract.title}”. Nothing is charged until you lock the funds.</DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
@@ -489,7 +489,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold">Upload your deliverable</DialogTitle>
+        <DialogTitle className="text-lg font-semibold">Upload your deliverable</DialogTitle>
         <DialogDescription>
           For “{milestone.title}”. {firstName(contract.clientName)} gets {contract.reviewWindowHours} hours to review. If they don’t respond, {formatInrShort(milestone.amountPaise)} releases to you
           automatically.
@@ -579,7 +579,7 @@ function DisputeDialog({ contract, milestone, onClose }: { contract: ContractDet
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+        <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
           <Scale className="size-5 text-amber-600" aria-hidden /> Open a dispute
         </DialogTitle>
         <DialogDescription>
@@ -651,7 +651,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
       <div className="flex flex-col items-center py-4 text-center" role="status">
         <DialogTitle className="sr-only">Dispute decided</DialogTitle>
         <SuccessRing />
-        <p className="mt-4 font-heading text-lg font-bold">Decision recorded</p>
+        <p className="mt-4 font-heading text-lg font-medium">Decision recorded</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {formatInr(milestone.amountPaise)} {resolution === 'RELEASE' ? 'released' : 'refunded'} to {payee}.
         </p>
@@ -662,7 +662,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold">Decide this dispute</DialogTitle>
+        <DialogTitle className="text-lg font-semibold">Decide this dispute</DialogTitle>
         <DialogDescription>
           “{milestone.title}” in “{contract.title}” · {formatInr(milestone.amountPaise)}
         </DialogDescription>
@@ -756,7 +756,7 @@ function ShareInviteDialog({ contract, onClose }: { contract: ContractDetail; on
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+        <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
           <MessageCircle className="size-5 text-emerald-600" aria-hidden /> Share a WhatsApp invite
         </DialogTitle>
         <DialogDescription>A plain summary of the deal. Nothing private, no amounts you haven’t agreed.</DialogDescription>
@@ -803,9 +803,9 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
       <div className="print-receipt overflow-hidden rounded-xl border bg-white">
         <div className="flex items-start justify-between gap-4 border-b bg-slate-50 px-6 py-5">
           <div className="flex items-center gap-3">
-            <BrandMark className="size-10" />
+            <BrandMark className="size-10" filled />
             <div>
-              <p className="font-heading text-lg font-extrabold">Escrow Proof Receipt</p>
+              <p className="font-heading text-lg font-medium">Escrow Proof Receipt</p>
               <p className="text-xs text-muted-foreground">Milestone Escrow · Statement of settlement</p>
             </div>
           </div>
@@ -813,7 +813,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
             <p className="font-mono text-xs font-semibold">{reference}</p>
             <span
               className={cn(
-                'mt-1.5 inline-block -rotate-3 rounded-md border-2 px-2 py-0.5 text-xs font-extrabold tracking-widest uppercase',
+                'mt-1.5 inline-block -rotate-3 rounded-md border-2 px-2 py-0.5 text-xs font-medium tracking-widest uppercase',
                 released ? 'border-emerald-600 text-emerald-700' : 'border-rose-600 text-rose-700',
               )}
             >
@@ -823,7 +823,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
         </div>
         <div className="px-6 py-4">
           <p className="text-xs font-medium text-muted-foreground">{released ? 'Paid to freelancer' : 'Refunded to client'}</p>
-          <p className="font-heading text-3xl font-extrabold tabular">{formatInr(milestone.amountPaise)}</p>
+          <p className="font-heading text-3xl font-medium tabular">{formatInr(milestone.amountPaise)}</p>
           <dl className="mt-3">
             {row('Contract', contract.title)}
             {row('Milestone', `${milestone.seq}. ${milestone.title}`)}
@@ -870,7 +870,7 @@ function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; m
   return (
     <SheetContent className="w-full gap-0 sm:max-w-md">
       <SheetHeader className="border-b p-5">
-        <SheetTitle className="text-lg font-bold">Deliverable</SheetTitle>
+        <SheetTitle className="text-lg font-semibold">Deliverable</SheetTitle>
         <SheetDescription>
           {m.seq}. {m.title} · {contract.title}
         </SheetDescription>
@@ -948,7 +948,7 @@ function DisputesSheet({ contract, milestone }: { contract: ContractDetail; mile
   return (
     <SheetContent className="w-full gap-0 sm:max-w-md">
       <SheetHeader className="border-b p-5">
-        <SheetTitle className="text-lg font-bold">Dispute history</SheetTitle>
+        <SheetTitle className="text-lg font-semibold">Dispute history</SheetTitle>
         <SheetDescription>
           {milestone.seq}. {milestone.title} · {contract.title}
         </SheetDescription>

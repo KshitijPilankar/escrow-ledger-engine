@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -9,10 +9,14 @@ import {
   Loader2,
   LogOut,
   Menu,
+  MessageCircle,
   Plus,
+  Receipt,
   RefreshCw,
+  Scale,
   Search,
   UserRound,
+  Wallet,
   WifiOff,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -30,6 +34,7 @@ import { escrowTotals } from '@/lib/workspace'
 import { initials } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
+import { attentionItems } from './attention'
 import { ActionsProvider, useActions } from './workspace/actions'
 
 /* ================================================================ guard */
@@ -50,7 +55,7 @@ export default function AppShell() {
       <div className="grid min-h-svh place-items-center p-6">
         <div className="max-w-sm text-center">
           <WifiOff className="mx-auto size-8 text-muted-foreground" aria-hidden />
-          <p className="mt-3 font-heading text-lg font-bold">We can’t reach the server</p>
+          <p className="mt-3 font-heading text-lg font-medium">We can’t reach the server</p>
           <p className="mt-1 text-sm text-muted-foreground">Check that the Spring Boot app is running, then try again.</p>
           <Button className="mt-4 h-9" onClick={() => void recheck()}>
             <RefreshCw aria-hidden /> Try again
@@ -127,7 +132,15 @@ function ShellLayout({ user }: { user: SessionUser }) {
 
       <main className="lg:pl-60">
         <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="grid min-h-[50svh] place-items-center">
+                <Loader2 className="size-6 animate-spin text-primary" aria-label="Loading" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 
@@ -163,14 +176,34 @@ function WalletPill({ user }: { user: SessionUser }) {
         {label}
         <span className="size-1.5 rounded-full bg-emerald-500" title="Live" />
       </p>
-      <AnimatedInr paise={paise} className="mt-0.5 block font-heading text-lg font-extrabold tabular" />
+      <AnimatedInr paise={paise} className="mt-0.5 block font-heading text-lg font-medium tabular" />
       <p className="text-[11px] text-muted-foreground">{note}</p>
     </div>
   )
 }
 
+/** The five signed-in modules, in sidebar and Cmd+K order. */
+export const MODULES = [
+  { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard kpi cashflow' },
+  { to: '/contracts', label: 'Contracts', icon: FileText, keywords: 'milestones deliver approve fund' },
+  { to: '/payments', label: 'Payments & Receipts', icon: Wallet, keywords: 'wallet transactions csv receipts money' },
+  { to: '/disputes', label: 'Disputes', icon: Scale, keywords: 'arbitration evidence resolve queue' },
+  { to: '/inspector', label: 'Ledger Inspector', icon: BookOpenCheck, keywords: 'ledger audit accounts health books' },
+] as const
+
+function useBadges(user: SessionUser) {
+  const { data } = useWorkspace()
+  return useMemo(() => {
+    if (!data) return { action: 0, disputes: 0 }
+    const action = attentionItems(user, data.contracts).filter((i) => i.to === '/contracts').length
+    const disputes = data.contracts.reduce((n, c) => n + c.milestones.filter((m) => m.status === 'DISPUTED').length, 0)
+    return { action, disputes }
+  }, [data, user])
+}
+
 function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPalette: () => void }) {
   const navigate = useNavigate()
+  const badges = useBadges(user)
   const [signingOut, setSigningOut] = useState(false)
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -187,10 +220,7 @@ function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPale
     }
   }
 
-  const nav = [
-    { to: '/dashboard', label: 'Workspace', icon: LayoutDashboard, show: true },
-    { to: '/inspector', label: 'Ledger Inspector', icon: BookOpenCheck, show: user.role !== 'ARBITRATOR' },
-  ]
+  const nav = MODULES.map((m) => ({ ...m, badge: m.to === '/contracts' ? badges.action : m.to === '/disputes' ? badges.disputes : 0 }))
 
   return (
     <div className="flex h-full w-full flex-col gap-4 p-3">
@@ -209,9 +239,7 @@ function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPale
       </button>
 
       <nav className="space-y-0.5" aria-label="Main">
-        {nav
-          .filter((n) => n.show)
-          .map((n) => (
+        {nav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
@@ -226,10 +254,15 @@ function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPale
                 <>
                   <n.icon className={cn('size-4', isActive && 'text-primary')} aria-hidden />
                   {n.label}
+                  {n.badge > 0 && (
+                    <span className={cn('ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 tabular', n.to === '/disputes' ? 'bg-amber-100 text-amber-800' : 'bg-accent text-accent-foreground')}>
+                      {n.badge}
+                    </span>
+                  )}
                 </>
               )}
             </NavLink>
-          ))}
+        ))}
         <NavLink to="/" className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-foreground">
           <Home className="size-4" aria-hidden /> Home page
         </NavLink>
@@ -240,7 +273,7 @@ function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPale
       <div className="mt-auto space-y-3">
         <DevRoleSwitcher variant="dock" />
         <div className="flex items-center gap-2.5 rounded-xl border bg-white p-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-xs font-bold text-white">{initials(user.fullName)}</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-xs font-semibold text-white">{initials(user.fullName)}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{user.fullName}</p>
             <p className="truncate text-xs text-muted-foreground">{roleLabel(user.role)}</p>
@@ -262,6 +295,7 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
   const actions = useActions()
   const dev = useDevMode()
   const { switchTo } = useDevSwitch()
+  const location = useLocation()
 
   const run = (fn: () => void) => {
     onOpenChange(false)
@@ -272,30 +306,41 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
   const contracts = data?.contracts ?? []
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search and jump" description="Jump to a contract, a milestone, the inspector or a role" className="sm:max-w-xl">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search and jump" description="Jump to a module, a contract, a milestone or a role" className="sm:max-w-xl">
       {/* This shadcn CommandDialog no longer adds the cmdk root, and cmdk parts crash without it. */}
       <Command>
-        <CommandInput placeholder="Search contracts, milestones, pages…" />
+        <CommandInput placeholder="Jump to a module, contract or milestone…" />
         <CommandList className="max-h-96">
           <CommandEmpty>Nothing matches. Try a contract or milestone name.</CommandEmpty>
-          <CommandGroup heading="Go to">
-            <CommandItem onSelect={() => run(() => navigate('/dashboard'))}>
-              <LayoutDashboard aria-hidden /> Workspace
-            </CommandItem>
-            {user.role !== 'ARBITRATOR' && (
-              <CommandItem onSelect={() => run(() => navigate('/inspector'))}>
-                <BookOpenCheck aria-hidden /> Ledger Inspector
+          <CommandGroup heading="Modules">
+            {MODULES.map((m) => (
+              <CommandItem key={m.to} value={`module ${m.label} ${m.keywords}`} onSelect={() => run(() => navigate(m.to))}>
+                <m.icon aria-hidden /> {m.label}
+                {location.pathname.startsWith(m.to) && <CommandShortcut>Current</CommandShortcut>}
               </CommandItem>
-            )}
+            ))}
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading="Actions">
             {user.role === 'CLIENT' && (
-              <CommandItem onSelect={() => run(() => actions.open({ kind: 'create-contract' }))}>
+              <CommandItem value="action new contract create" onSelect={() => run(() => actions.open({ kind: 'create-contract' }))}>
                 <Plus aria-hidden /> New contract
               </CommandItem>
             )}
-            <CommandItem onSelect={() => run(() => void refresh())}>
+            {(user.role === 'CLIENT' || user.role === 'FREELANCER') && contracts[0] && (
+              <CommandItem value="action share whatsapp invite" onSelect={() => run(() => actions.open({ kind: 'share', contract: contracts[0] }))}>
+                <MessageCircle aria-hidden /> Share WhatsApp invite
+              </CommandItem>
+            )}
+            {user.role !== 'ARBITRATOR' && (
+              <CommandItem value="action receipts archive download csv" onSelect={() => run(() => navigate('/payments'))}>
+                <Receipt aria-hidden /> Receipts &amp; CSV export
+              </CommandItem>
+            )}
+            <CommandItem value="action refresh data reload" onSelect={() => run(() => void refresh())}>
               <RefreshCw aria-hidden /> Refresh data
             </CommandItem>
-            <CommandItem onSelect={() => run(() => navigate('/'))}>
+            <CommandItem value="action home page marketing site" onSelect={() => run(() => navigate('/'))}>
               <Home aria-hidden /> Home page
             </CommandItem>
           </CommandGroup>
@@ -308,7 +353,7 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
                   <CommandItem
                     key={`c-${c.id}`}
                     value={`contract ${c.title} ${c.clientName} ${c.freelancerName} ${c.id}`}
-                    onSelect={() => run(() => navigate('/dashboard', { state: { contractId: c.id, at: Date.now() } }))}
+                    onSelect={() => run(() => navigate('/contracts', { state: { contractId: c.id, at: Date.now() } }))}
                   >
                     <FileText aria-hidden />
                     <span className="truncate">{c.title}</span>
@@ -328,9 +373,9 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
                     <CommandItem
                       key={`m-${m.id}`}
                       value={`milestone ${m.title} ${c.title} ${m.id}`}
-                      onSelect={() => run(() => navigate('/dashboard', { state: { contractId: c.id, milestoneId: m.id, at: Date.now() } }))}
+                      onSelect={() => run(() => navigate(m.status === 'DISPUTED' ? '/disputes' : '/contracts', { state: { contractId: c.id, milestoneId: m.id, at: Date.now() } }))}
                     >
-                      <span className="grid size-4 place-items-center rounded bg-muted text-[10px] font-bold">{m.seq}</span>
+                      <span className="grid size-4 place-items-center rounded bg-muted text-[10px] font-semibold">{m.seq}</span>
                       <span className="truncate">{m.title}</span>
                       <span className="truncate text-xs text-muted-foreground">{c.title}</span>
                       <CommandShortcut>

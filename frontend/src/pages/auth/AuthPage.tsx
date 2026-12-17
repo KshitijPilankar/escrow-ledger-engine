@@ -133,7 +133,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           <div className="absolute right-0 bottom-0 size-80 rounded-full bg-emerald-500/10 blur-3xl" aria-hidden />
           <Brand inverted className="relative" />
           <div className="relative my-auto max-w-md">
-            <h2 className="font-heading text-3xl leading-tight font-extrabold text-white">
+            <h2 className="font-heading text-3xl leading-tight font-medium text-white">
               Money waits in escrow.
               <br />
               <span className="text-sky-300">Not with either of you.</span>
@@ -176,7 +176,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               </Tabs>
 
               <div className="mt-6">
-                <h1 className="font-heading text-2xl font-extrabold">{mode === 'login' ? 'Welcome back' : 'Open your free account'}</h1>
+                <h1 className="font-heading text-2xl font-medium">{mode === 'login' ? 'Welcome back' : 'Open your free account'}</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {mode === 'login' ? 'Sign in to see your contracts and escrow.' : 'Takes a minute. No card needed.'}
                 </p>

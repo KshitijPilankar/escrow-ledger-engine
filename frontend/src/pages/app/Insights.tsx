@@ -88,7 +88,7 @@ export function KpiCards({ user, data }: { user: SessionUser; data: WorkspaceDat
               <k.icon className="size-4" aria-hidden />
             </span>
           </div>
-          <AnimatedInr paise={k.paise} className="mt-3 block font-heading text-[1.75rem] leading-tight font-extrabold tracking-tight tabular" />
+          <AnimatedInr paise={k.paise} className="mt-3 block font-heading text-[1.75rem] leading-tight font-medium tracking-tight tabular" />
           <p className="mt-1 text-xs text-muted-foreground">{k.sub}</p>
         </motion.div>
       ))}
@@ -241,7 +241,7 @@ export function CashflowCard({ user, data }: { user: SessionUser; data: Workspac
     <section className="rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="cashflow-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="cashflow-title" className="text-base font-bold">
+          <h2 id="cashflow-title" className="text-base font-medium">
             Cashflow &amp; escrow
           </h2>
           <p className="text-xs text-muted-foreground">{user.role === 'ADMIN' ? 'Every ledger movement on the platform' : 'Ledger movements on your contracts'}</p>
@@ -267,26 +267,26 @@ export function CashflowCard({ user, data }: { user: SessionUser; data: Workspac
 
       {rows === null ? (
         <div className="mt-6 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Cashflow belongs to the people whose money it is, so arbitrators don’t see the ledger. Your dispute queue is below.
+          Cashflow belongs to the people whose money it is, so arbitrators don’t see the ledger. Your decision queue is in Disputes.
         </div>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
             <div>
               <p className="text-xs text-muted-foreground">Held in escrow now</p>
-              <AnimatedInr paise={current} className="font-heading text-2xl font-extrabold tabular" />
+              <AnimatedInr paise={current} className="font-heading text-2xl font-medium tabular" />
             </div>
             <div>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <ArrowDownLeft className="size-3.5 text-sky-600" aria-hidden /> Money in
               </p>
-              <p className="font-heading text-lg font-bold text-sky-700 tabular">+{formatInr(totalIn)}</p>
+              <p className="font-heading text-lg font-medium text-sky-700 tabular">+{formatInr(totalIn)}</p>
             </div>
             <div>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <ArrowUpRight className="size-3.5 text-emerald-600" aria-hidden /> Money out
               </p>
-              <p className="font-heading text-lg font-bold text-emerald-700 tabular">−{formatInr(totalOut)}</p>
+              <p className="font-heading text-lg font-medium text-emerald-700 tabular">−{formatInr(totalOut)}</p>
             </div>
           </div>
           <div className="mt-4 h-56 w-full">

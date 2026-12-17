@@ -3,31 +3,17 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Bundled variable fonts (public/fonts, served at /app/fonts). Both subsets carry the rupee sign
- * U+20B9, so "₹" never falls back to a system font, and nothing is fetched from a CDN (works offline).
- * The metric-matched Arial fallbacks keep layout still while the woff2 files load.
+ * Bundled variable font (public/fonts, served at /app/fonts). The subset carries the rupee sign U+20B9,
+ * so "₹" never falls back to a system font, and nothing is fetched from a CDN (works offline).
+ * One family, two optical roles: display at weight 480-500 with tight tracking, text at 400-420.
+ * The metric-matched Arial fallback keeps layout still while the woff2 file loads.
  */
-@font-face {
-    font-family: "Plus Jakarta Sans";
-    src: url("/fonts/plus-jakarta-sans-var.woff2") format("woff2");
-    font-weight: 500 800;
-    font-style: normal;
-    font-display: swap;
-}
 @font-face {
     font-family: "Inter";
     src: url("/fonts/inter-var.woff2") format("woff2");
     font-weight: 400 700;
     font-style: normal;
     font-display: swap;
-}
-@font-face {
-    font-family: "Jakarta Fallback";
-    src: local("Arial"), local("ArialMT"), local("Liberation Sans");
-    size-adjust: 108.25%;
-    ascent-override: 95.89%;
-    descent-override: 20.51%;
-    line-gap-override: 0%;
 }
 @font-face {
     font-family: "Inter Fallback";
@@ -41,7 +27,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: "Plus Jakarta Sans", "Jakarta Fallback", system-ui, sans-serif;
+    --font-heading: "Inter", "Inter Fallback", system-ui, sans-serif;
     --font-sans: "Inter", "Inter Fallback", system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -56,6 +42,16 @@
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
     --color-navy: var(--navy);
+    --color-obsidian: var(--obsidian);
+    --color-obsidian-2: var(--obsidian-2);
+    --color-obsidian-3: var(--obsidian-3);
+    --color-mist: var(--mist);
+    --color-mist-2: var(--mist-2);
+    --color-mist-3: var(--mist-3);
+    --color-alabaster: var(--alabaster);
+    --color-alabaster-2: var(--alabaster-2);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
@@ -88,45 +84,59 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light FinTech palette: cool paper background, navy ink, one confident blue, semantic money colours. */
+/*
+ * Editorial FinTech palette (see DESIGN_GRAMMAR.md). Dark sections sit on obsidian with mist text;
+ * light sections and the signed-in app sit on warm alabaster with warm charcoal ink; one indigo accent.
+ */
 :root {
-    --background: oklch(0.984 0.004 255);
-    --foreground: oklch(0.21 0.035 262);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.21 0.035 262);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.21 0.035 262);
-    --primary: oklch(0.53 0.2 262);
-    --primary-foreground: oklch(0.99 0 0);
-    --secondary: oklch(0.962 0.008 255);
-    --secondary-foreground: oklch(0.27 0.04 262);
-    --muted: oklch(0.966 0.006 255);
-    --muted-foreground: oklch(0.51 0.025 260);
-    --accent: oklch(0.955 0.02 262);
-    --accent-foreground: oklch(0.32 0.12 262);
+    --obsidian: #171721;
+    --obsidian-2: #1e1e2a;
+    --obsidian-3: #282838;
+    --mist: #ededf3;
+    --mist-2: #c3c3cc;
+    --mist-3: #8e8e9f;
+    --alabaster: #f7f6f3;
+    --alabaster-2: #efede8;
+    --ink: #2a2924;
+    --ink-2: #6b6a63;
+
+    --background: var(--alabaster);
+    --foreground: #1f1e1a;
+    --card: #ffffff;
+    --card-foreground: #1f1e1a;
+    --popover: #ffffff;
+    --popover-foreground: #1f1e1a;
+    --primary: #5266eb;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f0ec;
+    --secondary-foreground: #2a2924;
+    --muted: #f1f0ec;
+    --muted-foreground: #6b6a63;
+    --accent: #eef0fd;
+    --accent-foreground: #3445c4;
     --destructive: oklch(0.58 0.21 25);
     --success: oklch(0.6 0.14 158);
     --success-foreground: oklch(0.36 0.09 158);
     --warning: oklch(0.76 0.15 72);
     --warning-foreground: oklch(0.45 0.11 60);
-    --navy: oklch(0.2 0.05 264);
-    --border: oklch(0.918 0.009 255);
-    --input: oklch(0.9 0.01 255);
-    --ring: oklch(0.62 0.17 262);
-    --chart-1: oklch(0.53 0.2 262);
+    --navy: var(--obsidian);
+    --border: #e6e4df;
+    --input: #dedcd6;
+    --ring: #7d8cf0;
+    --chart-1: #5266eb;
     --chart-2: oklch(0.64 0.14 160);
     --chart-3: oklch(0.76 0.15 72);
     --chart-4: oklch(0.62 0.19 22);
-    --chart-5: oklch(0.7 0.03 260);
+    --chart-5: #a9a8a0;
     --radius: 0.75rem;
-    --sidebar: oklch(0.99 0.003 255);
-    --sidebar-foreground: oklch(0.27 0.035 262);
-    --sidebar-primary: oklch(0.53 0.2 262);
-    --sidebar-primary-foreground: oklch(0.99 0 0);
-    --sidebar-accent: oklch(0.955 0.012 262);
-    --sidebar-accent-foreground: oklch(0.21 0.035 262);
-    --sidebar-border: oklch(0.925 0.008 255);
-    --sidebar-ring: oklch(0.62 0.17 262);
+    --sidebar: #fbfaf8;
+    --sidebar-foreground: #2a2924;
+    --sidebar-primary: #5266eb;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f1f0ec;
+    --sidebar-accent-foreground: #1f1e1a;
+    --sidebar-border: #e8e6e1;
+    --sidebar-ring: #7d8cf0;
 }
 
 @layer base {
@@ -146,8 +156,14 @@
         @apply antialiased;
         font-feature-settings: "cv11", "ss01";
     }
+    /* Editorial hierarchy: medium-weight display, tight tracking, never chunky 700/800. */
     h1, h2, h3, h4 {
-        @apply font-heading tracking-tight;
+        @apply font-heading;
+        font-weight: 500;
+        letter-spacing: -0.018em;
+    }
+    h1 {
+        letter-spacing: -0.03em;
     }
     ::selection {
         background: color-mix(in oklch, var(--primary) 22%, transparent);
@@ -156,6 +172,32 @@
 
 @utility tabular {
     font-variant-numeric: tabular-nums;
+}
+
+/* Display headline: weight 500, -0.035em tracking, tight leading. */
+@utility display {
+    font-family: var(--font-heading);
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+    text-wrap: balance;
+}
+
+/* Small upper-case label above section titles. */
+@utility eyebrow {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+/* Hairline that reads on both dark and light grounds. */
+@utility hairline {
+    border-color: color-mix(in oklch, currentColor 14%, transparent);
+}
+
+/* Fine film grain over dark sections (inline SVG noise, no network). */
+@utility grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
 }
 
 /* Faint engineering grid with a soft radial light; used behind the landing hero and auth. */

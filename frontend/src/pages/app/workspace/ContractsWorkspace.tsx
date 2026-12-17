@@ -289,10 +289,10 @@ function MilestoneCard({ contract, m, user, highlight }: { contract: ContractDet
       )}
     >
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted font-heading text-sm font-bold text-muted-foreground">{m.seq}</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted font-heading text-sm font-medium text-muted-foreground">{m.seq}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-heading text-[15px] font-bold">{m.title}</h4>
+            <h4 className="font-heading text-[15px] font-medium">{m.title}</h4>
             <StatusPill status={m.status} />
           </div>
           {m.description && <p className="mt-1 text-sm text-muted-foreground">{m.description}</p>}
@@ -308,7 +308,7 @@ function MilestoneCard({ contract, m, user, highlight }: { contract: ContractDet
             {m.revisionCount > 0 && <span>{m.revisionCount} of 2 change requests used</span>}
           </p>
         </div>
-        <p className="font-heading text-lg font-extrabold tabular">{formatInr(m.amountPaise)}</p>
+        <p className="font-heading text-lg font-medium tabular">{formatInr(m.amountPaise)}</p>
       </div>
 
       <MilestoneStepper status={m.status} className="mt-5 px-1" />
@@ -363,7 +363,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-heading text-xl font-extrabold">{contract.title}</h3>
+              <h3 className="font-heading text-xl font-medium">{contract.title}</h3>
               <StatusPill status={contract.status} />
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -416,7 +416,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
         <div className="mt-5 grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
           <div>
             <p className="text-xs text-muted-foreground">Contract value</p>
-            <p className="font-heading text-2xl font-extrabold tabular">{formatInr(total)}</p>
+            <p className="font-heading text-2xl font-medium tabular">{formatInr(total)}</p>
           </div>
           <div>
             <div className="flex justify-between text-xs text-muted-foreground">
@@ -434,7 +434,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
 
       {contract.milestones.length === 0 ? (
         <div className="mt-4 rounded-2xl border border-dashed bg-white/60 p-8 text-center">
-          <p className="font-heading font-bold">No milestones yet</p>
+          <p className="font-heading font-medium">No milestones yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {isClient ? 'Split the project into deliverables, each with its own amount and due date.' : `${firstName(contract.clientName)} hasn’t added milestones yet.`}
           </p>
@@ -517,7 +517,7 @@ export function ContractsWorkspace({
   if (contracts.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed bg-white p-10 text-center">
-        <p className="font-heading text-lg font-bold">No contracts yet</p>
+        <p className="font-heading text-lg font-medium">No contracts yet</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
           {user.role === 'CLIENT'
             ? 'Create a contract with a freelancer’s email, add milestones, then lock the first one.'

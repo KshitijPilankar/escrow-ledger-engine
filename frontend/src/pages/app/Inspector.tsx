@@ -90,18 +90,18 @@ function HealthStrip({ health, loading, onRefresh, checkedAt }: { health: Health
           {!health ? <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden /> : ok ? <ShieldCheck className="size-5" aria-hidden /> : <ShieldX className="size-5" aria-hidden />}
         </span>
         <div>
-          <p className={cn('font-heading text-lg font-extrabold', ok ? 'text-emerald-800' : health ? 'text-rose-800' : '')}>{!health ? 'Checking the books…' : ok ? 'Books Balanced' : 'Books need attention'}</p>
+          <p className={cn('font-heading text-lg font-medium', ok ? 'text-emerald-800' : health ? 'text-rose-800' : '')}>{!health ? 'Checking the books…' : ok ? 'Books Balanced' : 'Books need attention'}</p>
           <p className="text-xs text-muted-foreground">{checkedAt ? `Checked ${formatWhen(checkedAt)}` : 'Every debit matched by a credit'}</p>
         </div>
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <div>
           <dt className="text-xs text-muted-foreground">Unbalanced transactions</dt>
-          <dd className="font-heading text-lg font-bold tabular">{health ? health.unbalancedTransactions : '—'}</dd>
+          <dd className="font-heading text-lg font-medium tabular">{health ? health.unbalancedTransactions : '—'}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Balance drift</dt>
-          <dd className="font-heading text-lg font-bold tabular">{health ? health.mismatchedAccounts : '—'}</dd>
+          <dd className="font-heading text-lg font-medium tabular">{health ? health.mismatchedAccounts : '—'}</dd>
         </div>
       </dl>
       <Button variant="outline" size="sm" className="ml-auto h-8 bg-white" onClick={onRefresh} disabled={loading}>
@@ -211,8 +211,8 @@ function ConcurrencyDemo({ user, candidates, onDone, setPaused }: { user: Sessio
           <FlaskConical className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-wider text-amber-800">DEV ONLY · CONCURRENCY STRESS DEMO</p>
-          <h2 id="race-title" className="mt-0.5 text-base font-bold">
+          <p className="text-[11px] font-semibold tracking-wider text-amber-800">DEV ONLY · CONCURRENCY STRESS DEMO</p>
+          <h2 id="race-title" className="mt-0.5 text-base font-medium">
             Fire 10 approvals at the same instant
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -248,7 +248,7 @@ function ConcurrencyDemo({ user, candidates, onDone, setPaused }: { user: Sessio
                       animate={{ scale: 1 }}
                       transition={{ delay: i * 0.04, type: 'spring', stiffness: 400, damping: 18 }}
                       className={cn(
-                        'grid size-9 place-items-center rounded-lg text-xs font-bold',
+                        'grid size-9 place-items-center rounded-lg text-xs font-semibold',
                         o === 'ok' ? 'bg-emerald-500 text-white' : o === 'blocked' ? 'bg-slate-100 text-slate-600 ring-1 ring-slate-200' : 'bg-rose-100 text-rose-700',
                       )}
                       title={o === 'ok' ? 'Released' : o === 'blocked' ? 'Safely blocked' : 'Failed'}
@@ -260,21 +260,21 @@ function ConcurrencyDemo({ user, candidates, onDone, setPaused }: { user: Sessio
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
                   <div>
                     <p className="text-xs text-muted-foreground">Succeeded</p>
-                    <p className="font-heading text-2xl font-extrabold text-emerald-700 tabular">{result.succeeded}</p>
+                    <p className="font-heading text-2xl font-medium text-emerald-700 tabular">{result.succeeded}</p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Safely blocked</p>
-                    <p className="font-heading text-2xl font-extrabold tabular">{result.blocked}</p>
+                    <p className="font-heading text-2xl font-medium tabular">{result.blocked}</p>
                   </div>
                   {result.errors > 0 && (
                     <div>
                       <p className="text-xs text-muted-foreground">Other errors</p>
-                      <p className="font-heading text-2xl font-extrabold text-rose-700 tabular">{result.errors}</p>
+                      <p className="font-heading text-2xl font-medium text-rose-700 tabular">{result.errors}</p>
                     </div>
                   )}
                   <div>
                     <p className="text-xs text-muted-foreground">Ledger drift</p>
-                    <p className={cn('font-heading text-2xl font-extrabold tabular', result.driftPaise === 0 ? 'text-emerald-700' : 'text-rose-700')}>{formatInr(result.driftPaise)}</p>
+                    <p className={cn('font-heading text-2xl font-medium tabular', result.driftPaise === 0 ? 'text-emerald-700' : 'text-rose-700')}>{formatInr(result.driftPaise)}</p>
                   </div>
                   <p className="basis-full text-xs text-muted-foreground">
                     “{result.milestoneTitle}” was paid {result.succeeded === 1 ? 'exactly once' : `${result.succeeded} times`} in {result.ms} ms. Drift compares the released amount in the ledger with
@@ -302,10 +302,10 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
   const sorted = [...rows].sort((a, b) => order[a.type] - order[b.type] || b.balancePaise - a.balancePaise)
 
   return (
-    <section className="rounded-2xl border bg-white shadow-xs" aria-labelledby="accounts-title">
+    <section className="min-w-0 rounded-2xl border bg-white shadow-xs" aria-labelledby="accounts-title">
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
-          <h2 id="accounts-title" className="text-base font-bold">
+          <h2 id="accounts-title" className="text-base font-medium">
             Accounts &amp; balances
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -333,7 +333,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
           ))}
         </div>
       </div>
-      <div className="max-h-96 overflow-y-auto">
+      <div className="max-h-96 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-white/95 text-left text-xs text-muted-foreground backdrop-blur">
             <tr>
@@ -376,10 +376,10 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
   const rows = useMemo(() => [...ledger].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [ledger])
 
   return (
-    <section className="rounded-2xl border bg-white shadow-xs" aria-labelledby="trail-title">
+    <section className="min-w-0 rounded-2xl border bg-white shadow-xs" aria-labelledby="trail-title">
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
-          <h2 id="trail-title" className="text-base font-bold">
+          <h2 id="trail-title" className="text-base font-medium">
             Money trail
           </h2>
           <p className="text-xs text-muted-foreground">Every movement, newest first. Each is one debit and one credit of the same amount.</p>
@@ -518,10 +518,10 @@ function AuditTrail({ paused, names }: { paused: boolean; names: object | null }
   }, [poll])
 
   return (
-    <section className="rounded-2xl border bg-white shadow-xs" aria-labelledby="audit-title">
+    <section className="min-w-0 rounded-2xl border bg-white shadow-xs" aria-labelledby="audit-title">
       <div className="flex items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
-          <h2 id="audit-title" className="flex items-center gap-2 text-base font-bold">
+          <h2 id="audit-title" className="flex items-center gap-2 text-base font-medium">
             Audit trail
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
               <span className="relative flex size-1.5">
@@ -609,7 +609,7 @@ export default function Inspector() {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border bg-white p-8 text-center shadow-xs">
         <BookOpenCheck className="mx-auto size-8 text-muted-foreground" aria-hidden />
-        <h1 className="mt-3 text-xl font-bold">The inspector is for account holders</h1>
+        <h1 className="mt-3 text-xl font-medium">The inspector is for account holders</h1>
         <p className="mt-2 text-sm text-muted-foreground">Arbitrators decide disputes but don’t hold money, so there are no balances to inspect. Your queue is in the workspace.</p>
         <Button asChild className="mt-5 h-9">
           <Link to="/dashboard">Open the dispute queue</Link>
@@ -622,7 +622,7 @@ export default function Inspector() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold sm:text-3xl">Ledger Inspector</h1>
+          <h1 className="text-2xl font-medium sm:text-3xl">Ledger Inspector</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isAdmin ? 'Every account, every rupee, every state change on the platform.' : 'Your accounts, your money trail and your audit history.'}
           </p>
