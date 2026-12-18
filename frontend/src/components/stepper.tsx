@@ -19,14 +19,14 @@ export function MilestoneStepper({ status, className }: { status: MilestoneStatu
               ? 'bg-emerald-500 text-white ring-emerald-500'
               : 'bg-primary text-primary-foreground ring-primary'
             : step.state === 'current'
-              ? 'bg-white text-primary ring-2 ring-primary'
+              ? 'bg-card text-primary ring-2 ring-primary'
               : step.state === 'branch'
                 ? step.tone === 'warning'
                   ? 'bg-amber-400 text-amber-950 ring-amber-400'
                   : step.tone === 'danger'
                     ? 'bg-rose-500 text-white ring-rose-500'
                     : 'bg-slate-300 text-slate-700 ring-slate-300'
-                : 'bg-white text-muted-foreground ring-1 ring-border'
+                : 'bg-card text-muted-foreground ring-1 ring-border'
         const nextDone = steps[i + 1] && steps[i + 1].state !== 'upcoming'
         return (
           <li key={step.key} className={cn('flex items-center', !last && 'flex-1')} aria-current={step.state === 'current' ? 'step' : undefined}>

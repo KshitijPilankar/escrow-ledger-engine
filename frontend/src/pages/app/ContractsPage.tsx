@@ -5,6 +5,7 @@ import { MessageCircle, Plus } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { GLIDE } from '@/lib/motion'
 import { formatInrShort, type ContractStatus, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
@@ -72,7 +73,7 @@ export default function ContractsPage() {
         actions={
           <>
             {(user.role === 'CLIENT' || user.role === 'FREELANCER') && current && (
-              <Button variant="outline" className="h-9 rounded-full bg-white" onClick={() => open({ kind: 'share', contract: current })}>
+              <Button variant="outline" className="h-9 rounded-full bg-card" onClick={() => open({ kind: 'share', contract: current })}>
                 <MessageCircle className="text-emerald-600" aria-hidden /> WhatsApp invite
               </Button>
             )}
@@ -100,13 +101,13 @@ export default function ContractsPage() {
           >
             {t.label}
             <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground tabular">{counts[t.key]}</span>
-            {tab === t.key && <motion.span layoutId="contracts-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
+            {tab === t.key && <motion.span layoutId="contracts-tab" transition={GLIDE} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
           </button>
         ))}
       </div>
 
       {contracts.length > 0 && visible.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white p-10 text-center text-sm text-muted-foreground">No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} contracts.</div>
+        <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} contracts.</div>
       ) : (
         <ContractsWorkspace
           contracts={visible}

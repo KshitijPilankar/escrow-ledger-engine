@@ -51,15 +51,20 @@ function Hero({ onFilm }: { onFilm: () => void }) {
   const { scrollY } = useScroll()
   const lift = useTransform(scrollY, [0, 600], [0, reduce ? 0 : -60])
   const fade = useTransform(scrollY, [0, 500], [1, reduce ? 1 : 0.2])
+  // The preview card leans back and settles as the page scrolls: depth, not parallax for its own sake.
+  const cardY = useTransform(scrollY, [0, 700], [0, reduce ? 0 : -36])
+  const cardTilt = useTransform(scrollY, [0, 700], [0, reduce ? 0 : 7])
+  const cardScale = useTransform(scrollY, [0, 700], [1, reduce ? 1 : 0.965])
 
   return (
     <section data-nav-theme="dark" className="relative isolate flex min-h-[max(100svh,720px)] flex-col overflow-hidden text-mist">
       <HorizonBackdrop />
       <motion.div style={{ y: lift, opacity: fade }} className="relative mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center px-5 pt-36 text-center sm:px-8 sm:pt-44">
         <Reveal now>
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1 text-[13px] text-mist-2 backdrop-blur">
-            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
-            Milestone escrow for Indian freelancers and the people who hire them
+          <p className="flex items-center justify-center gap-4 text-[11.5px] font-medium tracking-[0.18em] text-mist-2 uppercase sm:text-[12px]">
+            <span className="hidden h-px w-10 bg-gradient-to-r from-transparent to-white/25 sm:block" aria-hidden />
+            Milestone escrow · India
+            <span className="hidden h-px w-10 bg-gradient-to-l from-transparent to-white/25 sm:block" aria-hidden />
           </p>
         </Reveal>
         <Reveal now i={1}>
@@ -89,7 +94,9 @@ function Hero({ onFilm }: { onFilm: () => void }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5, duration: 1.4, ease: EASE_OUT }}
       >
-        <HeroWindow />
+        <motion.div style={{ y: cardY, rotateX: cardTilt, scale: cardScale, transformPerspective: 1400, transformOrigin: '50% 100%' }}>
+          <HeroWindow />
+        </motion.div>
       </motion.div>
 
       <motion.button

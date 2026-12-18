@@ -1,36 +1,20 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { AlertCircle, ArrowDownLeft, ArrowRight, ArrowUpRight, BookOpenCheck, CheckCircle2, MessageCircle, Plus, Receipt, RefreshCw, Scale, Undo2 } from 'lucide-react'
+import { AlertCircle, ArrowDownLeft, ArrowRight, ArrowUpRight, CheckCircle2, Scale, Undo2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatInr, formatRelative, roleLabel, type SessionUser } from '@/lib/api'
-import { greeting, TX_LABEL } from '@/lib/domain'
+import { api, formatInr, formatRelative, roleLabel, type AuditViewRow, type SessionUser } from '@/lib/api'
+import { greeting, greetingName, TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace, type WorkspaceData } from '@/lib/workspace'
+import { ActivityChart } from './ActivityChart'
 import { attentionItems, type AttentionItem } from './attention'
 import { CashflowCard, KpiCards } from './Insights'
 import { PageHeader } from './page-header'
-import { useActions } from './workspace/actions'
 
 const todayFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
-
-function QuickPill({ children, onClick, to, disabled, title }: { children: React.ReactNode; onClick?: () => void; to?: string; disabled?: boolean; title?: string }) {
-  const cls =
-    'inline-flex h-9 items-center gap-2 rounded-full border bg-white px-4 text-sm font-medium shadow-xs transition-all outline-none hover:-translate-y-px hover:border-foreground/20 hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4'
-  if (to)
-    return (
-      <Link to={to} className={cls} title={title}>
-        {children}
-      </Link>
-    )
-  return (
-    <button type="button" className={cls} onClick={onClick} disabled={disabled} title={title}>
-      {children}
-    </button>
-  )
-}
 
 const TONE_DOT: Record<AttentionItem['tone'], string> = {
   primary: 'bg-primary',
@@ -44,7 +28,7 @@ function NeedsAction({ user, data }: { user: SessionUser; data: WorkspaceData })
   const items = useMemo(() => attentionItems(user, data.contracts), [user, data.contracts])
   const shown = items.slice(0, 5)
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="needs-title">
+    <section className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-xs" aria-labelledby="needs-title">
       <div className="flex items-center justify-between">
         <h2 id="needs-title" className="flex items-center gap-2 text-base font-medium">
           Needs your action
@@ -133,7 +117,7 @@ function RecentActivity({ data }: { data: WorkspaceData }) {
   const rows = activityFor(data)
   const viaLedger = !!data.ledger
   return (
-    <section className="min-w-0 rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="activity-title">
+    <section className="min-w-0 rounded-2xl border bg-card p-5 shadow-xs" aria-labelledby="activity-title">
       <div className="flex items-center justify-between">
         <h2 id="activity-title" className="text-base font-medium">
           Recent activity
@@ -171,7 +155,6 @@ function OverviewSkeleton() {
   return (
     <div className="space-y-6" aria-busy>
       <Skeleton className="h-12 w-72" />
-      <Skeleton className="h-9 w-[28rem] max-w-full rounded-full" />
       <div className="grid gap-4 sm:grid-cols-3">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-32 rounded-2xl" />
@@ -182,57 +165,42 @@ function OverviewSkeleton() {
   )
 }
 
+/** Audit events for the compact activity bars; arbitrators have no audit access, so they skip it. */
+function useAuditRows(enabled: boolean, signal: unknown) {
+  const [rows, setRows] = useState<AuditViewRow[] | null>(null)
+  useEffect(() => {
+    if (!enabled) return
+    let alive = true
+    api.inspector
+      .audit()
+      .then((r) => alive && setRows(r))
+      .catch(() => alive && setRows((prev) => prev ?? []))
+    return () => {
+      alive = false
+    }
+  }, [enabled, signal])
+  return rows
+}
+
 export default function Dashboard() {
   const { user } = useSession() as { user: SessionUser }
   const { data, loading, refreshing, error, lastUpdated, refresh } = useWorkspace()
-  const { open } = useActions()
+  const showActivity = user.role !== 'ARBITRATOR'
+  const audit = useAuditRows(showActivity, lastUpdated)
 
   if (loading && !data) return <OverviewSkeleton />
-
-  const contracts = data?.contracts ?? []
-  const latest = contracts[0] ?? null
-  const openDisputes = data?.disputes?.length ?? contracts.reduce((n, c) => n + c.milestones.filter((m) => m.status === 'DISPUTED').length, 0)
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow={`${todayFmt.format(new Date())} · ${roleLabel(user.role)}`}
-        title={`${greeting()}, ${user.fullName.split(' ')[0]}`}
+        title={`${greeting()}, ${greetingName(user.fullName, user.role)}`}
         aside={
           <p className="text-xs text-muted-foreground" aria-live="polite">
             {refreshing ? 'Refreshing…' : lastUpdated ? `Updated ${formatRelative(lastUpdated)}` : ''}
           </p>
         }
       />
-
-      <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Quick actions">
-        {user.role === 'CLIENT' && (
-          <QuickPill onClick={() => open({ kind: 'create-contract' })}>
-            <Plus className="text-primary" aria-hidden /> New contract
-          </QuickPill>
-        )}
-        {(user.role === 'CLIENT' || user.role === 'FREELANCER') && (
-          <QuickPill onClick={() => latest && open({ kind: 'share', contract: latest })} disabled={!latest} title={latest ? `Share “${latest.title}”` : 'Create a contract first'}>
-            <MessageCircle className="text-emerald-600" aria-hidden /> WhatsApp invite
-          </QuickPill>
-        )}
-        {user.role !== 'ARBITRATOR' && (
-          <QuickPill to="/payments">
-            <Receipt className="text-primary" aria-hidden /> Receipts
-          </QuickPill>
-        )}
-        <QuickPill to="/disputes">
-          <Scale className="text-amber-600" aria-hidden /> {user.role === 'ARBITRATOR' ? `Decision queue · ${openDisputes}` : 'Disputes'}
-        </QuickPill>
-        {user.role !== 'ARBITRATOR' && (
-          <QuickPill to="/inspector">
-            <BookOpenCheck className="text-primary" aria-hidden /> Ledger Inspector
-          </QuickPill>
-        )}
-        <QuickPill onClick={() => void refresh()} disabled={refreshing}>
-          <RefreshCw className={cn(refreshing && 'animate-spin')} aria-hidden /> Refresh
-        </QuickPill>
-      </div>
 
       {error && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
@@ -251,6 +219,7 @@ export default function Dashboard() {
             <NeedsAction user={user} data={data} />
             <RecentActivity data={data} />
           </div>
+          {showActivity && <ActivityChart rows={audit} compact />}
         </>
       )}
     </div>

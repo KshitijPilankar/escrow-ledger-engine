@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ChevronDown, Loader2, Wrench } from 'lucide-react'
+import { Check, ChevronDown, ChevronsUpDown, Loader2, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { api, roleLabel } from '@/lib/api'
@@ -34,7 +34,7 @@ export function useDevSwitch() {
   return { switchTo, busy }
 }
 
-const APP_MODULE_PATHS = ['/dashboard', '/contracts', '/payments', '/disputes', '/inspector'] as const
+const APP_MODULE_PATHS = ['/dashboard', '/contracts', '/payments', '/disputes', '/inspector', '/settings'] as const
 
 type Variant = 'bar' | 'pills' | 'dock' | 'menu'
 
@@ -81,37 +81,7 @@ export function DevRoleSwitcher({ variant = 'pills', className, tone = 'light' }
     )
   }
 
-  if (variant === 'dock') {
-    return (
-      <div className={cn('rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-2', className)} role="region" aria-label="Developer role switcher">
-        <p className="mb-1.5 flex items-center gap-1 px-1 text-[11px] font-semibold tracking-wide text-amber-800">
-          <Wrench className="size-3" aria-hidden /> DEV ROLE SWITCHER
-        </p>
-        <div className="grid grid-cols-2 gap-1">
-          {DEV_ACCOUNTS.map((a) => {
-            const active = user?.role === a.role
-            return (
-              <button
-                key={a.email}
-                type="button"
-                aria-pressed={active}
-                disabled={busy !== null}
-                onClick={() => !active && switchTo(a)}
-                title={`${a.name} · ${roleLabel(a.role)}`}
-                className={cn(
-                  'flex h-7 items-center justify-center gap-1 rounded-md text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 disabled:opacity-60',
-                  active ? 'bg-white text-amber-950 shadow-sm ring-1 ring-amber-400' : 'text-amber-900 hover:bg-white/70',
-                )}
-              >
-                {busy === a.email ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
-                {roleLabel(a.role)}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    )
-  }
+  if (variant === 'dock') return <DevRoleMenu tone={tone} placement="up" className={className} />
 
   return (
     <div className={cn('rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4', className)} role="region" aria-label="Developer role switcher">
@@ -141,12 +111,30 @@ export function DevRoleSwitcher({ variant = 'pills', className, tone = 'light' }
   )
 }
 
-/** Compact header pill with a drop-down of the seeded roles (marketing header). */
-function DevRoleMenu({ tone, className }: { tone: 'light' | 'dark'; className?: string }) {
+/** Small mono tag that marks dev-only controls without shouting. */
+function DevTag({ tone }: { tone: 'light' | 'dark' }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-[18px] shrink-0 items-center rounded px-1 font-mono text-[10px] font-semibold tracking-[0.08em]',
+        tone === 'dark' ? 'bg-white/10 text-mist-2' : 'bg-foreground/[0.07] text-muted-foreground dark:bg-white/10',
+      )}
+    >
+      DEV
+    </span>
+  )
+}
+
+/**
+ * Role switcher as a pill with a popover of the seeded roles. `down` sits in the marketing header;
+ * `up` is docked full-width above the profile in the workspace sidebar.
+ */
+function DevRoleMenu({ tone, className, placement = 'down' }: { tone: 'light' | 'dark'; className?: string; placement?: 'down' | 'up' }) {
   const { user } = useSession()
   const { switchTo, busy } = useDevSwitch()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const docked = placement === 'up'
 
   useEffect(() => {
     if (!open) return
@@ -168,29 +156,43 @@ function DevRoleMenu({ tone, className }: { tone: 'light' | 'dark'; className?: 
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={`Developer role switcher. ${user ? `Viewing as ${roleLabel(user.role)}` : 'Sign in as a seeded role'}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed px-3 text-[13px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-amber-400/50',
-          tone === 'dark' ? 'border-amber-300/40 text-amber-200 hover:bg-amber-300/10' : 'border-amber-400 text-amber-800 hover:bg-amber-50',
+          'inline-flex items-center gap-2 border text-[13px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+          docked ? 'h-9 w-full rounded-lg px-2 text-left' : 'h-8 rounded-full px-2',
+          tone === 'dark' ? 'border-white/12 text-mist-2 hover:bg-white/[0.06] hover:text-mist' : 'border-border bg-card text-foreground/80 hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-white/[0.05]',
         )}
       >
-        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Wrench className="size-3.5" aria-hidden />}
-        {user ? roleLabel(user.role) : 'Dev'}
-        <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+        <DevTag tone={tone} />
+        <span className={cn('truncate', docked && 'flex-1')}>
+          {docked && <span className="text-muted-foreground">Viewing as </span>}
+          {user ? roleLabel(user.role) : 'Sign in as'}
+        </span>
+        {busy ? (
+          <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+        ) : docked ? (
+          <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" aria-hidden />
+        ) : (
+          <ChevronDown className={cn('size-3.5 shrink-0 opacity-70 transition-transform', open && 'rotate-180')} aria-hidden />
+        )}
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
             role="menu"
             aria-label="Developer role switcher"
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            initial={{ opacity: 0, y: docked ? 4 : -4, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16 }}
-            className="absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border bg-white p-1.5 text-foreground shadow-xl"
+            exit={{ opacity: 0, y: docked ? 4 : -4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(
+              'absolute z-50 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl',
+              docked ? 'inset-x-0 bottom-full mb-2 origin-bottom' : 'right-0 mt-2 w-64 origin-top-right',
+            )}
           >
-            <p className="flex items-center gap-1 px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-amber-700">
-              <Wrench className="size-3" aria-hidden /> DEV ONLY · SIGN IN AS
+            <p className="flex items-center gap-1.5 px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
+              <DevTag tone="light" /> Switch role · seeded accounts
             </p>
             {DEV_ACCOUNTS.map((a) => {
               const active = user?.role === a.role
@@ -198,7 +200,8 @@ function DevRoleMenu({ tone, className }: { tone: 'light' | 'dark'; className?: 
                 <button
                   key={a.email}
                   type="button"
-                  role="menuitem"
+                  role="menuitemradio"
+                  aria-checked={active}
                   disabled={busy !== null}
                   onClick={() => {
                     setOpen(false)
@@ -206,7 +209,7 @@ function DevRoleMenu({ tone, className }: { tone: 'light' | 'dark'; className?: 
                   }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted disabled:opacity-60"
                 >
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-100 text-[10px] font-semibold text-amber-900">{initials(a.name)}</span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold text-foreground/80 ring-1 ring-border">{initials(a.name)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{a.name}</span>
                     <span className="block text-xs text-muted-foreground">{roleLabel(a.role)}</span>

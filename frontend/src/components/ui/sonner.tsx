@@ -1,11 +1,13 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useAppliedTheme } from "@/lib/theme"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// Light-only for now (the app has no theme switch yet), so no next-themes provider is needed.
+// Follows the workspace theme (lib/theme.ts); marketing and auth pages always get the light toast.
 const Toaster = ({ ...props }: ToasterProps) => {
+  const theme = useAppliedTheme()
   return (
     <Sonner
-      theme="light"
+      theme={theme}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

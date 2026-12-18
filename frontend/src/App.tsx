@@ -16,6 +16,7 @@ const ContractsPage = lazy(() => import('@/pages/app/ContractsPage'))
 const PaymentsPage = lazy(() => import('@/pages/app/PaymentsPage'))
 const DisputesPage = lazy(() => import('@/pages/app/DisputesPage'))
 const Inspector = lazy(() => import('@/pages/app/Inspector'))
+const SettingsPage = lazy(() => import('@/pages/app/SettingsPage'))
 
 function PageLoader({ dark = false }: { dark?: boolean }) {
   return (
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/payments" element={<PaymentsPage />} />
             <Route path="/disputes" element={<DisputesPage />} />
             <Route path="/inspector" element={<Inspector />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

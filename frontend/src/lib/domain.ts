@@ -199,6 +199,16 @@ export function greeting(now = new Date()): string {
 }
 
 /**
+ * The name to greet someone by. People get their first name; the platform account is greeted by
+ * its role ("Admin"), never by the first word of "Platform Admin".
+ */
+export function greetingName(fullName: string, role: UserRole): string {
+  if (role === 'ADMIN') return 'Admin'
+  const first = fullName.trim().split(/\s+/)[0]
+  return first || fullName
+}
+
+/**
  * An opaque receipt reference that is not a database id: a short FNV-1a hash of the milestone's
  * immutable facts, grouped for reading aloud.
  */

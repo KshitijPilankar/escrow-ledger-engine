@@ -38,10 +38,12 @@ import {
   type MilestoneResponse,
   type SessionUser,
 } from '@/lib/api'
+import { GLIDE } from '@/lib/motion'
 import { DEV_ACCOUNTS, useDevMode } from '@/lib/dev'
 import { ACCOUNT_TYPE_LABEL, auditActionLabel, TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
+import { ActivityChart } from './ActivityChart'
 
 /* ================================================================ naming accounts without ids */
 
@@ -82,7 +84,7 @@ function HealthStrip({ health, loading, onRefresh, checkedAt }: { health: Health
       aria-label="Ledger health"
       className={cn(
         'flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border p-4 shadow-xs',
-        !health ? 'bg-white' : ok ? 'border-emerald-200 bg-gradient-to-r from-emerald-50 to-white' : 'border-rose-200 bg-gradient-to-r from-rose-50 to-white',
+        !health ? 'bg-card' : ok ? 'border-emerald-200 bg-gradient-to-r from-emerald-50 to-card' : 'border-rose-200 bg-gradient-to-r from-rose-50 to-card',
       )}
     >
       <div className="flex items-center gap-3">
@@ -104,7 +106,7 @@ function HealthStrip({ health, loading, onRefresh, checkedAt }: { health: Health
           <dd className="font-heading text-lg font-medium tabular">{health ? health.mismatchedAccounts : '—'}</dd>
         </div>
       </dl>
-      <Button variant="outline" size="sm" className="ml-auto h-8 bg-white" onClick={onRefresh} disabled={loading}>
+      <Button variant="outline" size="sm" className="ml-auto h-8 bg-card" onClick={onRefresh} disabled={loading}>
         <RefreshCw className={cn(loading && 'animate-spin')} aria-hidden /> Refresh
       </Button>
     </section>
@@ -205,7 +207,7 @@ function ConcurrencyDemo({ user, candidates, onDone, setPaused }: { user: Sessio
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-dashed border-amber-300 bg-white shadow-xs" aria-labelledby="race-title">
+    <section className="overflow-hidden rounded-2xl border border-dashed border-amber-300 bg-card shadow-xs dark:border-amber-400/30" aria-labelledby="race-title">
       <div className="flex flex-wrap items-start gap-4 bg-amber-50/60 p-5">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
           <FlaskConical className="size-5" aria-hidden />
@@ -302,7 +304,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
   const sorted = [...rows].sort((a, b) => order[a.type] - order[b.type] || b.balancePaise - a.balancePaise)
 
   return (
-    <section className="min-w-0 rounded-2xl border bg-white shadow-xs" aria-labelledby="accounts-title">
+    <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="accounts-title">
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
           <h2 id="accounts-title" className="text-base font-medium">
@@ -327,7 +329,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
               onClick={() => setFilter(f)}
               className={cn('relative rounded-md px-3 py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50', filter === f ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
             >
-              {filter === f && <motion.span layoutId="acct-filter" className="absolute inset-0 rounded-md bg-white shadow-sm" />}
+              {filter === f && <motion.span layoutId="acct-filter" transition={GLIDE} className="absolute inset-0 rounded-md bg-card shadow-sm ring-1 ring-border dark:bg-white/10" />}
               <span className="relative">{f === 'ALL' ? 'All' : f === 'WALLET' ? 'Wallets' : 'Escrow'}</span>
             </button>
           ))}
@@ -335,7 +337,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
       </div>
       <div className="max-h-96 overflow-auto">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-white/95 text-left text-xs text-muted-foreground backdrop-blur">
+          <thead className="sticky top-0 bg-popover/95 text-left text-xs text-muted-foreground backdrop-blur">
             <tr>
               <th className="px-4 py-2 font-medium">Account</th>
               <th className="px-4 py-2 font-medium">Type</th>
@@ -376,7 +378,7 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
   const rows = useMemo(() => [...ledger].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [ledger])
 
   return (
-    <section className="min-w-0 rounded-2xl border bg-white shadow-xs" aria-labelledby="trail-title">
+    <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="trail-title">
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
           <h2 id="trail-title" className="text-base font-medium">
@@ -391,7 +393,7 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
       </div>
       <div className="max-h-[28rem] overflow-auto">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="sticky top-0 bg-white/95 text-left text-xs text-muted-foreground backdrop-blur">
+          <thead className="sticky top-0 bg-popover/95 text-left text-xs text-muted-foreground backdrop-blur">
             <tr>
               <th className="px-4 py-2 font-medium">When</th>
               <th className="px-4 py-2 font-medium">What happened</th>
@@ -471,7 +473,7 @@ function sameIds(a: AuditViewRow[], b: AuditViewRow[]): boolean {
   return true
 }
 
-function AuditTrail({ paused, names }: { paused: boolean; names: object | null }) {
+function AuditTrail({ paused, names, onRows }: { paused: boolean; names: object | null; onRows: (rows: AuditViewRow[]) => void }) {
   const [rows, setRows] = useState<AuditViewRow[] | null>(null)
   const [error, setError] = useState('')
   const seen = useRef<Set<number> | null>(null)
@@ -483,6 +485,7 @@ function AuditTrail({ paused, names }: { paused: boolean; names: object | null }
     try {
       const next = await api.inspector.audit()
       const sorted = [...next].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
+      onRows(next)
       setRows((prev) => {
         if (prev && sameIds(prev, sorted)) return prev // nothing new: keep identity, no re-render
         if (prev) {
@@ -501,7 +504,7 @@ function AuditTrail({ paused, names }: { paused: boolean; names: object | null }
     } catch (err) {
       if (!(isApiError(err) && err.code === 'WRITES_LOCKED')) setError(err instanceof Error ? err.message : 'Could not load the audit trail.')
     }
-  }, [])
+  }, [onRows])
 
   useEffect(() => {
     let timer: number | undefined
@@ -518,7 +521,7 @@ function AuditTrail({ paused, names }: { paused: boolean; names: object | null }
   }, [poll])
 
   return (
-    <section className="min-w-0 rounded-2xl border bg-white shadow-xs" aria-labelledby="audit-title">
+    <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="audit-title">
       <div className="flex items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
           <h2 id="audit-title" className="flex items-center gap-2 text-base font-medium">
@@ -567,6 +570,11 @@ export default function Inspector() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [paused, setPaused] = useState(false)
+  const [auditRows, setAuditRows] = useState<AuditViewRow[] | null>(null)
+  // Polls return a fresh array every 3 s; only hand the chart a new one when the set of events changed.
+  const onAuditRows = useCallback((next: AuditViewRow[]) => {
+    setAuditRows((prev) => (prev && prev.length === next.length && prev.every((r, i) => r.id === next[i].id) ? prev : next))
+  }, [])
   const isAdmin = user.role === 'ADMIN'
 
   const load = useCallback(async () => {
@@ -607,7 +615,7 @@ export default function Inspector() {
 
   if (user.role === 'ARBITRATOR') {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border bg-white p-8 text-center shadow-xs">
+      <div className="mx-auto max-w-lg rounded-2xl border bg-card p-8 text-center shadow-xs">
         <BookOpenCheck className="mx-auto size-8 text-muted-foreground" aria-hidden />
         <h1 className="mt-3 text-xl font-medium">The inspector is for account holders</h1>
         <p className="mt-2 text-sm text-muted-foreground">Arbitrators decide disputes but don’t hold money, so there are no balances to inspect. Your queue is in the workspace.</p>
@@ -630,7 +638,7 @@ export default function Inspector() {
         {!isAdmin && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 bg-white" onClick={() => void load()} disabled={loading}>
+              <Button variant="outline" size="sm" className="h-8 bg-card" onClick={() => void load()} disabled={loading}>
                 <RefreshCw className={cn(loading && 'animate-spin')} aria-hidden /> Refresh
               </Button>
             </TooltipTrigger>
@@ -647,6 +655,8 @@ export default function Inspector() {
         </p>
       )}
 
+      <ActivityChart rows={auditRows} />
+
       {dev && (isAdmin || user.role === 'CLIENT') && (
         <ConcurrencyDemo
           user={user}
@@ -661,7 +671,7 @@ export default function Inspector() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         {accounts ? <AccountsCard accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
-        <AuditTrail paused={paused} names={data} />
+        <AuditTrail paused={paused} names={data} onRows={onAuditRows} />
       </div>
       {ledger && accounts ? <MoneyTrail ledger={ledger} accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
     </div>

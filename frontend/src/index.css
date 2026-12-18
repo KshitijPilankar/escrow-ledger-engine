@@ -94,7 +94,8 @@
     --obsidian-3: #282838;
     --mist: #ededf3;
     --mist-2: #c3c3cc;
-    --mist-3: #8e8e9f;
+    /* 7.1:1 on obsidian: secondary captions on the dark marketing bands stay WCAG AA (and AAA). */
+    --mist-3: #a3a3b3;
     --alabaster: #f7f6f3;
     --alabaster-2: #efede8;
     --ink: #2a2924;
@@ -137,6 +138,100 @@
     --sidebar-accent-foreground: #1f1e1a;
     --sidebar-border: #e8e6e1;
     --sidebar-ring: #7d8cf0;
+}
+
+/*
+ * Obsidian Dark: the default theme of the signed-in workspace (lib/theme.ts puts `.dark` on <html>
+ * only while the workspace is mounted, so the marketing site keeps its own fixed palette).
+ * Canvas #111116, elevated surfaces #181820, white hairlines at 8 %, one indigo accent.
+ */
+.dark {
+    --background: #111116;
+    --foreground: #ededf3;
+    --card: #181820;
+    --card-foreground: #ededf3;
+    --popover: #1c1c26;
+    --popover-foreground: #ededf3;
+    --primary: #5266eb;
+    --primary-foreground: #ffffff;
+    --secondary: #20202a;
+    --secondary-foreground: #ededf3;
+    --muted: #1e1e28;
+    --muted-foreground: #a1a1b0;
+    --accent: #222440;
+    --accent-foreground: #b4bcff;
+    --destructive: oklch(0.7 0.18 22);
+    --success: oklch(0.74 0.14 160);
+    --success-foreground: oklch(0.84 0.11 160);
+    --warning: oklch(0.8 0.14 75);
+    --warning-foreground: oklch(0.86 0.11 75);
+    --border: rgba(255, 255, 255, 0.08);
+    --input: rgba(255, 255, 255, 0.12);
+    --ring: #818cf8;
+    --chart-1: #6366f1;
+    --chart-2: oklch(0.74 0.14 160);
+    --chart-3: oklch(0.8 0.14 75);
+    --chart-4: oklch(0.7 0.18 22);
+    --chart-5: #6b6b7b;
+    --sidebar: #0d0d12;
+    --sidebar-foreground: #c9c9d4;
+    --sidebar-primary: #6366f1;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgba(255, 255, 255, 0.05);
+    --sidebar-accent-foreground: #ededf3;
+    --sidebar-border: rgba(255, 255, 255, 0.07);
+    --sidebar-ring: #818cf8;
+
+    /*
+     * Semantic tints, muted for obsidian. Module code uses the familiar light-theme steps
+     * (bg-emerald-50 / text-emerald-700 …); here the pale steps become deep tints and the deep text
+     * steps become light, so every status pill and money figure keeps AA contrast without a second
+     * set of class names. Mid steps (300-600) stay as solid markers.
+     */
+    --color-emerald-50: oklch(0.26 0.035 163);
+    --color-emerald-100: oklch(0.3 0.045 163);
+    --color-emerald-200: oklch(0.38 0.06 163);
+    --color-emerald-700: oklch(0.8 0.13 163);
+    --color-emerald-800: oklch(0.85 0.1 163);
+    --color-emerald-900: oklch(0.9 0.07 163);
+    --color-rose-50: oklch(0.26 0.04 16);
+    --color-rose-100: oklch(0.3 0.05 16);
+    --color-rose-200: oklch(0.38 0.07 16);
+    --color-rose-700: oklch(0.8 0.11 16);
+    --color-rose-800: oklch(0.85 0.09 16);
+    --color-rose-900: oklch(0.9 0.06 16);
+    --color-amber-50: oklch(0.27 0.035 75);
+    --color-amber-100: oklch(0.31 0.045 75);
+    --color-amber-200: oklch(0.39 0.06 75);
+    --color-amber-700: oklch(0.83 0.12 80);
+    --color-amber-800: oklch(0.86 0.1 80);
+    --color-amber-900: oklch(0.9 0.07 80);
+    --color-sky-50: oklch(0.26 0.035 237);
+    --color-sky-100: oklch(0.3 0.045 237);
+    --color-sky-200: oklch(0.38 0.06 237);
+    --color-sky-700: oklch(0.8 0.1 237);
+    --color-sky-800: oklch(0.85 0.08 237);
+    --color-slate-50: #1c1c25;
+    --color-slate-100: #22222c;
+    --color-slate-200: #2c2c38;
+    --color-slate-300: #3a3a48;
+    --color-slate-600: #b8b8c6;
+    --color-slate-700: #d4d4de;
+}
+
+/* The escrow receipt is a paper certificate in both themes, on screen and in print. */
+.dark .print-receipt {
+    color-scheme: light;
+    --card: #ffffff;
+    --card-foreground: #1f1e1a;
+    --foreground: #1f1e1a;
+    --muted: #f1f0ec;
+    --muted-foreground: #6b6a63;
+    --border: #e6e4df;
+    --color-slate-50: oklch(98.4% 0.003 247.858);
+    --color-emerald-700: oklch(50.8% 0.118 165.612);
+    --color-rose-700: oklch(51.4% 0.222 16.935);
+    color: var(--foreground);
 }
 
 @layer base {
@@ -208,6 +303,28 @@
         linear-gradient(to right, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px),
         linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
     background-size: auto, auto, 44px 44px, 44px 44px;
+}
+
+/*
+ * Dialogs and drawers open on a heavily damped spring (a CSS linear() curve that settles with under
+ * 2 % overshoot on a 95 -> 100 % zoom, so nothing visibly bounces) and close quickly on a plain ease-in.
+ */
+:root {
+    --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.2%, 1);
+}
+[data-slot="dialog-content"][data-state="open"],
+[data-slot="sheet-content"][data-state="open"] {
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-spring);
+}
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="sheet-content"][data-state="closed"] {
+    animation-duration: 140ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+.dark [data-slot="dialog-overlay"],
+.dark [data-slot="sheet-overlay"] {
+    background-color: rgba(4, 4, 8, 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {

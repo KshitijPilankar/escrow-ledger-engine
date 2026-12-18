@@ -635,6 +635,21 @@ export function formatInrCompact(paise: number | null | undefined): string {
   return inrCompact.format(Number(paise ?? 0) / 100)
 }
 
+/**
+ * Chart axes, Indian units with at most three significant figures so large test figures never
+ * crowd the axis: 1230000000 → "₹1.23 Cr", 125000000 → "₹12.5 L", 4500000 → "₹45k", 50000 → "₹500".
+ */
+export function formatInrAxis(paise: number | null | undefined): string {
+  const rupees = Number(paise ?? 0) / 100
+  const abs = Math.abs(rupees)
+  const sign = rupees < 0 ? '−' : ''
+  const trim = (n: number) => String(Number(n.toPrecision(3)))
+  if (abs >= 1e7) return `${sign}₹${trim(abs / 1e7)} Cr`
+  if (abs >= 1e5) return `${sign}₹${trim(abs / 1e5)} L`
+  if (abs >= 1e3) return `${sign}₹${trim(abs / 1e3)}k`
+  return `${sign}₹${trim(abs)}`
+}
+
 /** With an explicit sign, for wallet entries: -50000 → "−₹500.00", 50000 → "+₹500.00". */
 export function formatInrSigned(paise: number): string {
   if (paise === 0) return formatInr(0)

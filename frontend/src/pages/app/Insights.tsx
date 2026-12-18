@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
+import { LayoutGroup, motion } from 'framer-motion'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Scale, Wallet } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
-import { formatInr, formatInrCompact, formatInrShort, type LedgerViewRow, type SessionUser } from '@/lib/api'
+import { ChartTooltipCard, ChartTooltipRow } from '@/components/chart-tooltip'
+import { formatInr, formatInrAxis, formatInrShort, type LedgerViewRow, type SessionUser } from '@/lib/api'
+import { GLIDE } from '@/lib/motion'
 import { escrowTotals, type WorkspaceData } from '@/lib/workspace'
 
 /* ================================================================ KPI cards */
@@ -80,7 +82,7 @@ export function KpiCards({ user, data }: { user: SessionUser; data: WorkspaceDat
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.06 }}
-          className="rounded-2xl border bg-white p-5 shadow-xs"
+          className="rounded-2xl border bg-card p-5 shadow-xs"
         >
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-muted-foreground">{k.label}</p>
@@ -156,29 +158,11 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   if (!active || !payload?.length) return null
   const p = payload[0].payload
   return (
-    <div className="min-w-44 rounded-xl border bg-white/95 p-3 text-xs shadow-lg backdrop-blur">
-      <p className="font-semibold">{dayLabel.format(new Date(p.day))}</p>
-      <div className="mt-2 space-y-1">
-        <p className="flex justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="size-2 rounded-full bg-primary" /> Held in escrow
-          </span>
-          <span className="font-semibold tabular">{formatInr(p.held)}</span>
-        </p>
-        <p className="flex justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <ArrowDownLeft className="size-3 text-sky-600" /> Money in
-          </span>
-          <span className="tabular">{formatInr(p.moneyIn)}</span>
-        </p>
-        <p className="flex justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <ArrowUpRight className="size-3 text-emerald-600" /> Money out
-          </span>
-          <span className="tabular">{formatInr(p.moneyOut)}</span>
-        </p>
-      </div>
-    </div>
+    <ChartTooltipCard title={dayLabel.format(new Date(p.day))}>
+      <ChartTooltipRow label="Held in escrow" value={formatInr(p.held)} swatch={<span className="size-2 rounded-full bg-[#818cf8]" />} />
+      <ChartTooltipRow label="Money in" value={formatInr(p.moneyIn)} swatch={<ArrowDownLeft className="size-3 text-sky-300" />} />
+      <ChartTooltipRow label="Money out" value={formatInr(p.moneyOut)} swatch={<ArrowUpRight className="size-3 text-emerald-300" />} />
+    </ChartTooltipCard>
   )
 }
 
@@ -238,7 +222,7 @@ export function CashflowCard({ user, data }: { user: SessionUser; data: Workspac
   const current = series.at(-1)?.held ?? 0
 
   return (
-    <section className="rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="cashflow-title">
+    <section className="rounded-2xl border bg-card p-5 shadow-xs" aria-labelledby="cashflow-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="cashflow-title" className="text-base font-medium">
@@ -246,6 +230,7 @@ export function CashflowCard({ user, data }: { user: SessionUser; data: Workspac
           </h2>
           <p className="text-xs text-muted-foreground">{user.role === 'ADMIN' ? 'Every ledger movement on the platform' : 'Ledger movements on your contracts'}</p>
         </div>
+        <LayoutGroup id="cashflow-range">
         <div className="inline-grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Time range">
           {(['7D', '30D', 'ALL'] as const).map((r) => (
             <button
@@ -258,11 +243,12 @@ export function CashflowCard({ user, data }: { user: SessionUser; data: Workspac
                 range === r ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {range === r && <motion.span layoutId="range-pill" className="absolute inset-0 rounded-md bg-white shadow-sm" />}
+              {range === r && <motion.span layoutId="range-pill" transition={GLIDE} className="absolute inset-0 rounded-md bg-card shadow-sm ring-1 ring-border dark:bg-white/10" />}
               <span className="relative">{r === 'ALL' ? 'All' : r}</span>
             </button>
           ))}
         </div>
+        </LayoutGroup>
       </div>
 
       {rows === null ? (
@@ -297,20 +283,37 @@ export function CashflowCard({ user, data }: { user: SessionUser; data: Workspac
                 <AreaChart data={series} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="heldFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                      <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.34} />
+                      <stop offset="55%" stopColor="var(--chart-1)" stopOpacity={0.1} />
+                      <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="outFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--success)" stopOpacity={0.22} />
+                      <stop offset="0%" stopColor="var(--success)" stopOpacity={0.2} />
                       <stop offset="100%" stopColor="var(--success)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} minTickGap={24} />
-                  <YAxis tickLine={false} axisLine={false} width={56} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickFormatter={(v: number) => formatInrCompact(v)} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--primary)', strokeOpacity: 0.3, strokeDasharray: '4 4' }} />
-                  <Area type="monotone" dataKey="moneyOut" stroke="var(--success)" strokeWidth={1.5} fill="url(#outFill)" isAnimationActive animationDuration={700} />
-                  <Area type="monotone" dataKey="held" stroke="var(--primary)" strokeWidth={2.25} fill="url(#heldFill)" activeDot={{ r: 4, strokeWidth: 2, stroke: 'white' }} isAnimationActive animationDuration={700} />
+                  <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} minTickGap={28} tickMargin={8} />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={64}
+                    tickCount={4}
+                    tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                    tickFormatter={(v: number) => formatInrAxis(v)}
+                  />
+                  <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--chart-1)', strokeOpacity: 0.45, strokeDasharray: '3 4' }} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="moneyOut" stroke="var(--success)" strokeWidth={1.5} strokeOpacity={0.8} fill="url(#outFill)" isAnimationActive animationDuration={700} />
+                  <Area
+                    type="monotone"
+                    dataKey="held"
+                    stroke="var(--chart-1)"
+                    strokeWidth={2}
+                    fill="url(#heldFill)"
+                    activeDot={{ r: 4.5, strokeWidth: 2, stroke: 'var(--card)', fill: 'var(--chart-1)' }}
+                    isAnimationActive
+                    animationDuration={700}
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             )}

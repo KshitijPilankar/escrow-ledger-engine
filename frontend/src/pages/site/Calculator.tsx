@@ -4,6 +4,7 @@ import { BadgePercent, Clock3, Lock, ShieldCheck } from 'lucide-react'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
 import { Slider } from '@/components/ui/slider'
+import { GLIDE } from '@/lib/motion'
 import { formatInrShort } from '@/lib/api'
 
 export const MIN = 5_000
@@ -84,7 +85,7 @@ export function EscrowCalculator({ value: controlled, onValueChange }: { value?:
                 parts === n ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {parts === n && <motion.span layoutId="calc-split" className="absolute inset-0 rounded-lg bg-white shadow-sm" />}
+              {parts === n && <motion.span layoutId="calc-split" transition={GLIDE} className="absolute inset-0 rounded-lg bg-white shadow-sm" />}
               <span className="relative">{n}</span>
             </button>
           ))}

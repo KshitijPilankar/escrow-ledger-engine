@@ -259,7 +259,7 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
           onClick={confirm}
           disabled={busy}
           variant={spec.tone === 'destructive' ? 'destructive' : 'default'}
-          className={cn('h-9', spec.tone === 'success' && 'bg-emerald-600 text-white hover:bg-emerald-700')}
+          className={cn('h-9', spec.tone === 'success' && 'bg-emerald-600 text-white hover:bg-emerald-600/90')}
         >
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {error && !busy ? 'Try again' : spec.confirmLabel}
@@ -511,7 +511,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
         <input ref={inputRef} type="file" className="sr-only" id="up-file" onChange={(e) => choose(e.target.files?.[0])} />
         {file ? (
           <div className="flex items-center gap-3 text-left">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white ring-1 ring-border">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-card ring-1 ring-border">
               <FileText className="size-5 text-primary" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
@@ -529,7 +529,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
           </div>
         ) : (
           <label htmlFor="up-file" className="flex cursor-pointer flex-col items-center gap-2">
-            <span className="grid size-11 place-items-center rounded-full bg-white ring-1 ring-border">
+            <span className="grid size-11 place-items-center rounded-full bg-card ring-1 ring-border">
               <FileUp className="size-5 text-primary" aria-hidden />
             </span>
             <span className="text-sm font-semibold">Drop a file here or choose one</span>
@@ -761,8 +761,8 @@ function ShareInviteDialog({ contract, onClose }: { contract: ContractDetail; on
         </DialogTitle>
         <DialogDescription>A plain summary of the deal. Nothing private, no amounts you haven’t agreed.</DialogDescription>
       </DialogHeader>
-      <div className="relative rounded-2xl bg-[#e7f6e9] p-3">
-        <pre className="max-h-72 overflow-auto rounded-xl rounded-tl-sm bg-white p-3.5 font-sans text-[13px] leading-relaxed whitespace-pre-wrap shadow-sm">{text}</pre>
+      <div className="relative rounded-2xl bg-[#e7f6e9] p-3 dark:bg-[#0f1d16]">
+        <pre className="max-h-72 overflow-auto rounded-xl rounded-tl-sm bg-card p-3.5 font-sans text-[13px] leading-relaxed whitespace-pre-wrap shadow-sm">{text}</pre>
       </div>
       <DialogFooter className="-mx-5 -mb-5 p-4">
         <Button variant="outline" onClick={copy} className="h-9">
@@ -800,7 +800,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
     <>
       <DialogTitle className="sr-only">Escrow proof receipt</DialogTitle>
       <DialogDescription className="sr-only">A printable certificate of this milestone’s settlement.</DialogDescription>
-      <div className="print-receipt overflow-hidden rounded-xl border bg-white">
+      <div className="print-receipt overflow-hidden rounded-xl border bg-card">
         <div className="flex items-start justify-between gap-4 border-b bg-slate-50 px-6 py-5">
           <div className="flex items-center gap-3">
             <BrandMark className="size-10" filled />
@@ -964,7 +964,7 @@ function DisputesSheet({ contract, milestone }: { contract: ContractDetail; mile
         <ol className="relative space-y-6 border-l pl-5">
           {rows?.map((d) => (
             <li key={d.id} className="relative">
-              <span className={cn('absolute top-1 -left-[27px] grid size-4 place-items-center rounded-full ring-4 ring-white', d.status === 'OPEN' ? 'bg-amber-400' : 'bg-emerald-500')} aria-hidden />
+              <span className={cn('absolute top-1 -left-[27px] grid size-4 place-items-center rounded-full ring-4 ring-card', d.status === 'OPEN' ? 'bg-amber-400' : 'bg-emerald-500')} aria-hidden />
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill status={d.status} />
                 <span className="text-xs text-muted-foreground" title={formatWhenFull(d.openedAt)}>

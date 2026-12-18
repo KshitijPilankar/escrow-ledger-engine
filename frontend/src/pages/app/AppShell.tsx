@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Link, Navigate, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
+  ArrowUpLeft,
   BookOpenCheck,
   FileText,
   Home,
@@ -10,11 +11,14 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  Moon,
   Plus,
   Receipt,
   RefreshCw,
   Scale,
   Search,
+  Settings2,
+  Sun,
   UserRound,
   Wallet,
   WifiOff,
@@ -22,17 +26,20 @@ import {
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
-import { Brand } from '@/components/brand'
+import { Brand, BrandMark } from '@/components/brand'
 import { useDevSwitch, DevRoleSwitcher } from '@/components/dev-role-switcher'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser } from '@/lib/api'
 import { DEV_ACCOUNTS, useDevMode } from '@/lib/dev'
 import { escrowTotals } from '@/lib/workspace'
 import { initials } from '@/lib/domain'
+import { GLIDE, PAGE } from '@/lib/motion'
 import { useSession } from '@/lib/session-context'
+import { useTheme, useWorkspaceTheme } from '@/lib/theme'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { attentionItems } from './attention'
 import { ActionsProvider, useActions } from './workspace/actions'
@@ -42,6 +49,7 @@ import { ActionsProvider, useActions } from './workspace/actions'
 export default function AppShell() {
   const { user, status, recheck } = useSession()
   const location = useLocation()
+  useWorkspaceTheme()
 
   if (status === 'loading') {
     return (
@@ -92,6 +100,8 @@ function ShellLayout({ user }: { user: SessionUser }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
+  // Captured at render so the outgoing page keeps its own content while it fades out.
+  const outlet = useOutlet()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -107,31 +117,23 @@ function ShellLayout({ user }: { user: SessionUser }) {
   useEffect(() => setDrawerOpen(false), [location.pathname])
 
   return (
-    <div className="min-h-svh bg-background">
+    <div className="min-h-svh bg-background text-foreground">
       <PendingBar />
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r bg-sidebar lg:flex">
-        <SidebarContent user={user} onOpenPalette={() => setPaletteOpen(true)} />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-sidebar lg:flex">
+        <SidebarContent user={user} group="aside" />
       </aside>
 
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-white/80 px-4 backdrop-blur lg:hidden">
-        <Button variant="ghost" size="icon" onClick={() => setDrawerOpen(true)} aria-label="Open menu">
-          <Menu aria-hidden />
-        </Button>
-        <Brand to="/dashboard" />
-        <Button variant="outline" size="icon" className="ml-auto" onClick={() => setPaletteOpen(true)} aria-label="Search and jump">
-          <Search aria-hidden />
-        </Button>
-      </header>
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="left" className="w-64 p-0 sm:max-w-64" showCloseButton={false}>
+        <SheetContent side="left" className="w-64 border-sidebar-border bg-sidebar p-0 sm:max-w-64" showCloseButton={false}>
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Navigation and account</SheetDescription>
-          <SidebarContent user={user} onOpenPalette={() => setPaletteOpen(true)} />
+          <SidebarContent user={user} group="drawer" />
         </SheetContent>
       </Sheet>
 
-      <main className="lg:pl-60">
-        <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <div className="lg:pl-60">
+        <TopBar user={user} onOpenMenu={() => setDrawerOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
+        <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <Suspense
             fallback={
               <div className="grid min-h-[50svh] place-items-center">
@@ -139,13 +141,146 @@ function ShellLayout({ user }: { user: SessionUser }) {
               </div>
             }
           >
-            <Outlet />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={PAGE}>
+                {outlet}
+              </motion.div>
+            </AnimatePresence>
           </Suspense>
-        </div>
-      </main>
+        </main>
+      </div>
 
       <CommandPalette user={user} open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
+  )
+}
+
+/* ================================================================ top utility bar */
+
+function IconAction({ label, onClick, disabled, children, className }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode; className?: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon" className={cn('size-9 rounded-full text-muted-foreground hover:text-foreground', className)} onClick={onClick} disabled={disabled} aria-label={label}>
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function ThemeToggle() {
+  const { theme, toggle } = useTheme()
+  const next = theme === 'dark' ? 'Light' : 'Dark'
+  return (
+    <IconAction label={`Switch to ${next} theme`} onClick={toggle}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={theme}
+          initial={{ opacity: 0, rotate: -45, scale: 0.8 }}
+          animate={{ opacity: 1, rotate: 0, scale: 1 }}
+          exit={{ opacity: 0, rotate: 45, scale: 0.8 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          className="grid place-items-center"
+        >
+          {theme === 'dark' ? <Moon className="size-4" aria-hidden /> : <Sun className="size-4" aria-hidden />}
+        </motion.span>
+      </AnimatePresence>
+    </IconAction>
+  )
+}
+
+/** The one solid accent on each page: the role's main job. */
+function PrimaryAction({ user }: { user: SessionUser }) {
+  const { open } = useActions()
+  const { data } = useWorkspace()
+  const cls = 'h-9 rounded-full px-3 sm:px-4'
+  switch (user.role) {
+    case 'CLIENT':
+      return (
+        <Button className={cls} onClick={() => open({ kind: 'create-contract' })} aria-label="New contract">
+          <Plus aria-hidden /> <span className="hidden sm:inline">New contract</span>
+        </Button>
+      )
+    case 'FREELANCER':
+      return (
+        <Button asChild className={cls}>
+          <Link to="/contracts" aria-label="My contracts">
+            <FileText aria-hidden /> <span className="hidden sm:inline">My contracts</span>
+          </Link>
+        </Button>
+      )
+    case 'ARBITRATOR': {
+      const n = data?.disputes?.length ?? 0
+      return (
+        <Button asChild className={cls}>
+          <Link to="/disputes" aria-label={`Decision queue, ${n} open`}>
+            <Scale aria-hidden /> <span className="hidden sm:inline">Decision queue</span>
+            <span className="rounded-full bg-white/20 px-1.5 text-[11px] leading-4 tabular">{n}</span>
+          </Link>
+        </Button>
+      )
+    }
+    case 'ADMIN':
+      return (
+        <Button asChild className={cls}>
+          <Link to="/inspector" aria-label="Ledger health">
+            <BookOpenCheck aria-hidden /> <span className="hidden sm:inline">Ledger health</span>
+          </Link>
+        </Button>
+      )
+  }
+}
+
+function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpenMenu: () => void; onOpenPalette: () => void }) {
+  const { data, refresh, refreshing } = useWorkspace()
+  const { open } = useActions()
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+  const latest = data?.contracts[0] ?? null
+  const canInvite = user.role === 'CLIENT' || user.role === 'FREELANCER'
+
+  return (
+    <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
+      <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-4 sm:px-6 lg:px-8">
+        <Button variant="ghost" size="icon" className="-ml-2 size-9 lg:hidden" onClick={onOpenMenu} aria-label="Open menu">
+          <Menu aria-hidden />
+        </Button>
+        <Link to="/dashboard" aria-label="Overview" className="mr-1 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden">
+          <BrandMark />
+        </Link>
+
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          aria-label="Search for anything"
+          className="group ml-auto flex size-9 items-center justify-center gap-2 rounded-full text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:ml-0 sm:h-9 sm:w-full sm:max-w-[22rem] sm:justify-start sm:border sm:bg-card sm:px-3.5 sm:hover:border-foreground/15 dark:sm:bg-white/[0.03]"
+        >
+          <Search className="size-4 shrink-0" aria-hidden />
+          <span className="hidden sm:inline">Search for anything</span>
+          <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-sans text-[10px] font-semibold text-muted-foreground sm:inline">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+        </button>
+
+        <div className="flex items-center gap-0.5 sm:ml-auto">
+          <IconAction label={refreshing ? 'Refreshing…' : 'Refresh data'} onClick={() => void refresh()} disabled={refreshing}>
+            <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
+          </IconAction>
+          {canInvite && (
+            <IconAction
+              label={latest ? `WhatsApp invite · ${latest.title}` : 'WhatsApp invite (create a contract first)'}
+              onClick={() => latest && open({ kind: 'share', contract: latest })}
+              disabled={!latest}
+              className="hidden sm:inline-flex"
+            >
+              <MessageCircle className="size-4" aria-hidden />
+            </IconAction>
+          )}
+          <ThemeToggle />
+        </div>
+        <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
+        <PrimaryAction user={user} />
+      </div>
+    </header>
   )
 }
 
@@ -171,8 +306,8 @@ function WalletPill({ user }: { user: SessionUser }) {
     note = `${formatInrShort(locked.locked + locked.disputed)} locked in escrow`
   }
   return (
-    <div className="rounded-xl border bg-gradient-to-br from-white to-accent/50 p-3">
-      <p className="flex items-center justify-between text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+    <div className="rounded-xl border bg-card p-3 dark:bg-white/[0.03]">
+      <p className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
         {label}
         <span className="size-1.5 rounded-full bg-emerald-500" title="Live" />
       </p>
@@ -182,13 +317,14 @@ function WalletPill({ user }: { user: SessionUser }) {
   )
 }
 
-/** The five signed-in modules, in sidebar and Cmd+K order. */
+/** The six signed-in modules, in sidebar and Cmd+K order. */
 export const MODULES = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard kpi cashflow' },
   { to: '/contracts', label: 'Contracts', icon: FileText, keywords: 'milestones deliver approve fund' },
   { to: '/payments', label: 'Payments & Receipts', icon: Wallet, keywords: 'wallet transactions csv receipts money' },
   { to: '/disputes', label: 'Disputes', icon: Scale, keywords: 'arbitration evidence resolve queue' },
-  { to: '/inspector', label: 'Ledger Inspector', icon: BookOpenCheck, keywords: 'ledger audit accounts health books' },
+  { to: '/inspector', label: 'Ledger Inspector', icon: BookOpenCheck, keywords: 'ledger audit accounts health books activity' },
+  { to: '/settings', label: 'Settings', icon: Settings2, keywords: 'preferences theme dark light profile account sign out' },
 ] as const
 
 function useBadges(user: SessionUser) {
@@ -201,11 +337,10 @@ function useBadges(user: SessionUser) {
   }, [data, user])
 }
 
-function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPalette: () => void }) {
+function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | 'drawer' }) {
   const navigate = useNavigate()
   const badges = useBadges(user)
   const [signingOut, setSigningOut] = useState(false)
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   async function signOut() {
     setSigningOut(true)
@@ -223,61 +358,64 @@ function SidebarContent({ user, onOpenPalette }: { user: SessionUser; onOpenPale
   const nav = MODULES.map((m) => ({ ...m, badge: m.to === '/contracts' ? badges.action : m.to === '/disputes' ? badges.disputes : 0 }))
 
   return (
-    <div className="flex h-full w-full flex-col gap-4 p-3">
-      <div className="px-1.5 pt-1.5">
+    <div className="flex h-full w-full flex-col gap-5 p-3">
+      <div className="flex h-8 items-center px-1.5 pt-1">
         <Brand to="/dashboard" />
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenPalette}
-        className="flex h-9 items-center gap-2 rounded-lg border bg-white px-2.5 text-sm text-muted-foreground shadow-xs transition-colors outline-none hover:border-primary/30 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <Search className="size-4" aria-hidden />
-        Search or jump…
-        <kbd className="ml-auto rounded border bg-muted px-1.5 font-sans text-[10px] font-semibold">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-      </button>
-
-      <nav className="space-y-0.5" aria-label="Main">
-        {nav.map((n) => (
+      {/* Each sidebar instance (desktop aside, mobile drawer) glides its own highlight. */}
+      <LayoutGroup id={`sidebar-${group}`}>
+        <nav className="space-y-0.5" aria-label="Main">
+          {nav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               className={({ isActive }) =>
                 cn(
                   'relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  isActive ? 'bg-white text-foreground shadow-xs ring-1 ring-border' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground',
+                  isActive ? 'text-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-foreground',
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  <n.icon className={cn('size-4', isActive && 'text-primary')} aria-hidden />
-                  {n.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active"
+                      transition={GLIDE}
+                      className="absolute inset-0 rounded-lg bg-card shadow-xs ring-1 ring-border dark:bg-white/[0.07] dark:shadow-none dark:ring-white/[0.06]"
+                      aria-hidden
+                    />
+                  )}
+                  <n.icon className={cn('relative size-4 transition-colors', isActive && 'text-primary dark:text-[#a5b0ff]')} aria-hidden />
+                  <span className="relative">{n.label}</span>
                   {n.badge > 0 && (
-                    <span className={cn('ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 tabular', n.to === '/disputes' ? 'bg-amber-100 text-amber-800' : 'bg-accent text-accent-foreground')}>
+                    <span className={cn('relative ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 tabular', n.to === '/disputes' ? 'bg-amber-100 text-amber-800' : 'bg-accent text-accent-foreground')}>
                       {n.badge}
                     </span>
                   )}
                 </>
               )}
             </NavLink>
-        ))}
-        <NavLink to="/" className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-foreground">
-          <Home className="size-4" aria-hidden /> Home page
-        </NavLink>
-      </nav>
+          ))}
+        </nav>
+      </LayoutGroup>
 
       <WalletPill user={user} />
 
-      <div className="mt-auto space-y-3">
+      <div className="mt-auto space-y-2">
+        <Link to="/" className="flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+          <ArrowUpLeft className="size-3.5" aria-hidden /> Home page
+        </Link>
         <DevRoleSwitcher variant="dock" />
-        <div className="flex items-center gap-2.5 rounded-xl border bg-white p-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-xs font-semibold text-white">{initials(user.fullName)}</span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{user.fullName}</p>
-            <p className="truncate text-xs text-muted-foreground">{roleLabel(user.role)}</p>
-          </div>
+        <div className="flex items-center gap-2.5 rounded-xl border bg-card p-2 dark:bg-white/[0.03]">
+          <Link to="/settings" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50" title="Settings">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-[11px] font-semibold text-white">{initials(user.fullName)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{user.fullName}</span>
+              <span className="block truncate text-xs text-muted-foreground">{roleLabel(user.role)}</span>
+            </span>
+          </Link>
           <Button variant="ghost" size="icon-sm" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
             {signingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut aria-hidden />}
           </Button>
@@ -296,6 +434,7 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
   const dev = useDevMode()
   const { switchTo } = useDevSwitch()
   const location = useLocation()
+  const { theme, toggle } = useTheme()
 
   const run = (fn: () => void) => {
     onOpenChange(false)
@@ -339,6 +478,9 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
             )}
             <CommandItem value="action refresh data reload" onSelect={() => run(() => void refresh())}>
               <RefreshCw aria-hidden /> Refresh data
+            </CommandItem>
+            <CommandItem value="action theme appearance dark light mode toggle" onSelect={() => run(toggle)}>
+              {theme === 'dark' ? <Sun aria-hidden /> : <Moon aria-hidden />} Switch to {theme === 'dark' ? 'Alabaster Light' : 'Obsidian Dark'}
             </CommandItem>
             <CommandItem value="action home page marketing site" onSelect={() => run(() => navigate('/'))}>
               <Home aria-hidden /> Home page

@@ -39,6 +39,7 @@ import {
   type MilestoneResponse,
   type SessionUser,
 } from '@/lib/api'
+import { GLIDE } from '@/lib/motion'
 import { useDevMode } from '@/lib/dev'
 import { canReclaimNow, nextCue, reclaimOpensAt, TERMINAL } from '@/lib/domain'
 import { useActions, type ActionRequest } from './actions'
@@ -230,7 +231,7 @@ const VARIANT_CLASS: Record<MilestoneButton['variant'], string> = {
   outline: '',
   ghost: '',
   destructive: '',
-  success: 'bg-emerald-600 text-white hover:bg-emerald-700',
+  success: 'bg-emerald-600 text-white hover:bg-emerald-600/90',
   warning: 'bg-amber-400 text-amber-950 hover:bg-amber-300',
 }
 
@@ -283,7 +284,7 @@ function MilestoneCard({ contract, m, user, highlight }: { contract: ContractDet
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className={cn(
-        'rounded-2xl border bg-white p-4 shadow-xs transition-shadow sm:p-5',
+        'rounded-2xl border bg-card p-4 shadow-xs transition-shadow sm:p-5',
         highlight && 'ring-2 ring-primary/50',
         terminal && 'bg-slate-50/60',
       )}
@@ -359,7 +360,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
 
   return (
     <div className="min-w-0">
-      <div className="rounded-2xl border bg-white p-5 shadow-xs">
+      <div className="rounded-2xl border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -433,7 +434,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
       </div>
 
       {contract.milestones.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed bg-white/60 p-8 text-center">
+        <div className="mt-4 rounded-2xl border border-dashed bg-card/60 p-8 text-center">
           <p className="font-heading font-medium">No milestones yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {isClient ? 'Split the project into deliverables, each with its own amount and due date.' : `${firstName(contract.clientName)} hasn’t added milestones yet.`}
@@ -474,10 +475,10 @@ function ContractListItem({ c, active, onSelect, user }: { c: ContractDetail; ac
       aria-current={active || undefined}
       className={cn(
         'relative w-full rounded-xl border p-3.5 text-left transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-        active ? 'border-primary/50 bg-white shadow-sm ring-1 ring-primary/30' : 'border-transparent bg-white/60 hover:border-border hover:bg-white',
+        active ? 'border-primary/50 bg-card shadow-sm ring-1 ring-primary/30' : 'border-transparent bg-card/60 hover:border-border hover:bg-card',
       )}
     >
-      {active && <motion.span layoutId="contract-active" className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-primary" />}
+      {active && <motion.span layoutId="contract-active" transition={GLIDE} className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-primary" />}
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{c.title}</p>
         {attention && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" title="Needs your attention" />}
@@ -516,7 +517,7 @@ export function ContractsWorkspace({
 
   if (contracts.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed bg-white p-10 text-center">
+      <div className="rounded-2xl border border-dashed bg-card p-10 text-center">
         <p className="font-heading text-lg font-medium">No contracts yet</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
           {user.role === 'CLIENT'
@@ -535,7 +536,7 @@ export function ContractsWorkspace({
       <div className="lg:sticky lg:top-4 lg:self-start">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter contracts" aria-label="Filter contracts" className="h-9 rounded-xl bg-white pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter contracts" aria-label="Filter contracts" className="h-9 rounded-xl bg-card pl-9" />
         </div>
         <div className="mt-3 flex max-h-[70vh] flex-col gap-1.5 overflow-y-auto pr-1 max-lg:flex-row max-lg:overflow-x-auto max-lg:[&>*]:min-w-64">
           {filtered.map((c) => (

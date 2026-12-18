@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowUpRight, Download, Landmark, Lock, Printer, Receipt, Scale, Search, Undo2, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Download, Landmark, Lock, Scale, Search, Undo2, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
@@ -21,6 +21,7 @@ import {
   type SessionUser,
   type WalletEntryRow,
 } from '@/lib/api'
+import { GLIDE } from '@/lib/motion'
 import { ACCOUNT_TYPE_LABEL, receiptReference, TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
@@ -89,37 +90,37 @@ function WalletSummaryCard({ user, data }: { user: SessionUser; data: WorkspaceD
   const t = escrowTotals(data.contracts)
   const isAdmin = user.role === 'ADMIN'
   const accounts = data.accounts ?? []
-  const balance = isAdmin ? accounts.filter((a) => a.type === 'WALLET').reduce((s, a) => s + a.balancePaise, 0) : (data.wallet?.balancePaise ?? 0)
+  const wallets = accounts.filter((a) => a.type === 'WALLET')
+  const balance = isAdmin ? wallets.reduce((s, a) => s + a.balancePaise, 0) : (data.wallet?.balancePaise ?? 0)
   const tiles = [
-    { label: user.role === 'FREELANCER' ? 'Locked for you' : 'Locked in escrow', paise: t.locked + t.disputed, icon: Landmark },
-    { label: user.role === 'FREELANCER' ? 'Released to you' : 'Released', paise: t.released, icon: ArrowUpRight },
-    { label: user.role === 'CLIENT' ? 'Refunded to you' : 'Refunded', paise: t.refunded, icon: Undo2 },
+    {
+      label: isAdmin ? 'All member wallets' : 'Wallet balance',
+      paise: balance,
+      icon: Wallet,
+      note: user.role === 'CLIENT' ? 'Refunds and reclaims land here' : user.role === 'FREELANCER' ? 'Every release lands here, in full' : `${wallets.length} wallets on the platform`,
+    },
+    { label: user.role === 'FREELANCER' ? 'Locked for you' : 'Locked in escrow', paise: t.locked + t.disputed, icon: Landmark, note: 'Held until approval or decision' },
+    { label: user.role === 'FREELANCER' ? 'Released to you' : 'Released', paise: t.released, icon: ArrowUpRight, note: 'Paid out to freelancers' },
+    { label: user.role === 'CLIENT' ? 'Refunded to you' : 'Refunded', paise: t.refunded, icon: Undo2, note: 'Returned to clients' },
   ]
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.1fr_1.4fr]">
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-2xl bg-obsidian p-6 text-mist">
-        <div className="absolute -right-16 -bottom-24 size-64 rounded-full bg-[radial-gradient(closest-side,rgba(82,102,235,0.45),transparent)]" aria-hidden />
-        <div className="relative flex items-center justify-between text-sm text-mist-3">
-          <span className="flex items-center gap-2">
-            <Wallet className="size-4" aria-hidden /> {isAdmin ? 'All member wallets' : 'Wallet balance'}
-          </span>
-          <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px]">INR · simulated</span>
-        </div>
-        <AnimatedInr paise={balance} className="relative mt-6 block text-[2.4rem] leading-none font-medium tracking-[-0.035em] tabular" />
-        <p className="relative mt-3 text-sm text-mist-3">
-          {user.role === 'CLIENT' ? 'Refunds and reclaims land here.' : user.role === 'FREELANCER' ? 'Every release lands here, in full.' : `${accounts.filter((a) => a.type === 'WALLET').length} wallets across the platform.`}
-        </p>
-      </motion.div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {tiles.map((x, i) => (
-          <motion.div key={x.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * (i + 1) }} className="flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs">
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <x.icon className="size-4" aria-hidden /> {x.label}
-            </p>
-            <AnimatedInr paise={x.paise} className="mt-6 block text-[1.5rem] font-medium tracking-[-0.02em] tabular" />
-          </motion.div>
-        ))}
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {tiles.map((x, i) => (
+        <motion.div
+          key={x.label}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.04 * i, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-xs"
+        >
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <x.icon className="size-4" aria-hidden /> {x.label}
+            {i === 0 && <span className="ml-auto rounded-full border px-2 py-0.5 text-[11px]">INR · simulated</span>}
+          </p>
+          <AnimatedInr paise={x.paise} className="mt-5 block truncate text-[1.6rem] leading-tight font-medium tracking-[-0.025em] tabular" />
+          <p className="mt-1 truncate text-xs text-muted-foreground">{x.note}</p>
+        </motion.div>
+      ))}
     </div>
   )
 }
@@ -175,7 +176,7 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
   }, [rows, query, type])
 
   return (
-    <section className="rounded-2xl border bg-white shadow-xs" aria-labelledby="history-title">
+    <section className="rounded-2xl border bg-card shadow-xs" aria-labelledby="history-title">
       <div className="flex flex-wrap items-center gap-3 border-b p-5">
         <h2 id="history-title" className="mr-auto text-base font-medium">
           Transaction history
@@ -199,7 +200,7 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
                 }}
                 className={cn('relative rounded-full px-3 py-1.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50', effectiveSource === k ? 'text-foreground' : 'text-muted-foreground')}
               >
-                {effectiveSource === k && <motion.span layoutId="source-pill" className="absolute inset-0 rounded-full bg-white shadow-sm" />}
+                {effectiveSource === k && <motion.span layoutId="source-pill" transition={GLIDE} className="absolute inset-0 rounded-full bg-card shadow-sm ring-1 ring-border dark:bg-white/10" />}
                 <span className="relative">{label}</span>
               </button>
             ))}
@@ -223,7 +224,7 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
               role="radio"
               aria-checked={type === t}
               onClick={() => setType(t)}
-              className={cn('h-8 rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50', type === t ? 'border-foreground bg-foreground text-background' : 'bg-white text-muted-foreground hover:text-foreground')}
+              className={cn('h-8 rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50', type === t ? 'border-foreground bg-foreground text-background' : 'bg-card text-muted-foreground hover:text-foreground')}
             >
               {t === 'ALL' ? 'All' : t === 'FUND' ? 'Locked' : t === 'RELEASE' ? 'Released' : 'Refunded'}
             </button>
@@ -314,39 +315,47 @@ function ReceiptsArchive({ data }: { data: WorkspaceData }) {
         {settled.length > 0 && (
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a receipt" aria-label="Find a receipt" className="h-9 rounded-full bg-white pl-9" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a receipt" aria-label="Find a receipt" className="h-9 rounded-full bg-card pl-9" />
           </div>
         )}
       </div>
       {settled.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed bg-white p-10 text-center text-sm text-muted-foreground">Receipts appear here once a milestone is released or refunded.</div>
+        <div className="mt-4 rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">Receipts appear here once a milestone is released or refunded.</div>
       ) : shown.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">No receipt matches “{query}”.</p>
       ) : (
-        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map(({ c, m, at }, i) => {
             const released = m.status === 'RELEASED'
             const ref = receiptReference([c.title, m.seq, m.title, m.createdAt, m.amountPaise])
             return (
-              <motion.li key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }} className="flex min-w-0 flex-col rounded-2xl border bg-white p-5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', released ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700')}>{released ? 'Released' : 'Refunded'}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">{ref}</span>
-                </div>
-                <p className="mt-4 text-[1.4rem] font-medium tracking-[-0.02em] tabular">{formatInr(m.amountPaise)}</p>
-                <p className="mt-1 truncate text-sm font-medium">{m.title}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {c.title} · {released ? `to ${c.freelancerName}` : `to ${c.clientName}`}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{at ? `Settled ${formatRelative(at)}` : 'Settled'}</p>
-                <div className="mt-4 flex gap-2 border-t pt-4">
-                  <Button size="sm" className="h-8 flex-1 rounded-full" onClick={() => open({ kind: 'receipt', contract: c, milestone: m })}>
-                    <Receipt aria-hidden /> Open receipt
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => open({ kind: 'receipt', contract: c, milestone: m })} aria-label={`Print receipt ${ref}`}>
-                    <Printer aria-hidden />
-                  </Button>
-                </div>
+              <motion.li key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }} className="min-w-0">
+                {/* The whole card opens the receipt; no competing solid buttons. */}
+                <button
+                  type="button"
+                  onClick={() => open({ kind: 'receipt', contract: c, milestone: m })}
+                  aria-label={`View receipt ${ref}: ${m.title}, ${formatInr(m.amountPaise)}`}
+                  className="group flex w-full min-w-0 flex-col rounded-2xl border bg-card p-5 text-left transition-colors outline-none hover:border-foreground/15 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 dark:hover:bg-white/[0.03]"
+                >
+                  <span className="flex w-full items-center justify-between gap-3">
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className={cn('size-1.5 rounded-full', released ? 'bg-emerald-500' : 'bg-rose-400')} aria-hidden />
+                      {released ? 'Released' : 'Refunded'}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{ref}</span>
+                  </span>
+                  <span className="mt-4 block text-[1.35rem] font-medium tracking-[-0.02em] tabular">{formatInr(m.amountPaise)}</span>
+                  <span className="mt-1 block w-full truncate text-sm font-medium">{m.title}</span>
+                  <span className="block w-full truncate text-xs text-muted-foreground">
+                    {c.title} · {released ? `to ${c.freelancerName}` : `to ${c.clientName}`}
+                  </span>
+                  <span className="mt-4 flex w-full items-center justify-between border-t pt-3 text-xs">
+                    <span className="text-muted-foreground">{at ? `Settled ${formatRelative(at)}` : 'Settled'}</span>
+                    <span className="inline-flex items-center gap-1 font-medium text-foreground/80 transition-colors group-hover:text-foreground">
+                      View receipt <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                    </span>
+                  </span>
+                </button>
               </motion.li>
             )
           })}
@@ -399,7 +408,7 @@ export default function PaymentsPage() {
     return (
       <div className="space-y-6">
         <PageHeader eyebrow="Money hub" title="Payments & receipts" />
-        <div className="rounded-2xl border bg-white p-10 text-center shadow-xs">
+        <div className="rounded-2xl border bg-card p-10 text-center shadow-xs">
           <Scale className="mx-auto size-7 text-amber-600" aria-hidden />
           <p className="mt-3 text-lg font-medium">Arbitrators don’t hold money</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">

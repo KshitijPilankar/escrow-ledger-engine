@@ -6,6 +6,7 @@ import { cn } from 'cn'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { GLIDE } from '@/lib/motion'
 import { api, formatInr, formatRelative, formatWhenFull, type ContractDetail, type MilestoneDisputeView, type MilestoneResponse, type SessionUser } from '@/lib/api'
 import { formatBytes } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
@@ -89,7 +90,7 @@ function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border bg-white p-5 shadow-xs sm:p-6">
+      <div className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +130,7 @@ function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border bg-white p-5 shadow-xs sm:p-6">
+      <div className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
         <h3 className="flex items-center gap-2 text-base font-medium">
           <ShieldCheck className="size-4 text-primary" aria-hidden /> Evidence
         </h3>
@@ -167,7 +168,7 @@ function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
         )}
       </div>
 
-      <div className="rounded-2xl border bg-white p-5 shadow-xs sm:p-6">
+      <div className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
         <h3 className="flex items-center gap-2 text-base font-medium">
           <Scale className="size-4 text-amber-600" aria-hidden /> Decision
         </h3>
@@ -279,13 +280,13 @@ export default function DisputesPage() {
           >
             {label}
             <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground tabular">{n}</span>
-            {tab === k && <motion.span layoutId="disputes-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
+            {tab === k && <motion.span layoutId="disputes-tab" transition={GLIDE} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
           </button>
         ))}
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white p-12 text-center">
+        <div className="rounded-2xl border border-dashed bg-card p-12 text-center">
           <CheckCircle2 className="mx-auto size-7 text-emerald-500" aria-hidden />
           <p className="mt-3 font-medium">{tab === 'OPEN' ? 'No open disputes' : 'No resolved disputes yet'}</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
@@ -309,10 +310,10 @@ export default function DisputesPage() {
                     aria-current={active || undefined}
                     className={cn(
                       'relative w-full rounded-xl border p-3.5 text-left transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                      active ? 'border-foreground/20 bg-white shadow-sm' : 'border-transparent bg-white/60 hover:border-border hover:bg-white',
+                      active ? 'border-foreground/20 bg-card shadow-sm' : 'border-transparent bg-card/60 hover:border-border hover:bg-card',
                     )}
                   >
-                    {active && <motion.span layoutId="case-active" className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-amber-500" />}
+                    {active && <motion.span layoutId="case-active" transition={GLIDE} className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-amber-500" />}
                     <p className="truncate text-sm font-medium">{c.milestone.title}</p>
                     <p className="truncate text-xs text-muted-foreground">{c.contract.title}</p>
                     <div className="mt-2 flex items-center justify-between text-xs">

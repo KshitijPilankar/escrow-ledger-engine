@@ -82,9 +82,9 @@ function Lifecycle() {
               sel === s.key ? 'border-white/30 bg-white/[0.08]' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]',
             )}
           >
-            <span className="text-xs text-mist-3">0{i + 1}</span>
+            <span className="text-xs text-mist-3 tabular">0{i + 1}</span>
             <p className="mt-6 text-lg font-medium text-mist">{s.label}</p>
-            <p className="text-sm text-mist-3">{s.who}</p>
+            <p className="text-sm text-mist-2">{s.who}</p>
             {i < STATES.length - 1 && <ArrowRight className="absolute top-1/2 -right-3 z-10 hidden size-5 -translate-y-1/2 text-mist-3 lg:block" aria-hidden />}
           </button>
         ))}
@@ -97,11 +97,11 @@ function Lifecycle() {
             onClick={() => setSel(s.key)}
             className={cn(
               'rounded-xl border border-dashed p-4 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
-              sel === s.key ? 'border-amber-200/50 bg-amber-200/[0.06]' : 'border-white/12 hover:bg-white/[0.04]',
+              sel === s.key ? 'border-amber-200/50 bg-amber-200/[0.06]' : 'border-white/15 hover:bg-white/[0.04]',
             )}
           >
             <p className="text-[15px] text-mist">{s.label}</p>
-            <p className="text-xs text-mist-3">branches from {s.from}</p>
+            <p className="mt-0.5 text-[13px] text-mist-2">branches from {s.from}</p>
           </button>
         ))}
       </div>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, CircleDot, FileCheck2, Gavel, Lock, Scale, Timer } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
+import { GLIDE } from '@/lib/motion'
 import { EASE_OUT } from '../site-config'
 import { DarkBand, Reveal } from '../parts'
 
@@ -194,6 +195,7 @@ export function ProductShowcase() {
               <span className="text-mist-3">From lock to release.</span>
             </h2>
           </Reveal>
+          <LayoutGroup id="showcase">
           <ul className="mt-12 border-t border-white/15" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
             {ITEMS.map((item, i) => {
               const open = i === active
@@ -209,7 +211,9 @@ export function ProductShowcase() {
                     }}
                     className={cn('flex w-full items-center gap-3 py-5 text-left text-[17px] transition-colors outline-none focus-visible:text-mist sm:text-lg', open ? 'text-mist' : 'text-mist-3 hover:text-mist-2')}
                   >
-                    <span className={cn('size-1.5 shrink-0 rounded-full bg-mist transition-opacity', open ? 'opacity-100' : 'opacity-0')} aria-hidden />
+                    <span className="relative size-1.5 shrink-0" aria-hidden>
+                      {open && <motion.span layoutId="showcase-dot" transition={GLIDE} className="absolute inset-0 rounded-full bg-mist" />}
+                    </span>
                     {item.title}
                   </button>
                   <AnimatePresence initial={false}>
@@ -217,12 +221,13 @@ export function ProductShowcase() {
                       <motion.div
                         id={`showcase-${item.key}`}
                         initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.45, ease: EASE_OUT }}
+                        animate={{ height: 'auto', opacity: 1, transition: { height: { duration: 0.42, ease: EASE_OUT }, opacity: { duration: 0.3, delay: 0.08 } } }}
+                        exit={{ height: 0, opacity: 0, transition: { height: { duration: 0.32, ease: EASE_OUT }, opacity: { duration: 0.14 } } }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-6 pl-[18px] text-[16px] leading-relaxed text-mist-2 sm:text-[17px]">{item.body}</p>
+                        <motion.p initial={{ y: -6 }} animate={{ y: 0 }} exit={{ y: -4 }} transition={{ duration: 0.42, ease: EASE_OUT }} className="pb-6 pl-[18px] text-[16px] leading-relaxed text-mist-2 sm:text-[17px]">
+                          {item.body}
+                        </motion.p>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -233,6 +238,7 @@ export function ProductShowcase() {
               )
             })}
           </ul>
+          </LayoutGroup>
           <Link to="/login" className="mt-10 inline-block border-b border-mist/60 pb-0.5 text-[17px] text-mist transition-opacity hover:opacity-70">
             Launch the workspace
           </Link>

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
+import { MotionConfig } from 'framer-motion'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { session } from '@/lib/api'
@@ -14,12 +15,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* Strip the trailing slash Vite's base carries: routes are "/", "/contracts/42", … under /app. */}
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-      <SessionProvider>
-        <TooltipProvider delayDuration={300}>
-          <App />
-          <Toaster position="bottom-right" richColors closeButton />
-        </TooltipProvider>
-      </SessionProvider>
+      {/* Every Framer Motion animation honours the OS "reduce motion" setting. */}
+      <MotionConfig reducedMotion="user">
+        <SessionProvider>
+          <TooltipProvider delayDuration={300}>
+            <App />
+            <Toaster position="bottom-right" richColors closeButton />
+          </TooltipProvider>
+        </SessionProvider>
+      </MotionConfig>
     </BrowserRouter>
   </StrictMode>,
 )

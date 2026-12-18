@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, CreditCard, FileCheck2, Landmark, Lock, RotateCcw, Unlock, Wallet } from 'lucide-react'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
+import { GLIDE } from '@/lib/motion'
 import { formatInr } from '@/lib/api'
 
 const AMOUNT = 5_000_000 // ₹50,000 in paise
@@ -152,7 +153,7 @@ export function EscrowSimulator() {
                   active ? 'text-primary' : done ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                {active && <motion.span layoutId="sim-tab" className="absolute inset-0 rounded-lg bg-white shadow-sm" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+                {active && <motion.span layoutId="sim-tab" className="absolute inset-0 rounded-lg bg-white shadow-sm" transition={GLIDE} />}
                 <span className="relative flex items-center gap-1.5">
                   {done ? <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
                   {n}. {label}
