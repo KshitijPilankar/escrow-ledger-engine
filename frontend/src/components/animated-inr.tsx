@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { animate, useReducedMotion } from 'framer-motion'
 import { formatInr, formatInrShort } from '@/lib/api'
 
-/** Counts a rupee figure from its last value to the next. Always integer paise underneath. */
-export function AnimatedInr({ paise, short = false, className }: { paise: number; short?: boolean; className?: string }) {
+/**
+ * Counts a rupee figure from its last value to the next. Always integer paise underneath.
+ * `from` is where a figure that has just appeared starts counting; without it, it appears at its value.
+ */
+export function AnimatedInr({ paise, from: first = paise, short = false, className }: { paise: number; from?: number; short?: boolean; className?: string }) {
   const reduce = useReducedMotion()
-  const [shown, setShown] = useState(paise)
-  const from = useRef(paise)
+  const [shown, setShown] = useState(() => Math.round(first))
+  const from = useRef(Math.round(first))
 
   useEffect(() => {
     if (reduce) {

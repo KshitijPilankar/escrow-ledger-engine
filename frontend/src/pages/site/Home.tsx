@@ -3,11 +3,11 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion
 import { ArrowRight, Play } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
-import { useSession } from '@/lib/session-context'
 import { Bento } from './home/Bento'
+import { ClosingCta } from './home/ClosingCta'
 import { ProductShowcase } from './home/ProductShowcase'
 import { SecurityBand } from './home/SecurityBand'
-import { HorizonBackdrop, LightBand, Reveal } from './parts'
+import { HorizonBackdrop, Reveal } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
@@ -134,44 +134,6 @@ function Hero({ onFilm }: { onFilm: () => void }) {
         <FilmButton onClick={onFilm} />
       </motion.div>
     </section>
-  )
-}
-
-function ClosingCta() {
-  const { user } = useSession()
-  return (
-    <LightBand>
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Reveal className="flex min-h-[320px] flex-col justify-between rounded-xl bg-alabaster-2 p-8 sm:p-10">
-          <div>
-            <p className="eyebrow text-ink-2">For clients</p>
-            <h2 className="display mt-4 text-[2rem] text-ink sm:text-[2.5rem]">Pay for finished work, not promises.</h2>
-          </div>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <PillLink to={user ? '/contracts' : '/register'} size="lg">
-              {user ? 'Open contracts' : 'Start a protected payment'}
-            </PillLink>
-            <PillLink to="/calculator" tone="outline" size="lg">
-              Plan milestones
-            </PillLink>
-          </div>
-        </Reveal>
-        <Reveal i={1} className="flex min-h-[320px] flex-col justify-between rounded-xl bg-obsidian p-8 text-mist sm:p-10">
-          <div>
-            <p className="eyebrow text-mist-3">For freelancers</p>
-            <h2 className="display mt-4 text-[2rem] text-mist sm:text-[2.5rem]">See the money before you start.</h2>
-          </div>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <PillLink to={user ? '/dashboard' : '/register'} tone="glass" size="lg">
-              {user ? 'Open workspace' : 'Create a free account'}
-            </PillLink>
-            <PillLink to="/how-it-works" tone="glass" size="lg">
-              How it works
-            </PillLink>
-          </div>
-        </Reveal>
-      </div>
-    </LightBand>
   )
 }
 
