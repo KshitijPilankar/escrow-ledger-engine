@@ -9,7 +9,8 @@ const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
  *
  *  - sky     #0B0B0F, planet #07070A
  *  - rim     1-2 px champagne line, a short gold halo, a wide indigo atmosphere; brightest at the crown
- *  - rays    noise over the angle around a light source below the rim, so streaks fan out of it
+ *  - rays    noise over the polar angle around the light. The angle swings like a pendulum, anti-clockwise
+ *            first from t = 0, ~25 degrees each way in an 18 s cycle; a finer layer trails it for depth
  *  - grain   triangular noise around one 8-bit step: it dithers the dark gradients instead of banding
  */
 const FRAG = `
@@ -47,7 +48,7 @@ void main() {
   vec2 p = vec2(gl_FragCoord.x / w - .5, gl_FragCoord.y / w);
   float apex = (uApex - 70. * (1. - uRise)) / css;
 
-  const float R = 1.1;
+  const float R = 1.1, PIVOT = .3;
   vec2 q = p - vec2(0., apex - R);
   float d = length(q) - R;
   float dp = d * css;
@@ -56,22 +57,30 @@ void main() {
   float side = q.x / (d + R);
   float crown = exp(-side * side * 15.);
 
-  vec2 v = p - vec2(0., apex - .3);
-  float ang = atan(v.x, v.y);
-  float t = uTime;
-  float n = fbm(vec2(ang * 9. + t * .022, t * .05 + length(v) * .35));
-  float m = fbm(vec2(ang * 4. - t * .016 + 60., t * .035));
-  float rays = smoothstep(.34, .82, n) * smoothstep(.22, .72, m);
+  float t = uTime + 24.;
+  float sweep = .45 * sin(uTime * .35);
+  float trail = .32 * sin(uTime * .35 - .5);
+  float lit = side + sweep * .35;
+  float glow = exp(-lit * lit * 15.);
+
+  vec2 v = p - vec2(0., apex - PIVOT);
+  float theta = atan(v.y, v.x);
+  float a = theta - sweep, b = theta - trail;
+  float n = fbm(vec2(a * 9., t * .05 + length(v) * .35));
+  float m = fbm(vec2(a * 4. + 60., t * .035));
+  float f = fbm(vec2(b * 17. + 120., t * .06));
+  float rays = smoothstep(.36, .76, n) * smoothstep(.24, .66, m);
+  rays = rays * (.72 + .5 * smoothstep(.34, .7, f)) + smoothstep(.46, .8, f) * .16;
   float reach = d / min(sky, 1.1);
   float breath = .9 + .1 * sin(t * .32);
-  rays *= exp(-max(reach, 0.) * 3.4) * (.3 + .7 * crown) * breath;
+  rays *= exp(-max(reach, 0.) * 3.4) * (.3 + .7 * glow) * breath;
 
   vec3 col = SKY;
   col += DEEP * exp(-up / 210.) * (.1 + .2 * crown) * breath;
   col += INDIGO * exp(-up / 64.) * (.07 + .2 * crown);
-  col = mix(col, mix(GOLD * .8, INDIGO, smoothstep(.02, .34, reach)), rays * .4);
-  col = mix(col, GOLD * .86, exp(-up / 24.) * .46 * crown);
-  col = mix(col, GOLD * 1.06, exp(-up / 1.7) * (.2 + .78 * crown));
+  col = mix(col, mix(GOLD * .8, INDIGO, smoothstep(.02, .34, reach)), rays * .46);
+  col = mix(col, GOLD * .86, exp(-up / 24.) * .46 * glow);
+  col = mix(col, GOLD * 1.06, exp(-up / 1.7) * (.2 + .78 * glow));
 
   vec3 ground = PLANET + INDIGO * exp(min(dp, 0.) / 46.) * .035 * crown;
   col = mix(ground, col, outside);
@@ -90,7 +99,6 @@ const MAX_DPR = 1.5
 /** The light moves so slowly that ~30 fps looks the same as 60 and costs half the GPU. */
 const FRAME_MS = 30
 const RISE_MS = 1800
-const STILL_TIME = 24
 
 function build(gl: WebGLRenderingContext) {
   const program = gl.createProgram()
@@ -147,6 +155,8 @@ export function HorizonRaysCanvas({ apex = 250, className }: { apex?: number; cl
     el.append(canvas)
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Kept here and changed only by the event: reading `motion.matches` on every frame can make Chrome skip the event.
+    let reduced = motion.matches
     let dpr = 1
     let raf = 0
     let last = 0
@@ -155,11 +165,11 @@ export function HorizonRaysCanvas({ apex = 250, className }: { apex?: number; cl
 
     const draw = () => {
       if (!uniforms || gl.isContextLost()) return
-      const rise = motion.matches ? 1 : 1 - (1 - Math.min(clock / RISE_MS, 1)) ** 4
+      const rise = reduced ? 1 : 1 - (1 - Math.min(clock / RISE_MS, 1)) ** 4
       gl.uniform2f(uniforms.res, canvas.width, canvas.height)
       gl.uniform1f(uniforms.dpr, dpr)
       gl.uniform1f(uniforms.apex, apexRef.current)
-      gl.uniform1f(uniforms.time, motion.matches ? STILL_TIME : STILL_TIME + clock / 1000)
+      gl.uniform1f(uniforms.time, reduced ? 0 : clock / 1000)
       gl.uniform1f(uniforms.rise, rise)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
@@ -175,7 +185,7 @@ export function HorizonRaysCanvas({ apex = 250, className }: { apex?: number; cl
     }
 
     const sync = () => {
-      const run = onScreen && !document.hidden && !motion.matches && uniforms !== null
+      const run = onScreen && !document.hidden && !reduced && uniforms !== null
       if (run && !raf) {
         last = 0
         raf = requestAnimationFrame(frame)
@@ -201,7 +211,8 @@ export function HorizonRaysCanvas({ apex = 250, className }: { apex?: number; cl
       onScreen = entry.isIntersecting
       sync()
     })
-    const onMotion = () => {
+    const onMotion = (e: MediaQueryListEvent) => {
+      reduced = e.matches
       draw()
       sync()
     }
