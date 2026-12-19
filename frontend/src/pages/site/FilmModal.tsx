@@ -11,9 +11,9 @@ const AMOUNT = 5_000_000
 
 const SCENES = [
   { key: 'lock', label: 'Lock', caption: 'Aarav locks ₹50,000 for the first milestone. It leaves the gateway and lands in an escrow account of its own.' },
-  { key: 'deliver', label: 'Deliver', caption: 'Priya uploads the brand files. The platform fingerprints them with SHA-256, so the evidence can never change.' },
+  { key: 'deliver', label: 'Deliver', caption: 'Priya uploads the brand files. They are time-stamped and sealed, so the evidence can never change.' },
   { key: 'review', label: 'Review', caption: 'A 72-hour review window starts. Approve, ask for changes, or stay silent and it releases on its own.' },
-  { key: 'release', label: 'Release', caption: 'Approved. Escrow pays Priya’s wallet in one balanced ledger entry, and a receipt is issued.' },
+  { key: 'release', label: 'Release', caption: 'Approved. Escrow pays Priya’s wallet in full, and a receipt is issued.' },
 ] as const
 
 function Chip({ icon: Icon, label, value, lit }: { icon: typeof Landmark; label: string; value: string; lit: boolean }) {
@@ -33,7 +33,6 @@ function Chip({ icon: Icon, label, value, lit }: { icon: typeof Landmark; label:
 }
 
 function SceneBody({ scene, t }: { scene: number; t: number }) {
-  const hash = '9f2c41e0b7d35a18c64e2f9071ab3e1d4c58a7f20d6b19e3a4c7d0f5e8b21a6c'
   switch (scene) {
     case 0:
       return (
@@ -58,11 +57,9 @@ function SceneBody({ scene, t }: { scene: number; t: number }) {
             </div>
             <span className="text-xs text-mist-3 tabular">4.2 MB</span>
           </div>
-          <p className="font-mono text-[11px] break-all text-mist-2 sm:text-xs">
-            <span className="text-mist-3">SHA-256 </span>
-            {hash.slice(0, Math.max(0, Math.round((t - 0.35) * 1.8 * hash.length)))}
-            <span className="animate-pulse">▍</span>
-          </p>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: t > 0.55 ? 1 : 0 }} className="flex items-center gap-2 text-sm text-emerald-200">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden /> Delivered and sealed
+          </motion.p>
         </div>
       )
     case 2: {
@@ -93,19 +90,19 @@ function SceneBody({ scene, t }: { scene: number; t: number }) {
     }
     default:
       return (
-        <div className="flex w-full flex-col items-center gap-4 sm:flex-row sm:justify-center">
+        <div className="grid w-full max-w-2xl grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-center sm:gap-4">
           <Chip icon={Landmark} label="Escrow" value={t < 0.35 ? formatInr(AMOUNT) : '₹0.00'} lit={t < 0.35} />
           <Chip icon={Wallet} label="Priya’s wallet" value={t < 0.35 ? '₹0.00' : formatInr(AMOUNT)} lit={t >= 0.35} />
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: t > 0.5 ? 1 : 0, y: t > 0.5 ? 0 : 12 }}
-            className="w-full max-w-[220px] rounded-2xl bg-alabaster p-4 text-ink sm:w-auto"
+            className="col-span-2 flex items-center justify-between gap-3 rounded-2xl bg-alabaster p-3.5 text-ink sm:block sm:w-auto sm:p-4"
           >
             <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
               <CheckCircle2 className="size-3.5" aria-hidden /> Released
             </p>
-            <p className="mt-1 text-xl font-medium tabular">{formatInr(AMOUNT)}</p>
-            <p className="mt-2 font-mono text-[10px] text-ink-2">ESC-7K2Q-91F</p>
+            <p className="text-lg font-medium tabular sm:mt-1 sm:text-xl">{formatInr(AMOUNT)}</p>
+            <p className="text-xs text-ink-2 sm:mt-2">Receipt ready</p>
           </motion.div>
         </div>
       )
@@ -145,7 +142,7 @@ function ProductReel() {
   }
 
   return (
-    <div className="relative flex aspect-[4/5] w-full flex-col overflow-hidden bg-obsidian text-mist sm:aspect-video">
+    <div className="relative flex min-h-[min(34rem,calc(100dvh-2rem))] w-full flex-col overflow-hidden bg-obsidian text-mist sm:aspect-video sm:min-h-0">
       <div className="absolute inset-0" style={{ background: 'radial-gradient(70% 60% at 50% 110%, rgba(82,102,235,0.35), transparent 70%)' }} aria-hidden />
       <div className="relative flex gap-1.5 p-4 pr-12 sm:p-5 sm:pr-14">
         {SCENES.map((s, i) => (
@@ -160,7 +157,7 @@ function ProductReel() {
         ))}
       </div>
 
-      <div className="relative flex flex-1 items-center justify-center px-5 sm:px-12">
+      <div className="relative flex flex-1 items-center justify-center px-5 py-4 sm:px-12 sm:py-0">
         <AnimatePresence mode="wait">
           <motion.div
             key={scene}
@@ -175,7 +172,8 @@ function ProductReel() {
         </AnimatePresence>
       </div>
 
-      <div className="relative flex items-end gap-4 p-4 sm:p-5">
+      {/* The caption reserves its longest height on phones, so the controls stay put between scenes. */}
+      <div className="relative flex min-h-32 shrink-0 items-end gap-4 p-4 sm:min-h-0 sm:p-5">
         <AnimatePresence mode="wait">
           <motion.p key={scene} className="min-w-0 flex-1 text-sm leading-relaxed text-mist-2 sm:text-base" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             {SCENES[scene].caption}
@@ -197,7 +195,7 @@ function ProductReel() {
 export function FilmModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden border-0 bg-obsidian p-0 text-mist ring-white/10 sm:max-w-4xl [&_[data-slot=dialog-close]]:z-10 [&_[data-slot=dialog-close]]:text-mist [&_[data-slot=dialog-close]]:hover:bg-white/10">
+      <DialogContent className="gap-0 border-0 bg-obsidian p-0 text-mist ring-white/10 sm:max-w-4xl [&_[data-slot=dialog-close]]:z-10 [&_[data-slot=dialog-close]]:text-mist [&_[data-slot=dialog-close]]:hover:bg-white/10">
         <DialogTitle className="sr-only">Milestone Escrow product film</DialogTitle>
         <DialogDescription className="sr-only">A one-minute walk through locking, delivering, reviewing and releasing a milestone.</DialogDescription>
         {LAUNCH_VIDEO_SRC ? (

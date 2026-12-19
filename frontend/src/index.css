@@ -339,13 +339,20 @@
 /* Printing an escrow receipt: the app is hidden and only the certificate in the dialog prints. */
 @media print {
     @page { margin: 14mm; }
+    /* The dark workspace must not print behind the certificate. */
+    html, body { color-scheme: light !important; background: #fff !important; }
     #root, [data-sonner-toaster], [data-slot="dialog-overlay"], .no-print { display: none !important; }
     [data-slot="dialog-content"]:has(.print-receipt) {
         position: static !important;
+        /* On screen the dialog is height-capped and scrolls; on paper the whole certificate must flow. */
+        display: block !important;
+        max-height: none !important;
+        overflow: visible !important;
         transform: none !important;
-        /* Tailwind v4 centres dialogs with the separate `translate` property, which `transform` does not reset. */
-        translate: none !important;
-        scale: none !important;
+        /* Tailwind v4 centres dialogs with the separate `translate` property. Reset its variables: the CSS minifier
+           folds a plain `translate: none` into `transform`, and the shift survives. */
+        --tw-translate-x: 0 !important;
+        --tw-translate-y: 0 !important;
         max-width: none !important;
         width: 100% !important;
         box-shadow: none !important;

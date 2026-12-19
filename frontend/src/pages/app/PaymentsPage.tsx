@@ -22,7 +22,7 @@ import {
   type WalletEntryRow,
 } from '@/lib/api'
 import { GLIDE } from '@/lib/motion'
-import { ACCOUNT_TYPE_LABEL, receiptReference, TX_LABEL } from '@/lib/domain'
+import { ACCOUNT_TYPE_LABEL, TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { PageHeader } from './page-header'
@@ -34,7 +34,6 @@ type TypeFilter = 'ALL' | LedgerTxType
 /** One row of the history table, whichever source it came from. */
 interface TxRow {
   id: string
-  txId: number
   type: LedgerTxType
   milestoneId: number
   milestone: string
@@ -42,7 +41,8 @@ interface TxRow {
   /** Signed for wallet entries (− left the wallet); unsigned for ledger rows. */
   amountPaise: number
   signed: boolean
-  route: string
+  from: string
+  to: string
   createdAt: string
 }
 
@@ -64,11 +64,16 @@ function csvEscape(v: string | number): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
+/** Local time as "2026-12-13 18:05": readable, and spreadsheets still sort it as a date. */
+function csvDate(iso: string): string {
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 function downloadCsv(rows: TxRow[], source: Source) {
-  const header = ['Date (ISO)', 'Date (local)', 'Transaction', 'Type', 'Description', 'Milestone', 'Contract', 'Route', 'Amount (INR)']
-  const lines = rows.map((r) =>
-    [r.createdAt, formatWhenFull(r.createdAt), r.txId, r.type, TX_LABEL[r.type], r.milestone, r.contract, r.route, (r.amountPaise / 100).toFixed(2)].map(csvEscape).join(','),
-  )
+  const header = ['Date', 'Type', 'Milestone', 'Contract', 'From', 'To', 'Amount (INR)']
+  const lines = rows.map((r) => [csvDate(r.createdAt), TX_LABEL[r.type], r.milestone, r.contract, r.from, r.to, (r.amountPaise / 100).toFixed(2)].map(csvEscape).join(','))
   // BOM so spreadsheet apps read ₹ and names as UTF-8.
   const blob = new Blob(['﻿' + [header.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -142,14 +147,14 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
         const hit = index.get(e.milestoneId)
         return {
           id: `w-${e.transactionId}-${e.milestoneId}`,
-          txId: e.transactionId,
           type: e.transactionType,
           milestoneId: e.milestoneId,
           milestone: e.milestoneTitle,
           contract: hit?.contract.title ?? '',
           amountPaise: e.amountPaise,
           signed: true,
-          route: e.amountPaise < 0 ? 'Wallet → Escrow' : 'Escrow → Wallet',
+          from: e.amountPaise < 0 ? 'Wallet' : 'Escrow',
+          to: e.amountPaise < 0 ? 'Escrow' : 'Wallet',
           createdAt: e.createdAt,
         }
       })
@@ -158,21 +163,21 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.transactionId - a.transactionId)
       .map((r) => ({
         id: `l-${r.transactionId}`,
-        txId: r.transactionId,
         type: r.type,
         milestoneId: r.milestoneId,
         milestone: r.milestoneTitle,
         contract: data.contracts.find((c) => c.id === r.contractId)?.title ?? '',
         amountPaise: r.amountPaise,
         signed: false,
-        route: `${ACCOUNT_TYPE_LABEL[r.debitAccountType]} → ${ACCOUNT_TYPE_LABEL[r.creditAccountType]}`,
+        from: ACCOUNT_TYPE_LABEL[r.debitAccountType],
+        to: ACCOUNT_TYPE_LABEL[r.creditAccountType],
         createdAt: r.createdAt,
       }))
   }, [effectiveSource, entries, data.ledger, data.contracts, index])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return rows.filter((r) => (type === 'ALL' || r.type === type) && (!q || [r.milestone, r.contract, TX_LABEL[r.type], String(r.txId)].some((s) => s.toLowerCase().includes(q))))
+    return rows.filter((r) => (type === 'ALL' || r.type === type) && (!q || [r.milestone, r.contract, TX_LABEL[r.type]].some((s) => s.toLowerCase().includes(q))))
   }, [rows, query, type])
 
   return (
@@ -214,7 +219,7 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
       <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
         <div className="relative min-w-56 flex-1 sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search milestone, contract or #id" aria-label="Search transactions" className="h-9 rounded-full pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search milestone or contract" aria-label="Search transactions" className="h-9 rounded-full pl-9" />
         </div>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Type">
           {(['ALL', 'FUND', 'RELEASE', 'REFUND'] as const).map((t) => (
@@ -257,11 +262,11 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
                       <span className="block truncate text-sm font-medium">{r.milestone}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {TX_LABEL[r.type]}
-                        {r.contract ? ` · ${r.contract}` : ''} · #{r.txId}
+                        {r.contract ? ` · ${r.contract}` : ''}
                       </span>
                     </span>
                   </div>
-                  <span className="order-last col-span-2 truncate pl-11 text-xs text-muted-foreground md:order-none md:col-span-1 md:pl-0">{r.route}</span>
+                  <span className="order-last col-span-2 truncate pl-11 text-xs text-muted-foreground md:order-none md:col-span-1 md:pl-0">{r.from} → {r.to}</span>
                   <span className="hidden text-xs text-muted-foreground md:block" title={formatWhenFull(r.createdAt)}>
                     {formatRelative(r.createdAt)}
                   </span>
@@ -327,22 +332,18 @@ function ReceiptsArchive({ data }: { data: WorkspaceData }) {
         <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map(({ c, m, at }, i) => {
             const released = m.status === 'RELEASED'
-            const ref = receiptReference([c.title, m.seq, m.title, m.createdAt, m.amountPaise])
             return (
               <motion.li key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }} className="min-w-0">
                 {/* The whole card opens the receipt; no competing solid buttons. */}
                 <button
                   type="button"
                   onClick={() => open({ kind: 'receipt', contract: c, milestone: m })}
-                  aria-label={`View receipt ${ref}: ${m.title}, ${formatInr(m.amountPaise)}`}
+                  aria-label={`View receipt: ${m.title}, ${formatInr(m.amountPaise)}`}
                   className="group flex w-full min-w-0 flex-col rounded-2xl border bg-card p-5 text-left transition-colors outline-none hover:border-foreground/15 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 dark:hover:bg-white/[0.03]"
                 >
-                  <span className="flex w-full items-center justify-between gap-3">
-                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className={cn('size-1.5 rounded-full', released ? 'bg-emerald-500' : 'bg-rose-400')} aria-hidden />
-                      {released ? 'Released' : 'Refunded'}
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{ref}</span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className={cn('size-1.5 rounded-full', released ? 'bg-emerald-500' : 'bg-rose-400')} aria-hidden />
+                    {released ? 'Released' : 'Refunded'}
                   </span>
                   <span className="mt-4 block text-[1.35rem] font-medium tracking-[-0.02em] tabular">{formatInr(m.amountPaise)}</span>
                   <span className="mt-1 block w-full truncate text-sm font-medium">{m.title}</span>

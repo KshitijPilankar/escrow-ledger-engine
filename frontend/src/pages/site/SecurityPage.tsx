@@ -3,15 +3,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, CheckCircle2, Lock, RotateCcw, Zap } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { MoneyRows, type MoneyRow } from './MoneyRows'
 import { DarkBand, LightBand, PageHero, Reveal, SectionHead } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
-function Code({ children }: { children: string }) {
-  return <pre className="overflow-x-auto rounded-xl bg-obsidian p-5 font-mono text-[12.5px] leading-relaxed text-mist-2">{children}</pre>
-}
-
-/* ------------------------------------------------------------ locking */
+/* ------------------------------------------------------------ duplicates */
 
 function RaceDemo() {
   const reduce = useReducedMotion()
@@ -25,10 +23,10 @@ function RaceDemo() {
   return (
     <div className="rounded-xl bg-white p-6 ring-1 ring-ink/8 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-2">50 approvals of one {formatInr(3_500_000)} milestone, at once</p>
+        <p className="text-sm text-ink-2">50 clicks on one {formatInr(3_500_000)} approval, at once</p>
         <button type="button" onClick={fire} className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm text-alabaster outline-none hover:bg-black focus-visible:ring-3 focus-visible:ring-ring/50">
           {run ? <RotateCcw className="size-4" aria-hidden /> : <Zap className="size-4" aria-hidden />}
-          {run ? 'Fire again' : 'Fire 50 requests'}
+          {run ? 'Try again' : 'Click 50 times'}
         </button>
       </div>
       <div className="relative mt-6 h-48 overflow-hidden rounded-lg bg-alabaster" aria-hidden>
@@ -58,8 +56,8 @@ function RaceDemo() {
         {done && (
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-5 grid grid-cols-3 gap-3 text-center">
             {[
-              ['1', 'released'],
-              ['49', 'refused: already released'],
+              ['1', 'payment made'],
+              ['49', 'told it is already paid'],
               ['₹0.00', 'paid twice'],
             ].map(([n, l]) => (
               <div key={l} className="rounded-lg bg-alabaster p-3">
@@ -70,28 +68,34 @@ function RaceDemo() {
           </motion.div>
         )}
       </AnimatePresence>
-      <p className="mt-4 text-xs text-ink-2">An illustration of the behaviour the backend’s concurrency stress test proves on every build.</p>
+      <p className="mt-4 text-xs text-ink-2">Illustration of how duplicate approvals are handled.</p>
     </div>
   )
 }
 
-function Locking() {
-  return (
-    <LightBand id="locking">
-      <div className="grid items-start gap-14 lg:grid-cols-2 lg:gap-20">
-        <div>
-          <SectionHead eyebrow="01 · Row-level locking" title="One milestone, one decision, no matter how many clicks.">
-            Every money action first locks the milestone row, then the accounts it touches, in strict ascending id order. Two requests can never interleave, and the fixed
-            order means two transfers cannot deadlock each other. If the database still reports a deadlock, an aspect retries the whole transaction.
-          </SectionHead>
-          <Reveal className="mt-8">
-            <Code>{`SELECT id, status FROM milestones
- WHERE id = ? FOR UPDATE;
+const STEPS = [
+  { title: 'The first click wins.', body: 'The moment an approval arrives, the milestone is reserved for it and nothing else can touch that money.' },
+  { title: 'The rest wait.', body: 'A double click, a second tab or a slow connection all line up behind it.' },
+  { title: 'Everyone gets the same answer.', body: 'The waiting requests are told the milestone is already paid, and no second payment is made.' },
+]
 
-SELECT id, balance_paise FROM accounts
- WHERE id IN (?, ?)
- ORDER BY id ASC FOR UPDATE;`}</Code>
-          </Reveal>
+function Duplicates() {
+  return (
+    <LightBand id="duplicates">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-14 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <SectionHead title="One milestone, one payment, however many clicks." />
+          <ol className="mt-8 border-t border-ink/10">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="grid grid-cols-[2rem_minmax(0,1fr)] border-b border-ink/10 py-5">
+                <span className="text-[17px] text-ink-2 tabular">{i + 1}</span>
+                <div>
+                  <p className="text-[17px] font-medium text-ink">{s.title}</p>
+                  <p className="mt-1 text-[16px] leading-relaxed text-ink-2">{s.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
         <Reveal i={1}>
           <RaceDemo />
@@ -103,69 +107,41 @@ SELECT id, balance_paise FROM accounts
 
 /* ------------------------------------------------------------ ledger */
 
-const ENTRIES = [
-  { type: 'FUND', debit: 'Gateway', credit: 'Escrow · M-31', a: 3_500_000 },
-  { type: 'FUND', debit: 'Gateway', credit: 'Escrow · M-32', a: 2_000_000 },
-  { type: 'RELEASE', debit: 'Escrow · M-31', credit: 'Wallet · Priya', a: 3_500_000 },
-  { type: 'REFUND', debit: 'Escrow · M-32', credit: 'Wallet · Aarav', a: 2_000_000 },
+const ENTRIES: readonly MoneyRow[] = [
+  { action: 'Locked', milestone: 'Logo & identity', from: 'Gateway', to: 'Escrow', paise: 3_500_000 },
+  { action: 'Locked', milestone: 'Brand guidelines', from: 'Gateway', to: 'Escrow', paise: 2_000_000 },
+  { action: 'Released', milestone: 'Logo & identity', from: 'Escrow', to: 'Priya’s wallet', paise: 3_500_000 },
+  { action: 'Refunded', milestone: 'Brand guidelines', from: 'Escrow', to: 'Aarav’s wallet', paise: 2_000_000 },
 ]
 
 function Ledger() {
   const [n, setN] = useState(2)
   const shown = ENTRIES.slice(0, n)
-  const debits = shown.reduce((s, e) => s + e.a, 0)
+  const total = shown.reduce((s, e) => s + e.paise, 0)
   return (
     <DarkBand id="ledger">
-      <div className="grid items-start gap-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
-        <SectionHead dark eyebrow="02 · Double-entry ledger" title="Debits equal credits. Always. Checked live.">
-          Every transaction writes exactly one debit and one credit of the same amount, in whole paise. Balances are never edited: they are the sum of entries. The health check
-          looks for any transaction that does not net to zero and any account whose stored balance disagrees with its entries.
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
+        <SectionHead dark title="What goes out always equals what comes in.">
+          Every rupee that leaves one account arrives in another. Records are never edited, so the full path of your money stays visible from the day it is locked.
         </SectionHead>
-        <Reveal i={1} className="rounded-xl border border-white/10 bg-white/[0.03] p-6">
-          <div className="grid grid-cols-[76px_1fr_1fr_auto] gap-3 px-1 pb-2 text-[11px] text-mist-3">
-            <span>Type</span>
-            <span>Debit</span>
-            <span>Credit</span>
-            <span className="text-right">Amount</span>
-          </div>
-          <ul>
-            <AnimatePresence initial={false}>
-              {shown.map((e, i) => (
-                <motion.li
-                  key={i}
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.4, ease: EASE_OUT }}
-                  className="grid grid-cols-[76px_1fr_1fr_auto] items-center gap-3 border-t border-white/8 px-1 py-2.5 text-[13px]"
-                >
-                  <span className="text-[11px] text-mist-3">{e.type}</span>
-                  <span className="truncate text-rose-200/90">−{e.debit}</span>
-                  <span className="truncate text-emerald-200/90">+{e.credit}</span>
-                  <span className="text-right tabular">{formatInr(e.a)}</span>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-          <div className="mt-3 grid grid-cols-3 gap-3 border-t border-white/15 pt-4 text-sm">
+        <Reveal i={1} className="rounded-xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+          <MoneyRows rows={shown} />
+          <div className="mt-1 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-sm sm:grid-cols-3">
             <div>
-              <p className="text-xs text-mist-3">Σ debits</p>
-              <p className="tabular">{formatInr(debits)}</p>
+              <p className="text-xs text-mist-3">Total out</p>
+              <p className="tabular">{formatInr(total)}</p>
             </div>
             <div>
-              <p className="text-xs text-mist-3">Σ credits</p>
-              <p className="tabular">{formatInr(debits)}</p>
+              <p className="text-xs text-mist-3">Total in</p>
+              <p className="tabular">{formatInr(total)}</p>
             </div>
-            <div>
-              <p className="text-xs text-mist-3">Difference</p>
-              <p className="flex items-center gap-1 text-emerald-300 tabular">
-                <CheckCircle2 className="size-3.5" aria-hidden /> ₹0.00
-              </p>
-            </div>
+            <p className="col-span-2 flex items-center gap-1.5 self-end text-emerald-300 sm:col-span-1 sm:justify-self-end">
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden /> Books balanced
+            </p>
           </div>
           <div className="mt-5 flex gap-2">
             <button type="button" disabled={n >= ENTRIES.length} onClick={() => setN((x) => x + 1)} className="inline-flex h-9 items-center rounded-full bg-mist px-4 text-sm text-obsidian outline-none hover:bg-white focus-visible:ring-3 focus-visible:ring-ring/60 disabled:opacity-40">
-              Post next entry
+              Show next payment
             </button>
             <button type="button" onClick={() => setN(1)} className="inline-flex h-9 items-center rounded-full border border-white/15 px-4 text-sm outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-ring/60">
               Reset
@@ -177,26 +153,23 @@ function Ledger() {
   )
 }
 
-/* ------------------------------------------------------------ idempotency */
+/* ------------------------------------------------------------ retries */
 
-const IDEM = [
-  { req: 'POST /milestones/31/approve', key: '7c1e…a90b', outcome: '200 · Released ₹35,000', tone: 'ok', note: 'First time this key is seen: the action runs and the response is stored.' },
-  { req: 'POST /milestones/31/approve', key: '7c1e…a90b', outcome: '200 · Same response, replayed', tone: 'replay', note: 'Network retry with the same key and body: the stored response comes back, nothing moves.' },
-  { req: 'POST /milestones/32/approve', key: '7c1e…a90b', outcome: '409 · IDEMPOTENCY_CONFLICT', tone: 'bad', note: 'Same key, different request: refused, so a key can never be recycled by mistake.' },
+const OUTCOMES = [
+  { when: 'You approve a milestone', outcome: 'Paid ₹35,000', tone: 'text-emerald-700', note: 'The money moves once and the answer is remembered.' },
+  { when: 'Your connection drops and the app tries again', outcome: 'Same request again: nothing moves', tone: 'text-ink', note: 'You see the first answer again, not a second payment.' },
+  { when: 'Something else arrives posing as that request', outcome: 'Different request: refused', tone: 'text-rose-600', note: 'An approval for one milestone can never be reused to pay another.' },
 ]
 
-function Idempotency() {
+function Retries() {
   return (
-    <LightBand id="idempotency">
-      <SectionHead eyebrow="03 · Idempotency keys" title="A retry is a question, not a second payment.">
-        The app sends an Idempotency-Key header with every money action, scoped to the signed-in user. The server remembers the key, the request and the response.
-      </SectionHead>
+    <LightBand id="retries">
+      <SectionHead title="Trying again never pays twice.">If a page freezes while you are approving, it is safe to press the button again.</SectionHead>
       <div className="mt-12 grid gap-4 lg:grid-cols-3">
-        {IDEM.map((x, i) => (
-          <Reveal key={i} i={i} className="flex flex-col rounded-xl bg-white p-6 ring-1 ring-ink/8">
-            <p className="font-mono text-xs text-ink-2">{x.req}</p>
-            <p className="mt-1 font-mono text-xs text-ink-2">Idempotency-Key: {x.key}</p>
-            <p className={cn('mt-6 text-lg font-medium tracking-[-0.01em]', x.tone === 'ok' ? 'text-ink' : x.tone === 'replay' ? 'text-primary' : 'text-rose-600')}>{x.outcome}</p>
+        {OUTCOMES.map((x, i) => (
+          <Reveal key={x.outcome} i={i} className="flex flex-col rounded-xl bg-white p-6 ring-1 ring-ink/8">
+            <p className="text-sm text-ink-2">{x.when}</p>
+            <p className={cn('mt-5 text-lg font-medium tracking-[-0.01em]', x.tone)}>{x.outcome}</p>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{x.note}</p>
           </Reveal>
         ))}
@@ -208,19 +181,18 @@ function Idempotency() {
 /* ------------------------------------------------------------ audit */
 
 const AUDIT = [
-  ['10:02', 'Aarav Mehta', 'Locked funds in escrow', 'PENDING_FUNDING → FUNDED'],
-  ['14:47', 'Priya Nair', 'Uploaded a deliverable', 'FUNDED → SUBMITTED'],
-  ['09:15', 'Aarav Mehta', 'Opened a dispute', 'SUBMITTED → DISPUTED'],
-  ['11:30', 'Rohan Kulkarni', 'Decided the dispute', 'DISPUTED → RELEASED'],
+  ['10:02', 'Aarav Mehta', 'Locked funds in escrow', 'Pending → Funded'],
+  ['14:47', 'Priya Nair', 'Uploaded a deliverable', 'Funded → Submitted'],
+  ['09:15', 'Aarav Mehta', 'Opened a dispute', 'Submitted → Disputed'],
+  ['11:30', 'Rohan Kulkarni', 'Decided the dispute', 'Disputed → Released'],
 ]
 
 function Audit() {
   return (
     <DarkBand id="audit">
       <div className="grid gap-14 lg:grid-cols-2 lg:gap-20">
-        <SectionHead dark eyebrow="04 · Audit trail" title="Every state change, with who and when.">
-          An aspect wraps each service action and records the actor, the entity and the from and to states in the same transaction. If the action rolls back, so does its
-          audit row. The inspector streams it every three seconds.
+        <SectionHead dark title="Every change is recorded with who and when.">
+          If there is ever a question about what happened, the client and the freelancer see the same history.
         </SectionHead>
         <Reveal i={1}>
           <ol className="relative border-l border-white/15 pl-6">
@@ -231,7 +203,7 @@ function Audit() {
                 <p className="mt-1 text-[16px] text-mist">
                   {who} · {what}
                 </p>
-                <p className="font-mono text-xs text-mist-3">{move}</p>
+                <p className="text-[13px] text-mist-3">{move}</p>
               </motion.li>
             ))}
           </ol>
@@ -241,16 +213,62 @@ function Audit() {
   )
 }
 
+/* ------------------------------------------------------------ for engineers */
+
+const ENGINEERING = [
+  {
+    title: 'Row-level locking',
+    body: 'Every money action runs in one transaction that locks the milestone row first, then the accounts it touches in ascending id order. The fixed order keeps two transfers from deadlocking each other; if the database still reports a deadlock or a lock timeout, the whole transaction is retried. A test fires 50 parallel approvals at one milestone and expects 1 success and 49 conflicts.',
+    code: `SELECT … FROM milestones WHERE id = ? FOR UPDATE;
+SELECT … FROM accounts WHERE id = ? FOR UPDATE;  -- lowest id first`,
+  },
+  {
+    title: 'Idempotency',
+    body: 'Each money request carries an Idempotency-Key header scoped to the signed-in user. The server stores the key, a fingerprint of the request and the response. The same key and body replays the stored response; the same key with a different request is refused with 409.',
+  },
+  {
+    title: 'Double-entry ledger',
+    body: 'Amounts are whole paise, never floating point. Each transaction writes one debit and one credit of the same amount. The Ledger Inspector looks for any transaction that does not net to zero and any account whose stored balance disagrees with its entries.',
+  },
+  {
+    title: 'Audit aspect',
+    body: 'An aspect around the service methods records the actor, the entity and the from and to states in the same transaction as the change. If the action rolls back, so does its audit row.',
+  },
+]
+
+function Engineers() {
+  return (
+    <div id="engineers" className="mt-16 scroll-mt-24">
+      <Accordion type="single" collapsible className="border-y border-ink/10">
+        <AccordionItem value="engineers">
+          <AccordionTrigger className="py-6 text-lg font-medium text-ink hover:no-underline">Under the hood (for engineers)</AccordionTrigger>
+          <AccordionContent className="pb-8">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-8 pt-2 lg:grid-cols-2 lg:gap-x-16">
+              {ENGINEERING.map((e) => (
+                <div key={e.title}>
+                  <dt className="text-[17px] font-medium text-ink">{e.title}</dt>
+                  <dd className="mt-2 max-w-[65ch] text-[15px] leading-relaxed text-ink-2">
+                    {e.body}
+                    {e.code && <pre className="mt-4 overflow-x-auto rounded-lg bg-obsidian p-4 font-mono text-[12.5px] leading-relaxed text-mist-2">{e.code}</pre>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  )
+}
+
 function Verify() {
   return (
     <LightBand>
       <div className="grid gap-10 rounded-xl bg-alabaster-2 p-8 sm:p-12 lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
-          <p className="eyebrow text-ink-2">Don’t take our word for it</p>
-          <h2 className="display mt-4 text-[2rem] text-ink sm:text-[2.75rem]">Open the Ledger Inspector and watch the books balance.</h2>
+          <h2 className="display text-[2rem] text-ink sm:text-[2.75rem]">See the books balance for yourself.</h2>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-ink-2">
-            See every account, the money trail behind each balance, the live audit trail, and, as an admin, fire ten concurrent approvals at one milestone. Payments in this build go
-            through a simulated gateway; no real money moves.
+            The Ledger Inspector shows every account, where each rupee came from and the full history of changes. Payments are simulated; no real money moves.
           </p>
         </div>
         <div className="flex flex-wrap gap-3 lg:justify-end">
@@ -262,6 +280,7 @@ function Verify() {
           </PillLink>
         </div>
       </div>
+      <Engineers />
     </LightBand>
   )
 }
@@ -270,24 +289,24 @@ export default function SecurityPage() {
   return (
     <>
       <PageHero
-        eyebrow="Security & architecture"
-        title="The engineering behind every rupee."
+        eyebrow="Security"
+        title="How your money stays safe."
         actions={
           <>
             <PillLink to="/inspector" size="lg">
               Open the inspector
             </PillLink>
-            <PillLink href="#locking" tone="glass" size="lg">
-              Read the architecture
+            <PillLink to="/how-it-works" tone="glass" size="lg">
+              How escrow works
             </PillLink>
           </>
         }
       >
-        Row locks, a double-entry ledger, idempotency keys and an audit trail. Four simple ideas that together make money impossible to lose, duplicate or move silently.
+        Each payment happens once, every rupee can be traced, and nobody can change the record afterwards.
       </PageHero>
-      <Locking />
+      <Duplicates />
       <Ledger />
-      <Idempotency />
+      <Retries />
       <Audit />
       <Verify />
     </>

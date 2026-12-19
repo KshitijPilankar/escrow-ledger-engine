@@ -25,7 +25,7 @@ function kpisFor(user: SessionUser, data: WorkspaceData): Kpi[] {
   const held = data.contracts.reduce((n, c) => n + c.milestones.filter((m) => ['FUNDED', 'SUBMITTED', 'DISPUTED'].includes(m.status)).length, 0)
   const lockedSub = `${held} milestone${held === 1 ? '' : 's'} held`
   const settled: Kpi = {
-    label: 'Released / Refunded',
+    label: 'Released',
     paise: t.released,
     sub: `${formatInrShort(t.refunded)} refunded`,
     icon: ArrowUpRight,

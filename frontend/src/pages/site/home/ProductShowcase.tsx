@@ -6,28 +6,29 @@ import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
 import { GLIDE } from '@/lib/motion'
 import { EASE_OUT } from '../site-config'
+import { MoneyRows, type MoneyRow } from '../MoneyRows'
 import { DarkBand, Reveal } from '../parts'
 
 const ITEMS = [
   {
     key: 'escrow',
-    title: 'Milestone Escrow',
+    title: 'Milestone escrow',
     body: 'Split a project into milestones. Each one is locked in its own escrow account before work starts, so the freelancer can see the money is there and the client knows it only moves for finished work.',
   },
   {
     key: 'sla',
-    title: 'Auto-Release SLA',
-    body: 'Delivery starts a 72-hour review window. The client approves or asks for changes, up to twice. If they say nothing, the payment releases by itself when the window closes.',
+    title: 'Automatic release',
+    body: 'Delivery starts a 72-hour review window. The client approves or asks for changes, up to twice. If they say nothing, the payment releases automatically when the window closes.',
   },
   {
     key: 'dispute',
-    title: 'Dispute Arbitration',
-    body: 'Either side can raise a dispute while money is locked. A neutral arbitrator reads both sides and the fingerprinted deliverable, then releases or refunds. Nothing moves until they decide.',
+    title: 'Fair disputes',
+    body: 'Either side can raise a dispute while money is locked. A neutral arbitrator reads both sides and opens the delivered file, then releases or refunds. Nothing moves until they decide.',
   },
   {
     key: 'ledger',
-    title: 'Double-Entry Ledger',
-    body: 'Every movement is a debit and a credit that sum to zero, written in whole paise. Balances are derived from entries, never edited, and an inspector re-checks the books live.',
+    title: 'Clear money trail',
+    body: 'Every payment shows where the money came from and where it went. Records are never edited, and you can check that the books balance at any time.',
   },
 ] as const
 
@@ -70,7 +71,7 @@ function SlaPreview() {
   const steps = [
     { icon: FileCheck2, label: 'Delivered', when: 'Mon 10:12' },
     { icon: Timer, label: 'Review window', when: '72 h' },
-    { icon: CheckCircle2, label: 'Auto-release', when: 'Thu 10:12' },
+    { icon: CheckCircle2, label: 'Released', when: 'Thu 10:12' },
   ]
   return (
     <div className="space-y-6">
@@ -101,7 +102,7 @@ function DisputePreview() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-sm text-amber-200">
-        <Scale className="size-4" aria-hidden /> Case #14 · {formatInr(3_500_000)} locked
+        <Scale className="size-4" aria-hidden /> Open dispute · {formatInr(3_500_000)} locked
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {[
@@ -114,7 +115,9 @@ function DisputePreview() {
           </motion.div>
         ))}
       </div>
-      <p className="font-mono text-[11px] text-mist-3">Evidence · brand-v2.zip · SHA-256 4c58a7f2…19e3a4c7</p>
+      <p className="flex items-center gap-2 text-xs text-mist-3">
+        <CheckCircle2 className="size-3.5 shrink-0 text-emerald-300" aria-hidden /> Evidence · brand-v2.zip · Verified
+      </p>
       <div className="flex flex-wrap gap-2">
         <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-400/15 px-4 text-sm text-emerald-200">
           <Gavel className="size-4" aria-hidden /> Release to freelancer
@@ -125,44 +128,26 @@ function DisputePreview() {
   )
 }
 
+const TRAIL: readonly MoneyRow[] = [
+  { action: 'Locked', milestone: 'Logo & identity system', from: 'Gateway', to: 'Escrow', paise: 3_500_000 },
+  { action: 'Released', milestone: 'Logo & identity system', from: 'Escrow', to: 'Priya’s wallet', paise: 3_500_000 },
+  { action: 'Locked', milestone: 'Brand guidelines', from: 'Gateway', to: 'Escrow', paise: 2_000_000 },
+]
+
 function LedgerPreview() {
-  const rows = [
-    ['FUND', 'Gateway', 'Escrow #31', 3_500_000],
-    ['RELEASE', 'Escrow #31', 'Wallet · Priya', 3_500_000],
-    ['FUND', 'Gateway', 'Escrow #32', 2_000_000],
-  ] as const
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-mist-3">Money trail</p>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/12 px-3 py-1 text-xs text-emerald-200">
-          <CircleDot className="size-3" aria-hidden /> Books balanced · Σ ₹0.00
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/12 px-3 py-1 text-xs whitespace-nowrap text-emerald-200">
+          <CircleDot className="size-3" aria-hidden /> Books balanced
         </span>
       </div>
-      <div className="mt-4 overflow-hidden rounded-xl border border-white/8">
-        <div className="grid grid-cols-[72px_1fr_1fr_auto] gap-3 bg-white/[0.04] px-3 py-2 text-[11px] text-mist-3">
-          <span>Type</span>
-          <span>Debit</span>
-          <span>Credit</span>
-          <span className="text-right">Amount</span>
-        </div>
-        {rows.map((r, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.12 + i * 0.12, ease: EASE_OUT, duration: 0.6 }}
-            className="grid grid-cols-[72px_1fr_1fr_auto] items-center gap-3 border-t border-white/8 px-3 py-2.5 text-[13px]"
-          >
-            <span className="text-[11px] text-mist-3">{r[0]}</span>
-            <span className="truncate text-rose-200/90">{r[1]}</span>
-            <span className="truncate text-emerald-200/90">{r[2]}</span>
-            <span className="text-right tabular">{formatInr(r[3])}</span>
-          </motion.div>
-        ))}
+      <div className="mt-4">
+        <MoneyRows rows={TRAIL} />
       </div>
-      <p className="mt-4 flex items-center gap-2 text-xs text-mist-3">
-        <Lock className="size-3.5" aria-hidden /> Rows are append-only. Balances are sums, never edits.
+      <p className="mt-3 flex items-center gap-2 border-t border-white/8 pt-4 text-xs text-mist-3">
+        <Lock className="size-3.5 shrink-0" aria-hidden /> Records are never edited.
       </p>
     </div>
   )

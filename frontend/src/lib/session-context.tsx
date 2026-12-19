@@ -40,7 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const offUser = onSessionChange((next) => {
       setUser(next)
       setStatus('ready')
-      // Signing in here (dev switcher, login form) clears a stale cross-tab warning.
+      // Signing in here (sign-in form, demo accounts) clears a stale cross-tab warning.
       if (next) setChange(null)
     })
     const offChange = session.onChange(setChange)

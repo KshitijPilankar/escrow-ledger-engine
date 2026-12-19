@@ -48,7 +48,7 @@ function BalanceVisual() {
       <div className="relative flex h-56 w-48 items-center justify-center gap-6">
         <div className="absolute inset-x-0 top-1/2 h-px bg-white/25" />
         <div className="relative self-start">
-          <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs text-mist-2">Debit</span>
+          <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs text-mist-2">Out</span>
           <motion.span
             className="block w-14 rounded-[28px] shadow-[0_0_40px_4px_rgba(237,237,243,0.18)]"
             style={{ background: SCULPT }}
@@ -67,7 +67,7 @@ function BalanceVisual() {
             viewport={{ once: true }}
             transition={{ duration: 1.2, delay: 0.15, ease: EASE_OUT }}
           />
-          <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-mist-2">Credit</span>
+          <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-mist-2">In</span>
         </div>
       </div>
     </div>
@@ -92,7 +92,7 @@ function ReplayVisual() {
             style={{ background: i === 0 ? 'radial-gradient(circle at 30% 25%, #fff, #b9b9c9 70%)' : 'radial-gradient(circle at 30% 25%, #6a6a84, #2c2c40 80%)', left: i === 0 ? 'calc(100% - 50px)' : 6 }}
           />
           <span className={i === 0 ? 'absolute top-1/2 left-5 -translate-y-1/2 text-xs text-obsidian/70' : 'absolute top-1/2 right-5 -translate-y-1/2 text-xs text-mist-3'}>
-            {i === 0 ? 'Paid once' : 'Replayed'}
+            {i === 0 ? 'Paid once' : 'Ignored'}
           </span>
         </motion.div>
       ))}
@@ -101,9 +101,9 @@ function ReplayVisual() {
 }
 
 const CARDS = [
-  { big: '50 → 1', title: 'Fifty clicks, one payout', body: 'Fifty simultaneous approvals of one milestone release the money exactly once. Row-level locks serialise them; the build tests it.', Visual: RaceVisual },
-  { big: '= 0', title: 'Books that always balance', body: 'Every transaction is a debit and a credit that sum to zero. The inspector re-checks every account against its entries, live.', Visual: BalanceVisual },
-  { big: '1×', title: 'Retries never double-charge', body: 'Every money action carries an idempotency key. A retried request replays the first answer instead of moving money again.', Visual: ReplayVisual },
+  { big: '50 → 1', title: 'Fifty clicks, one payout', body: 'Approve once or click fifty times, the money is released exactly once. Duplicate approvals are ignored.', Visual: RaceVisual },
+  { big: '= 0', title: 'Books that always balance', body: 'Every rupee that leaves one account arrives in another. You can check the totals yourself at any time.', Visual: BalanceVisual },
+  { big: '1×', title: 'Retries never double-charge', body: 'If your connection drops and the app tries again, you get the first answer back. No second payment.', Visual: ReplayVisual },
 ]
 
 export function SecurityBand() {
@@ -111,7 +111,7 @@ export function SecurityBand() {
     <DarkBand id="security">
       <div className="border-t border-white/12 pt-10">
         <Reveal>
-          <h2 className="display max-w-3xl text-[2rem] text-mist sm:text-[2.75rem]">Most escrow trusts the database. Ours proves it, in public.</h2>
+          <h2 className="display max-w-3xl text-[2rem] text-mist sm:text-[2.75rem]">Every rupee accounted for.</h2>
         </Reveal>
       </div>
       <div className="mt-14 grid gap-8 md:grid-cols-3">
@@ -131,7 +131,7 @@ export function SecurityBand() {
       </div>
       <Reveal className="mt-14">
         <Link to="/security" className="inline-flex items-center gap-2 border-b border-mist/60 pb-0.5 text-[17px] text-mist transition-opacity hover:opacity-70">
-          Read how it works under the hood <ArrowRight className="size-4" aria-hidden />
+          See how your money is protected <ArrowRight className="size-4" aria-hidden />
         </Link>
       </Reveal>
     </DarkBand>

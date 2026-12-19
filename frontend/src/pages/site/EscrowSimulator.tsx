@@ -35,7 +35,7 @@ const LEDGER: Record<Exclude<Step, 0>, { title: string; lines: [LedgerLine, Ledg
     title: 'Deliver · no money moves, proof is recorded',
     lines: [
       { side: 'Hold', account: 'Escrow · Brand identity', amount: formatInr(AMOUNT), tone: 'note' },
-      { side: 'Proof', account: 'SHA-256 9f2c41e0…7ab3e1d4', amount: '72 h review', tone: 'note' },
+      { side: 'Proof', account: 'Delivered file, sealed', amount: '72 h review', tone: 'note' },
     ],
   },
   3: {

@@ -3,7 +3,7 @@
  * View logic only; the server still decides whether each action is allowed.
  */
 import { formatCountdown, formatInrShort, formatWhen, type ContractDetail, type MilestoneResponse, type SessionUser } from '@/lib/api'
-import { canReclaimNow } from '@/lib/domain'
+import { canReclaimNow, isOverdue } from '@/lib/domain'
 
 export interface AttentionItem {
   key: string
@@ -42,7 +42,7 @@ export function attentionItems(user: SessionUser, contracts: ContractDetail[]): 
       else if (isClient && canReclaimNow(m))
         out.push({ key: `reclaim-${m.id}`, contract: c, milestone: m, verb: `Reclaim ${amount}`, detail: 'Nothing delivered 48 h after due', urgency: due, to: '/contracts', tone: 'warning' })
       else if (isFreelancer && m.status === 'FUNDED')
-        out.push({ key: `deliver-${m.id}`, contract: c, milestone: m, verb: m.revisionCount > 0 ? 'Upload revised work' : 'Upload deliverable', detail: `Due ${formatWhen(m.dueAt)}`, urgency: due, to: '/contracts', tone: 'primary' })
+        out.push({ key: `deliver-${m.id}`, contract: c, milestone: m, verb: m.revisionCount > 0 ? 'Upload revised work' : 'Upload deliverable', detail: `${isOverdue(m) ? 'Was due' : 'Due'} ${formatWhen(m.dueAt)}`, urgency: due, to: '/contracts', tone: 'primary' })
       else if (m.status === 'DISPUTED' && (role === 'ARBITRATOR' || role === 'ADMIN'))
         out.push({ key: `dispute-${m.id}`, contract: c, milestone: m, verb: role === 'ARBITRATOR' ? `Decide dispute · ${amount}` : `Dispute open · ${amount}`, detail: `${c.clientName} vs ${c.freelancerName}`, urgency: new Date(m.createdAt).getTime(), to: '/disputes', tone: 'warning' })
       else if (role === 'ADMIN' && m.status === 'SUBMITTED' && review - Date.now() < 24 * 3_600_000)

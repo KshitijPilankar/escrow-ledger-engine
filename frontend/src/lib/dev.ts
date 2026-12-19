@@ -3,7 +3,7 @@ import type { UserRole } from '@/lib/api'
 
 /**
  * Seeded local test accounts from DevDataSeeder (dev profile only, `.test` TLD). They are only ever
- * rendered when the backend answers as the dev profile, exactly like the JSP DevRoleSwitcher.
+ * rendered when the backend answers as the dev profile.
  */
 export interface DevAccount {
   role: UserRole

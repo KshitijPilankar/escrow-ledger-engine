@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { ArrowRight, Play } from 'lucide-react'
+import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { FilmModal } from './FilmModal'
@@ -46,6 +47,24 @@ function HeroWindow() {
   )
 }
 
+function FilmButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'group inline-flex h-11 items-center gap-2.5 rounded-full border border-white/15 bg-[rgba(23,23,33,0.55)] py-1 pr-5 pl-1.5 text-[14px] text-mist backdrop-blur-xl transition-colors outline-none hover:bg-[rgba(23,23,33,0.75)] focus-visible:ring-3 focus-visible:ring-ring/60',
+        className,
+      )}
+    >
+      <span className="grid size-8 place-items-center rounded-full bg-mist text-obsidian transition-transform group-hover:scale-105">
+        <Play className="size-3.5 fill-current" aria-hidden />
+      </span>
+      Watch product film
+    </button>
+  )
+}
+
 function Hero({ onFilm }: { onFilm: () => void }) {
   const reduce = useReducedMotion()
   const { scrollY } = useScroll()
@@ -85,6 +104,8 @@ function Hero({ onFilm }: { onFilm: () => void }) {
               Try live demo
             </PillLink>
           </div>
+          {/* In the flow until the floating one has clear space beside the product window. */}
+          <FilmButton onClick={onFilm} className="mt-4 xl:hidden" />
         </Reveal>
       </motion.div>
 
@@ -99,19 +120,14 @@ function Hero({ onFilm }: { onFilm: () => void }) {
         </motion.div>
       </motion.div>
 
-      <motion.button
-        type="button"
-        onClick={onFilm}
+      <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1, duration: 0.8, ease: EASE_OUT }}
-        className="group absolute right-5 bottom-6 z-10 inline-flex h-11 items-center gap-2.5 rounded-full border border-white/15 bg-[rgba(23,23,33,0.55)] py-1 pr-5 pl-1.5 text-[14px] text-mist backdrop-blur-xl transition-colors outline-none hover:bg-[rgba(23,23,33,0.75)] focus-visible:ring-3 focus-visible:ring-ring/60 sm:right-8 sm:bottom-8"
+        className="absolute right-8 bottom-8 z-10 hidden xl:block"
       >
-        <span className="grid size-8 place-items-center rounded-full bg-mist text-obsidian transition-transform group-hover:scale-105">
-          <Play className="size-3.5 fill-current" aria-hidden />
-        </span>
-        Watch product film
-      </motion.button>
+        <FilmButton onClick={onFilm} />
+      </motion.div>
     </section>
   )
 }

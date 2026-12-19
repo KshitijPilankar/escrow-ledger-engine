@@ -137,7 +137,7 @@ export function EscrowCalculator({ value: controlled, onValueChange }: { value?:
           <div className="flex justify-between"><span className="text-muted-foreground">Client pays</span><AnimatedInr paise={totalPaise} className="tabular font-semibold" /></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Platform fee</span><span className="tabular font-semibold">₹0.00</span></div>
           <div className="flex justify-between border-t pt-2"><span className="font-semibold">Freelancer receives</span><AnimatedInr paise={totalPaise} className="tabular font-heading font-medium text-emerald-700" /></div>
-          <p className="pt-1 text-xs text-muted-foreground">100% of every milestone. Payments in this build go through a simulated gateway.</p>
+          <p className="pt-1 text-xs text-muted-foreground">100% of every milestone. Payments are simulated.</p>
         </div>
       </div>
     </div>

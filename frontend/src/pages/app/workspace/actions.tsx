@@ -8,7 +8,6 @@ import {
   Download,
   FileText,
   FileUp,
-  Fingerprint,
   Loader2,
   MessageCircle,
   Printer,
@@ -19,6 +18,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { BrandMark } from '@/components/brand'
+import { FileProof } from '@/components/file-proof'
 import { StatusPill } from '@/components/status-pill'
 import { SuccessRing } from '@/components/success-ring'
 import { Button } from '@/components/ui/button'
@@ -44,7 +44,8 @@ import {
   type MilestoneDisputeView,
   type MilestoneResponse,
 } from '@/lib/api'
-import { formatBytes, receiptReference } from '@/lib/domain'
+import { fileKind, formatBytes, receiptReference } from '@/lib/domain'
+import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 
 /* ================================================================ request types */
@@ -251,7 +252,7 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
         </div>
       )}
       <InlineError message={error} />
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
           Not now
         </Button>
@@ -335,7 +336,7 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <InlineError message={error} />
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button type="button" variant="outline" onClick={onClose} className="h-9">
           Cancel
         </Button>
@@ -425,7 +426,7 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
         </div>
       </div>
       <InlineError message={error} />
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button type="button" variant="outline" onClick={onClose} className="h-9">
           Cancel
         </Button>
@@ -441,17 +442,10 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
 
 const MAX_BYTES = 10 * 1024 * 1024
 
-async function sha256Hex(file: File): Promise<string | null> {
-  if (!crypto?.subtle) return null
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 function UploadDialog({ contract, milestone, onClose }: { contract: ContractDetail; milestone: MilestoneResponse; onClose: () => void }) {
   const { refresh } = useWorkspace()
   const intent = useIntentKey()
   const [file, setFile] = useState<File | null>(null)
-  const [hash, setHash] = useState<string | null>(null)
   const [drag, setDrag] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -459,12 +453,10 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
 
   function choose(f: File | null | undefined) {
     setError('')
-    setHash(null)
     if (!f) return
     if (f.size === 0) return setError('That file is empty. Choose the finished file.')
     if (f.size > MAX_BYTES) return setError('That file is over 10 MB. Choose a smaller one or compress it.')
     setFile(f)
-    void sha256Hex(f).then(setHash).catch(() => setHash(null))
   }
 
   async function submit() {
@@ -517,11 +509,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{file.name}</p>
               <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
-              {hash && (
-                <p className="mt-1 flex items-center gap-1 font-mono text-[10.5px] break-all text-muted-foreground">
-                  <Fingerprint className="size-3 shrink-0" aria-hidden /> {hash.slice(0, 24)}…
-                </p>
-              )}
+              <p className="mt-1 text-xs text-muted-foreground">Sealed on upload. We’ll know if this file ever changes.</p>
             </div>
             <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()}>
               Change
@@ -538,7 +526,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
         )}
       </div>
       <InlineError message={error} />
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
           Cancel
         </Button>
@@ -591,7 +579,7 @@ function DisputeDialog({ contract, milestone, onClose }: { contract: ContractDet
         <Textarea id="dp-reason" rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="The delivered files don’t match the brief we agreed on: …" autoFocus />
       </div>
       <InlineError message={error} />
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
           Cancel
         </Button>
@@ -610,7 +598,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
   const intent = useIntentKey()
   const [dispute, setDispute] = useState<MilestoneDisputeView | null>(null)
   const [loadError, setLoadError] = useState('')
-  const [resolution, setResolution] = useState<DisputeResolution>('RELEASE')
+  const [resolution, setResolution] = useState<DisputeResolution | null>(null)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -628,11 +616,11 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
   }, [milestone.id])
 
   async function submit() {
-    if (!dispute) return
+    if (!dispute || !resolution || !notes.trim()) return
     setBusy(true)
     setError('')
     try {
-      await api.disputes.resolve(dispute.id, resolution, notes.trim() || undefined, intent.current())
+      await api.disputes.resolve(dispute.id, resolution, notes.trim(), intent.current())
       void refresh()
       setDone(true)
       window.setTimeout(onClose, 1600)
@@ -686,7 +674,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
               </a>
             )}
           </div>
-          <RadioGroup value={resolution} onValueChange={(v) => setResolution(v as DisputeResolution)} className="grid-cols-2">
+          <RadioGroup value={resolution ?? ''} onValueChange={(v) => setResolution(v as DisputeResolution)} className="grid-cols-2" aria-label="Decision">
             <RadioCard value="RELEASE">
               <span className="block text-sm font-semibold">Release</span>
               <span className="block text-xs text-muted-foreground">Pay {firstName(contract.freelancerName)}</span>
@@ -700,18 +688,19 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
             <Label htmlFor="rs-notes">
               Reasoning <span className="font-normal text-muted-foreground">(shown to both sides)</span>
             </Label>
-            <Textarea id="rs-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="The delivered files meet the brief because…" />
+            <Textarea id="rs-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="The delivered files meet the brief because…" required />
+            <p className="text-xs text-muted-foreground">{resolution && notes.trim() ? 'This decision is final and can’t be changed.' : 'Choose an outcome and give your reasoning to continue.'}</p>
           </div>
         </>
       )}
       <InlineError message={error} />
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
           Cancel
         </Button>
-        <Button onClick={submit} disabled={busy || !dispute} className="h-9">
+        <Button onClick={submit} disabled={busy || !dispute || !resolution || !notes.trim()} className="h-9">
           {busy && <Loader2 className="animate-spin" aria-hidden />}
-          {resolution === 'RELEASE' ? 'Release' : 'Refund'} {formatInrShort(milestone.amountPaise)}
+          {resolution ? `${resolution === 'RELEASE' ? 'Release' : 'Refund'} ${formatInrShort(milestone.amountPaise)}` : 'Confirm decision'}
         </Button>
       </DialogFooter>
     </>
@@ -759,12 +748,12 @@ function ShareInviteDialog({ contract, onClose }: { contract: ContractDetail; on
         <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
           <MessageCircle className="size-5 text-emerald-600" aria-hidden /> Share a WhatsApp invite
         </DialogTitle>
-        <DialogDescription>A plain summary of the deal. Nothing private, no amounts you haven’t agreed.</DialogDescription>
+        <DialogDescription>Includes milestone names, amounts and due dates. Check before you send.</DialogDescription>
       </DialogHeader>
       <div className="relative rounded-2xl bg-[#e7f6e9] p-3 dark:bg-[#0f1d16]">
         <pre className="max-h-72 overflow-auto rounded-xl rounded-tl-sm bg-card p-3.5 font-sans text-[13px] leading-relaxed whitespace-pre-wrap shadow-sm">{text}</pre>
       </div>
-      <DialogFooter className="-mx-5 -mb-5 p-4">
+      <DialogFooter className="-mx-5 p-4">
         <Button variant="outline" onClick={copy} className="h-9">
           {copied ? <Check className="text-emerald-600" aria-hidden /> : <Copy aria-hidden />} {copied ? 'Copied' : 'Copy text'}
         </Button>
@@ -789,10 +778,10 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
   const payee = released ? contract.freelancerName : contract.clientName
   const [generated] = useState(() => new Date())
 
-  const row = (label: string, value: ReactNode, mono = false) => (
-    <div className="grid grid-cols-[150px_1fr] gap-3 border-b border-dashed py-2.5 text-sm last:border-0">
+  const row = (label: string, value: ReactNode) => (
+    <div className="grid grid-cols-1 gap-x-3 gap-y-0.5 border-b border-dashed py-2.5 text-sm last:border-0 sm:grid-cols-[150px_1fr]">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={cn('font-medium', mono && 'font-mono text-xs break-all')}>{value}</dd>
+      <dd className="min-w-0 font-medium break-words">{value}</dd>
     </div>
   )
 
@@ -810,10 +799,9 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
             </div>
           </div>
           <div className="text-right">
-            <p className="font-mono text-xs font-semibold">{reference}</p>
             <span
               className={cn(
-                'mt-1.5 inline-block -rotate-3 rounded-md border-2 px-2 py-0.5 text-xs font-medium tracking-widest uppercase',
+                'inline-block -rotate-3 rounded-md border-2 px-2 py-0.5 text-xs font-medium tracking-widest uppercase',
                 released ? 'border-emerald-600 text-emerald-700' : 'border-rose-600 text-rose-700',
               )}
             >
@@ -825,11 +813,12 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
           <p className="text-xs font-medium text-muted-foreground">{released ? 'Paid to freelancer' : 'Refunded to client'}</p>
           <p className="font-heading text-3xl font-medium tabular">{formatInr(milestone.amountPaise)}</p>
           <dl className="mt-3">
+            {row('Receipt reference', reference)}
             {row('Contract', contract.title)}
             {row('Milestone', `${milestone.seq}. ${milestone.title}`)}
             {row('Client', contract.clientName)}
             {row('Freelancer', contract.freelancerName)}
-            {row('Paid to', `${payee}’s wallet`)}
+            {row('Money moved', `Escrow → ${payee}’s wallet`)}
             {row('Locked on', fund ? formatWhenFull(fund.createdAt) : '—')}
             {row('Settled on', tx ? formatWhenFull(tx.createdAt) : '—')}
             {row(
@@ -843,15 +832,14 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
                     : 'Arbitrator decision',
             )}
             {row('Deliverable', milestone.latestDeliverableName ? `${milestone.latestDeliverableName} (${formatBytes(milestone.latestDeliverableSizeBytes)})` : 'None uploaded')}
-            {row('SHA-256', milestone.latestDeliverableSha256 ?? '—', true)}
-            {row('Ledger', `Debit Escrow −${formatInr(milestone.amountPaise)} · Credit ${released ? 'Freelancer' : 'Client'} wallet +${formatInr(milestone.amountPaise)} · Σ ₹0.00`)}
+            {milestone.latestDeliverableSha256 && row('File check', 'File verified at upload')}
           </dl>
         </div>
         <div className="border-t bg-slate-50 px-6 py-3 text-[11px] text-muted-foreground">
-          Simulated payment gateway · Amounts in INR · Generated {formatWhenFull(generated)}
+          Payments are simulated · Amounts in Indian rupees · Generated {formatWhenFull(generated)}
         </div>
       </div>
-      <DialogFooter className="no-print -mx-5 -mb-5 p-4">
+      <DialogFooter className="no-print -mx-5 p-4">
         <Button variant="outline" onClick={onClose} className="h-9">
           Close
         </Button>
@@ -867,6 +855,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
 
 function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; milestone: MilestoneResponse }) {
   const m = milestone
+  const { user } = useSession()
   return (
     <SheetContent className="w-full gap-0 sm:max-w-md">
       <SheetHeader className="border-b p-5">
@@ -894,13 +883,7 @@ function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; m
                 <Download aria-hidden /> Download file
               </a>
             </Button>
-            <div>
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                <Fingerprint className="size-3.5" aria-hidden /> SHA-256 fingerprint
-              </p>
-              <p className="mt-1.5 rounded-lg bg-muted p-2.5 font-mono text-[11px] leading-relaxed break-all">{m.latestDeliverableSha256}</p>
-              <p className="mt-1.5 text-xs text-muted-foreground">If even one byte of the file changes, this fingerprint changes. It proves what was delivered.</p>
-            </div>
+            <FileProof sha256={m.latestDeliverableSha256} technical={user?.role === 'ARBITRATOR'} />
             <dl className="divide-y rounded-xl border text-sm">
               <div className="flex justify-between p-3">
                 <dt className="text-muted-foreground">Status</dt>
@@ -922,7 +905,7 @@ function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; m
               </div>
               <div className="flex justify-between p-3">
                 <dt className="text-muted-foreground">File type</dt>
-                <dd className="font-medium">{m.latestDeliverableContentType || 'Unknown'}</dd>
+                <dd className="font-medium">{fileKind(m.latestDeliverableName)}</dd>
               </div>
             </dl>
           </>

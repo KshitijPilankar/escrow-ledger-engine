@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { AlertCircle, ArrowRight, BriefcaseBusiness, CheckCircle2, Eye, EyeOff, Laptop, Loader2, Lock, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Brand } from '@/components/brand'
-import { DevRoleSwitcher } from '@/components/dev-role-switcher'
+import { DemoAccounts } from '@/components/demo-accounts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -142,7 +142,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               {[
                 [Lock, 'Locked before work starts', 'The client funds each milestone up front, so the freelancer never works on a promise.'],
                 [ShieldCheck, 'Released on approval or silence', 'Approve to pay. If the review window closes, it pays automatically.'],
-                [CheckCircle2, 'Every rupee traceable', 'A double-entry ledger and audit trail record each movement.'],
+                [CheckCircle2, 'Every rupee accounted for', 'Every movement is recorded and traceable.'],
               ].map(([Icon, title, body]) => {
                 const I = Icon as typeof Lock
                 return (
@@ -159,7 +159,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               })}
             </ul>
           </div>
-          <p className="relative text-xs text-slate-500">Simulated payment gateway · Amounts in INR</p>
+          <p className="relative text-xs text-slate-400">Payments are simulated · Amounts in Indian rupees</p>
         </aside>
 
         <main className="grid-backdrop relative flex flex-col items-center justify-center px-4 py-10 sm:px-8">
@@ -279,7 +279,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               </p>
             </div>
 
-            <DevRoleSwitcher variant="pills" className="mt-5" />
+            {mode === 'login' && <DemoAccounts className="mt-5" />}
 
             <p className="mt-6 text-center text-xs text-muted-foreground">
               <Link to="/" className="hover:text-foreground">← Back to home</Link>

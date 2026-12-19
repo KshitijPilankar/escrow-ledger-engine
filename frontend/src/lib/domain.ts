@@ -66,7 +66,7 @@ const AUDIT_ACTION: Record<string, string> = {
   OPEN_DISPUTE: 'Opened a dispute',
   RESOLVE_DISPUTE: 'Decided the dispute',
   AUTO_RELEASE: 'Auto-released after the review window',
-  DEMO_EXPIRE: 'Fast-forwarded a deadline (dev)',
+  DEMO_EXPIRE: 'Deadline moved forward (demo)',
 }
 
 export function auditActionLabel(action: string): string {
@@ -84,6 +84,30 @@ export function reclaimOpensAt(m: MilestoneResponse): Date {
 
 export function canReclaimNow(m: MilestoneResponse, now = Date.now()): boolean {
   return m.status === 'FUNDED' && now > reclaimOpensAt(m).getTime()
+}
+
+/** Where a contract stands, counting money that can still be released. Refunds and cancellations are not progress owed. */
+export function contractProgress(contract: ContractDetail) {
+  const live = contract.milestones.filter((m) => m.status !== 'CANCELLED')
+  const sum = (rows: MilestoneResponse[]) => rows.reduce((s, m) => s + m.amountPaise, 0)
+  const released = sum(live.filter((m) => m.status === 'RELEASED'))
+  const refunded = sum(live.filter((m) => m.status === 'REFUNDED'))
+  const total = sum(live)
+  const payable = total - refunded
+  const pct = payable > 0 ? (released / payable) * 100 : 0
+  // Never round a real payment down to "0%", nor unfinished work up to "100%".
+  const label = pct > 0 && pct < 1 ? '<1%' : pct > 99 && pct < 100 ? '>99%' : `${Math.round(pct)}%`
+  return { total, released, refunded, payable, pct, label, closed: live.filter((m) => TERMINAL.has(m.status)).length, count: live.length }
+}
+
+/** Funded, nothing delivered, and the agreed date has gone by. */
+export function isOverdue(m: MilestoneResponse, now = Date.now()): boolean {
+  return m.status === 'FUNDED' && now > new Date(m.dueAt).getTime()
+}
+
+/** formatWhen for the middle of a sentence: "yesterday, 4:10 pm", "13 Dec, 6:00 pm". */
+function whenInline(value: string | Date, now: Date): string {
+  return formatWhen(value, now).replace(/^(Today|Yesterday|Tomorrow)/, (w) => w.toLowerCase())
 }
 
 /* ---------------------------------------------------------------- stepper */
@@ -147,12 +171,19 @@ export function nextCue(m: MilestoneResponse, contract: ContractDetail, role: Us
         ? `Lock the funds so ${freelancer} can start. The money waits in escrow, not with anyone.`
         : `Waiting for ${client} to lock the funds. Don’t start until it shows Funded.`
     case 'FUNDED': {
-      const due = formatWhen(m.dueAt, now)
-      if (isFreelancer) return `The money is safe in escrow. Upload your work before ${due}.`
-      if (isClient) {
-        if (canReclaimNow(m, now.getTime())) return 'The due date passed more than 48 hours ago. You can reclaim the escrow.'
-        return `${freelancer} is working on it. Due ${due}. If nothing arrives, you can reclaim 48 hours after that.`
+      const due = whenInline(m.dueAt, now)
+      if (isOverdue(m, now.getTime())) {
+        const reclaimable = canReclaimNow(m, now.getTime())
+        const opens = whenInline(reclaimOpensAt(m), now)
+        if (isFreelancer) return `This was due ${due}. Upload now: the client can reclaim the money ${reclaimable ? 'at any time' : `from ${opens}`}.`
+        if (isClient)
+          return reclaimable
+            ? `This was due ${due} and nothing has arrived. You can reclaim the money now.`
+            : `This was due ${due} and nothing has arrived yet. You can reclaim the money from ${opens}.`
+        return `This was due ${due} and ${freelancer} hasn’t delivered yet. ${client} can reclaim the money ${reclaimable ? 'now' : `from ${opens}`}.`
       }
+      if (isFreelancer) return `The money is safe in escrow. Upload your work before ${due}.`
+      if (isClient) return `${freelancer} is working on it. Due ${due}. If nothing arrives, you can reclaim 48 hours after that.`
       return `Funds are locked. Waiting for ${freelancer} to deliver, due ${due}.`
     }
     case 'SUBMITTED': {
@@ -183,9 +214,10 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${(b / 1024 / 1024).toFixed(2)} MB`
 }
 
-export function shortHash(hex: string | null | undefined): string {
-  if (!hex) return '—'
-  return `${hex.slice(0, 10)}…${hex.slice(-8)}`
+/** "logo.fig" → "FIG file". Never a MIME type; odd or missing extensions fall back to "File". */
+export function fileKind(name: string | null | undefined): string {
+  const ext = /\.([a-z0-9]{1,5})$/i.exec(String(name ?? ''))?.[1]
+  return ext ? `${ext.toUpperCase()} file` : 'File'
 }
 
 export function initials(name: string | null | undefined): string {

@@ -1,85 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, CheckCircle2, Copy, Download, FileText, Fingerprint, Gavel, Loader2, Quote, Scale, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, Download, FileText, Gavel, Loader2, Quote, Scale, ShieldCheck } from 'lucide-react'
 import { cn } from 'cn'
+import { FileProof } from '@/components/file-proof'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { GLIDE } from '@/lib/motion'
-import { api, formatInr, formatRelative, formatWhenFull, type ContractDetail, type MilestoneDisputeView, type MilestoneResponse, type SessionUser } from '@/lib/api'
-import { formatBytes } from '@/lib/domain'
+import { api, formatInr, formatRelative, formatWhenFull, type SessionUser } from '@/lib/api'
+import { fileKind, formatBytes } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
+import { useCases, type Case } from './cases'
 import { PageHeader } from './page-header'
 import { useActions } from './workspace/actions'
 
-interface Case {
-  view: MilestoneDisputeView
-  contract: ContractDetail
-  milestone: MilestoneResponse
-}
-
 type Tab = 'OPEN' | 'RESOLVED'
-
-async function mapLimit<T, R>(items: T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length)
-  let next = 0
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++
-        out[i] = await task(items[i])
-      }
-    }),
-  )
-  return out
-}
-
-/** Every dispute on every milestone this user can see, newest first. */
-function useCases(contracts: ContractDetail[] | undefined, version: Date | null) {
-  const [cases, setCases] = useState<Case[] | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (!contracts) return
-    let alive = true
-    const targets = contracts.flatMap((c) => c.milestones.filter((m) => m.latestDisputeStatus !== null).map((m) => ({ c, m })))
-    mapLimit(targets, 6, async ({ c, m }) => {
-      const views = await api.milestones.disputes(m.id)
-      return views.map((view) => ({ view, contract: c, milestone: m }))
-    })
-      .then((lists) => {
-        if (!alive) return
-        setCases(lists.flat().sort((a, b) => b.view.openedAt.localeCompare(a.view.openedAt)))
-        setError('')
-      })
-      .catch((err) => alive && setError(err instanceof Error ? err.message : 'We could not load the disputes.'))
-    return () => {
-      alive = false
-    }
-  }, [contracts, version])
-  return { cases, error }
-}
-
-function CopyHash({ hash }: { hash: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(hash).then(() => {
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 1500)
-        })
-      }}
-      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-      aria-label="Copy SHA-256"
-    >
-      {copied ? <Check className="size-3.5 text-emerald-600" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      {copied ? 'Copied' : 'Copy'}
-    </button>
-  )
-}
 
 function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
   const { open } = useActions()
@@ -143,7 +80,7 @@ function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{v.latestDeliverableName}</p>
                 <p className="text-xs text-muted-foreground">
-                  {formatBytes(v.latestDeliverableSizeBytes)} · {v.latestDeliverableContentType || 'file'} · uploaded {formatRelative(v.latestDeliverableUploadedAt)}
+                  {fileKind(v.latestDeliverableName)} · {formatBytes(v.latestDeliverableSizeBytes)} · uploaded {formatRelative(v.latestDeliverableUploadedAt)}
                 </p>
               </div>
               <Button asChild size="sm" variant="outline" className="h-8 rounded-full">
@@ -152,16 +89,7 @@ function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
                 </a>
               </Button>
             </div>
-            <div className="mt-4">
-              <div className="flex items-center justify-between">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <Fingerprint className="size-3.5" aria-hidden /> SHA-256 fingerprint
-                </p>
-                {v.latestDeliverableSha256 && <CopyHash hash={v.latestDeliverableSha256} />}
-              </div>
-              <p className="mt-1.5 rounded-lg bg-muted p-2.5 font-mono text-[11px] leading-relaxed break-all">{v.latestDeliverableSha256}</p>
-              <p className="mt-1.5 text-xs text-muted-foreground">Recorded at upload. A downloaded copy that hashes differently is not the delivered file.</p>
-            </div>
+            <FileProof sha256={v.latestDeliverableSha256} technical={user.role === 'ARBITRATOR'} className="mt-4" />
           </>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">Nothing was delivered before this dispute was raised. The case rests on the written reasons.</p>

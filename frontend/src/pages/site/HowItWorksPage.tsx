@@ -10,7 +10,7 @@ import { PillLink } from './SiteLayout'
 
 const STEPS = [
   { icon: Lock, title: 'Lock', body: 'The client funds a milestone. The money leaves the payment gateway and lands in an escrow account that belongs to that milestone alone.' },
-  { icon: FileCheck2, title: 'Deliver', body: 'The freelancer uploads the work. It is fingerprinted with SHA-256 and a 72-hour review window starts for the client.' },
+  { icon: FileCheck2, title: 'Deliver', body: 'The freelancer uploads the work. It is time-stamped and sealed, and a 72-hour review window starts for the client.' },
   { icon: Unlock, title: 'Release', body: 'The client approves and the escrow pays the freelancer’s wallet. If the client stays silent, it releases when the window closes.' },
 ]
 
@@ -20,7 +20,7 @@ function SimulatorSection() {
       <div className="grid items-center gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:gap-20">
         <div>
           <SectionHead eyebrow="Live escrow simulator" title="Watch one milestone move, rupee by rupee.">
-            Click through the three steps. The beam shows where the money is, and the ledger below writes the matching debit and credit.
+            Click through the three steps. The beam shows where the money is, and the record below shows what left and what arrived.
           </SectionHead>
           <ol className="mt-10 border-t border-ink/10">
             {STEPS.map((s, i) => (
@@ -53,7 +53,7 @@ function SimulatorSection() {
 const STATES = [
   { key: 'PENDING_FUNDING', label: 'Pending funding', who: 'Client', body: 'The milestone exists with an amount and a due date. No money has moved yet, so it can still be cancelled at no cost.' },
   { key: 'FUNDED', label: 'Funded', who: 'Client → Escrow', body: 'The amount is locked in the milestone’s escrow account. The freelancer can start. 48 hours after the due date, if nothing arrives, the client may reclaim.' },
-  { key: 'SUBMITTED', label: 'Submitted', who: 'Freelancer', body: 'A deliverable is uploaded and fingerprinted. The review window starts. The client may approve, or request changes up to twice.' },
+  { key: 'SUBMITTED', label: 'Submitted', who: 'Freelancer', body: 'The work is uploaded, time-stamped and sealed. The review window starts. The client may approve, or request changes up to twice.' },
   { key: 'RELEASED', label: 'Released', who: 'Escrow → Freelancer', body: 'Approved, or the window closed in silence. The escrow pays the freelancer’s wallet and a receipt is issued. This cannot be reversed.' },
 ]
 const BRANCHES = [
@@ -131,7 +131,7 @@ const ROLES = [
     label: 'Client',
     icon: Briefcase,
     does: ['Creates the contract with the freelancer’s email', 'Adds milestones with an amount and a due date', 'Locks each milestone before work starts', 'Approves, or asks for changes up to twice', 'Reclaims if nothing is delivered 48 h after the due date'],
-    safe: ['Money moves only for delivered work', 'Every delivery is fingerprinted', 'A neutral arbitrator if things go wrong'],
+    safe: ['Money moves only for delivered work', 'Every delivery is time-stamped and sealed', 'A neutral arbitrator if things go wrong'],
   },
   {
     key: 'freelancer',
@@ -144,15 +144,15 @@ const ROLES = [
     key: 'arbitrator',
     label: 'Arbitrator',
     icon: Gavel,
-    does: ['Sees the queue of open disputes', 'Reads both sides and downloads the evidence', 'Checks the SHA-256 fingerprint', 'Releases to the freelancer or refunds the client', 'Leaves notes on the decision'],
+    does: ['Sees the queue of open disputes', 'Reads both sides and downloads the evidence', 'Confirms the file is the original', 'Releases to the freelancer or refunds the client', 'Leaves notes on the decision'],
     safe: ['Cannot see wallets or the ledger', 'Cannot move money except by deciding', 'Every decision lands in the audit trail'],
   },
   {
     key: 'admin',
     label: 'Admin',
     icon: ShieldCheck,
-    does: ['Watches the books-balanced health check', 'Inspects every account and money trail', 'Reads the audit trail live', 'Runs the concurrency stress demo', 'Fast-forwards deadlines in the dev build'],
-    safe: ['Cannot edit balances: they are derived', 'Cannot approve on a client’s behalf', 'Sees everything, changes nothing silently'],
+    does: ['Watches the books-balanced health check', 'Inspects every account and money trail', 'Reads the audit trail live'],
+    safe: ['Cannot edit balances', 'Cannot approve on a client’s behalf', 'Sees everything, changes nothing silently'],
   },
 ] as const
 
@@ -242,12 +242,12 @@ function Rules() {
 }
 
 const FAQ = [
-  ['Is this real money?', 'No. This build uses a simulated payment gateway. Amounts are shown in Indian rupees so the flow feels real, but no bank, card or UPI account is ever charged.'],
+  ['Is this real money?', 'No. Payments are simulated. Amounts are shown in Indian rupees, but no bank, card or UPI account is ever charged.'],
   ['What if the client never reviews my work?', 'After you upload, the client has a review window (72 hours by default). If they neither approve nor ask for changes in that time, the payment is released to you automatically.'],
   ['What if the freelancer never delivers?', 'The money stays locked in escrow. Once the due date has passed by more than 48 hours, the client can reclaim it back to their wallet.'],
   ['Can the client keep asking for changes?', 'No. A client can ask for changes twice per milestone. After that, they approve or raise a dispute.'],
   ['Who decides a dispute?', 'A neutral arbitrator reads both sides and the delivered file, then either releases the money to the freelancer or refunds the client. The money stays locked until then.'],
-  ['Can a double click or a bad network pay twice?', 'No. Every money action carries an idempotency key and runs under row locks, so a repeat returns the first result instead of moving money again.'],
+  ['Can a double click or a bad network pay twice?', 'No. A repeat is ignored and only one payment is made.'],
 ]
 
 function Faq() {

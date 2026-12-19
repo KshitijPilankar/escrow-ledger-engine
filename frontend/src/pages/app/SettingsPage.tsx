@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { LayoutGroup, motion } from 'framer-motion'
-import { ArrowRight, BookOpenCheck, Check, Loader2, LogOut } from 'lucide-react'
+import { Check, Loader2, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
-import { useDevSwitch } from '@/components/dev-role-switcher'
 import { Button } from '@/components/ui/button'
 import { api, formatInr, roleLabel, type SessionUser } from '@/lib/api'
-import { DEV_ACCOUNTS, useDevMode } from '@/lib/dev'
+import { useDevMode } from '@/lib/dev'
 import { initials } from '@/lib/domain'
 import { GLIDE } from '@/lib/motion'
 import { useSession } from '@/lib/session-context'
 import { useTheme, type Theme } from '@/lib/theme'
+import { DemoToolsDialog } from './DemoTools'
 import { PageHeader } from './page-header'
 
 /* ================================================================ building blocks */
@@ -34,7 +34,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm font-medium break-all">{children}</dd>
+      <dd className="min-w-0 text-sm font-medium break-words">{children}</dd>
     </div>
   )
 }
@@ -121,60 +121,28 @@ function LocalClock({ zone }: { zone: string }) {
   return <span className="tabular">{fmt.format(now)}</span>
 }
 
+/** "Asia/Calcutta" → "India Standard Time (GMT+5:30)". */
+function zoneLabel(zone: string): string {
+  const part = (style: 'long' | 'shortOffset') => new Intl.DateTimeFormat('en-IN', { timeZone: zone, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value
+  const name = part('long')
+  const offset = part('shortOffset')
+  if (!name) return offset ?? 'Local time'
+  return offset && offset !== name ? `${name} (${offset})` : name
+}
+
 function Regional() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time'
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
   return (
     <dl className="divide-y rounded-xl border bg-card px-4">
-      <Row label="Currency">INR · ₹ (whole paise, no floating point)</Row>
+      <Row label="Currency">Indian rupee (₹)</Row>
       <Row label="Number format">
         <span className="tabular">{formatInr(1_23_45_678_00)}</span>
       </Row>
-      <Row label="Time zone">{zone} · Local time</Row>
+      <Row label="Time zone">{zoneLabel(zone)}</Row>
       <Row label="Right now">
         <LocalClock zone={zone} />
       </Row>
     </dl>
-  )
-}
-
-/* ================================================================ dev */
-
-function DevControls({ user }: { user: SessionUser }) {
-  const { switchTo, busy } = useDevSwitch()
-  return (
-    <div className="space-y-3">
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
-        {DEV_ACCOUNTS.map((a) => {
-          const active = user.role === a.role
-          return (
-            <li key={a.email}>
-              <button
-                type="button"
-                aria-pressed={active}
-                disabled={busy !== null || active}
-                onClick={() => void switchTo(a)}
-                className={cn(
-                  'flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default',
-                  active ? 'border-primary/50' : 'hover:border-foreground/15',
-                )}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold ring-1 ring-border">
-                  {busy === a.email ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : initials(a.name)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{a.name}</span>
-                  <span className="block text-xs text-muted-foreground">{roleLabel(a.role)}</span>
-                </span>
-                {active && <span className="text-xs font-medium text-primary dark:text-[#a5b0ff]">Current</span>}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <Link to="/inspector" className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/85 transition-colors hover:text-foreground">
-        <BookOpenCheck className="size-4" aria-hidden /> Open the Ledger Inspector <ArrowRight className="size-3.5" aria-hidden />
-      </Link>
-    </div>
   )
 }
 
@@ -185,6 +153,7 @@ export default function SettingsPage() {
   const dev = useDevMode()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
 
   async function signOut() {
     setSigningOut(true)
@@ -214,13 +183,10 @@ export default function SettingsPage() {
           </div>
           <dl className="mt-4 divide-y rounded-xl border px-4">
             <Row label="Role">{roleLabel(user.role)}</Row>
-            <Row label="Member ID">
-              <span className="font-mono text-[13px]">#{user.id}</span>
-            </Row>
           </dl>
         </Section>
 
-        <Section id="appearance-title" title="Appearance" description="Obsidian Dark is the default. Both themes keep WCAG AA contrast.">
+        <Section id="appearance-title" title="Appearance" description="Choose how the workspace looks.">
           <Appearance />
         </Section>
 
@@ -228,18 +194,21 @@ export default function SettingsPage() {
           <Regional />
         </Section>
 
-        {dev && (
-          <Section id="dev-title" title="Developer mode" description="Shown only while the server runs the dev profile. Switch to a seeded role in one click.">
-            <DevControls user={user} />
-          </Section>
-        )}
-
         <Section id="session-title" title="Session" description="Signing out ends this session in every tab.">
           <Button variant="outline" className="h-9 rounded-full" onClick={() => void signOut()} disabled={signingOut}>
             {signingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut aria-hidden />} Sign out
           </Button>
         </Section>
       </div>
+
+      {dev && (
+        <div className="text-center">
+          <button type="button" onClick={() => setToolsOpen(true)} className="rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+            Demo tools
+          </button>
+          <DemoToolsDialog user={user} open={toolsOpen} onOpenChange={setToolsOpen} />
+        </div>
+      )}
     </div>
   )
 }

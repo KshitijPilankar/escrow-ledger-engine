@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Menu, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Brand } from '@/components/brand'
-import { DevRoleSwitcher } from '@/components/dev-role-switcher'
-import { useDevMode } from '@/lib/dev'
 import { useSession } from '@/lib/session-context'
 import { SITE_NAV } from './site-config'
 
@@ -53,7 +51,6 @@ function useNavTheme(): { theme: NavTheme; scrolled: boolean } {
 
 function SiteHeader() {
   const { user } = useSession()
-  const dev = useDevMode()
   const { theme, scrolled } = useNavTheme()
   const [open, setOpen] = useState(false)
   const location = useLocation()
@@ -97,7 +94,6 @@ function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {dev && <DevRoleSwitcher variant="menu" tone={dark ? 'dark' : 'light'} className="hidden sm:block" />}
           {user ? (
             <PillLink to="/dashboard" tone="primary">
               <span className="hidden sm:inline">Open workspace</span>
@@ -158,11 +154,6 @@ function SiteHeader() {
                 </motion.div>
               ))}
             </nav>
-            {dev && (
-              <div className="px-5 pt-6">
-                <DevRoleSwitcher variant="menu" tone="dark" />
-              </div>
-            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -236,21 +227,21 @@ const FOOTER_COLS: { title: string; links: { label: string; to: string }[] }[] =
     ],
   },
   {
-    title: 'Verification',
+    title: 'Trust & safety',
     links: [
-      { label: 'Security & architecture', to: '/security' },
-      { label: 'Row-level locking', to: '/security#locking' },
-      { label: 'Double-entry ledger', to: '/security#ledger' },
-      { label: 'Ledger inspector', to: '/inspector' },
+      { label: 'Security', to: '/security' },
+      { label: 'Duplicate-payment protection', to: '/security#duplicates' },
+      { label: 'Balanced books', to: '/security#ledger' },
+      { label: 'Ledger Inspector', to: '/inspector' },
     ],
   },
   {
-    title: 'Demo & access',
+    title: 'Account',
     links: [
       { label: 'Sign in', to: '/login' },
       { label: 'Create an account', to: '/register' },
-      { label: 'Disputes centre', to: '/disputes' },
       { label: 'Contracts', to: '/contracts' },
+      { label: 'Disputes', to: '/disputes' },
     ],
   },
 ]
@@ -283,16 +274,8 @@ function SiteFooter() {
         </div>
 
         <div className="mt-16 border-t border-white/10 pt-8 text-xs leading-relaxed text-mist-3">
-          <p className="max-w-4xl">
-            <span className="mr-2 inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 font-medium text-amber-200">Simulated payment gateway</span>
-            Milestone Escrow is an academic project. Payments run through a simulated gateway: amounts are shown in Indian rupees so the flow feels real, but no bank,
-            card or UPI account is ever charged, and no money leaves the platform. Balances, receipts and arbitration decisions are demonstrations of the ledger, not
-            financial records.
-          </p>
-          <p className="mt-6 flex flex-wrap justify-between gap-3">
-            <span>© {new Date().getFullYear()} Milestone Escrow</span>
-            <span>Built with Spring Boot, a double-entry ledger and React</span>
-          </p>
+          <p className="max-w-4xl">Payments are simulated. Amounts are shown in Indian rupees and no bank, card or UPI account is ever charged.</p>
+          <p className="mt-6">© {new Date().getFullYear()} Milestone Escrow</p>
         </div>
       </div>
     </footer>

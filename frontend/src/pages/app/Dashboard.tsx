@@ -11,6 +11,7 @@ import { useSession } from '@/lib/session-context'
 import { useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { ActivityChart } from './ActivityChart'
 import { attentionItems, type AttentionItem } from './attention'
+import { useCases, type Case } from './cases'
 import { CashflowCard, KpiCards } from './Insights'
 import { PageHeader } from './page-header'
 
@@ -84,7 +85,7 @@ interface ActivityRow {
   when: string
 }
 
-function activityFor(data: WorkspaceData): ActivityRow[] {
+function moneyActivity(data: WorkspaceData): ActivityRow[] {
   if (data.ledger) {
     return [...data.ledger]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.transactionId - a.transactionId)
@@ -99,23 +100,43 @@ function activityFor(data: WorkspaceData): ActivityRow[] {
         when: formatRelative(r.createdAt),
       }))
   }
-  return [...(data.disputes ?? [])]
-    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
-    .slice(0, 5)
-    .map((d) => ({
-      key: `d-${d.id}`,
-      icon: Scale,
-      tone: 'text-amber-700 bg-amber-50',
-      title: `Dispute opened by ${d.openedByName}`,
-      sub: `${d.milestoneTitle} · ${d.contractTitle}`,
-      amount: formatInr(d.amountPaise),
-      when: formatRelative(d.openedAt),
-    }))
+  return []
 }
 
-function RecentActivity({ data }: { data: WorkspaceData }) {
-  const rows = activityFor(data)
+/** The arbitrator's feed: disputes opened and decided, so a quiet queue never reads as "none ever". */
+function disputeActivity(cases: Case[]): ActivityRow[] {
+  return cases
+    .flatMap(({ view: v, contract: c, milestone: m }) => {
+      const sub = `${m.title} · ${c.title}`
+      const amount = formatInr(m.amountPaise)
+      const events = [{ at: v.openedAt, row: { key: `o-${v.id}`, icon: Scale, tone: 'text-amber-700 bg-amber-50', title: `Dispute opened by ${v.openedByName}`, sub, amount, when: formatRelative(v.openedAt) } }]
+      if (v.status === 'RESOLVED' && v.resolvedAt) {
+        const released = v.resolution === 'RELEASE'
+        events.push({
+          at: v.resolvedAt,
+          row: {
+            key: `r-${v.id}`,
+            icon: released ? ArrowUpRight : Undo2,
+            tone: released ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50',
+            title: released ? `Decided: released to ${c.freelancerName}` : `Decided: refunded to ${c.clientName}`,
+            sub,
+            amount,
+            when: formatRelative(v.resolvedAt),
+          },
+        })
+      }
+      return events
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 5)
+    .map((e) => e.row)
+}
+
+function RecentActivity({ data, version }: { data: WorkspaceData; version: Date | null }) {
   const viaLedger = !!data.ledger
+  const { cases, error } = useCases(viaLedger ? undefined : data.contracts, version)
+  const loading = !viaLedger && !cases && !error
+  const rows = viaLedger ? moneyActivity(data) : disputeActivity(cases ?? [])
   return (
     <section className="min-w-0 rounded-2xl border bg-card p-5 shadow-xs" aria-labelledby="activity-title">
       <div className="flex items-center justify-between">
@@ -126,8 +147,16 @@ function RecentActivity({ data }: { data: WorkspaceData }) {
           {viaLedger ? 'All transactions' : 'Disputes centre'}
         </Link>
       </div>
-      {rows.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">{viaLedger ? 'No money has moved yet.' : 'No disputes have been opened.'}</p>
+      {loading ? (
+        <div className="mt-4 space-y-3" aria-busy>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-10" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          {viaLedger ? 'No money has moved yet.' : error ? 'We could not load past disputes. Open the Disputes centre to try again.' : 'No disputes have been opened.'}
+        </p>
       ) : (
         <ul className="mt-3 divide-y">
           {rows.map((r) => (
@@ -217,7 +246,7 @@ export default function Dashboard() {
           <CashflowCard user={user} data={data} />
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <NeedsAction user={user} data={data} />
-            <RecentActivity data={data} />
+            <RecentActivity data={data} version={lastUpdated} />
           </div>
           {showActivity && <ActivityChart rows={audit} compact />}
         </>

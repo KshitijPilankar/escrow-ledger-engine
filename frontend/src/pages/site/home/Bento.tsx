@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { CheckCircle2, Fingerprint, Printer, Timer } from 'lucide-react'
+import { BadgeCheck, CheckCircle2, FileText, Printer, Timer } from 'lucide-react'
 import { cn } from 'cn'
 import { Slider } from '@/components/ui/slider'
 import { formatInr } from '@/lib/api'
-import { EASE_OUT } from '../site-config'
 import { LightBand, Reveal, SectionHead } from '../parts'
 
 function Tile({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -64,48 +63,33 @@ function ReviewWindowCard() {
           </div>
         </div>
       </Tile>
-      <CardText title="Review windows that end on time">Silence is not a way to avoid paying. When the window closes, the scheduler releases the money and writes it to the audit trail.</CardText>
+      <CardText title="Review windows that end on time">Silence is not a way to avoid paying. When the window closes, the payment releases automatically and both sides can see it happened.</CardText>
     </div>
   )
 }
 
-/* ------------------------------------------------------------ SHA-256 */
+/* ------------------------------------------------------------ proof of delivery */
 
-async function sha256(text: string): Promise<string | null> {
-  if (!globalThis.crypto?.subtle) return null
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-function HashCard() {
-  const [text, setText] = useState('brand-identity-v2.zip')
-  const [hash, setHash] = useState<string | null>('')
-  useEffect(() => {
-    let alive = true
-    void sha256(text).then((h) => alive && setHash(h))
-    return () => {
-      alive = false
-    }
-  }, [text])
+function ProofCard() {
   return (
     <div>
-      <Tile className="flex min-h-[300px] flex-col p-6">
-        <Fingerprint className="size-6 text-primary" aria-hidden />
-        <label htmlFor="hash-input" className="mt-5 text-sm text-ink-2">
-          Type anything: a file name, a sentence
-        </label>
-        <input
-          id="hash-input"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={120}
-          className="mt-2 h-10 w-full rounded-lg border border-ink/10 bg-white px-3 text-[15px] text-ink outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/40"
-        />
-        <p className="mt-auto pt-5 font-mono text-[11.5px] leading-relaxed break-all text-ink" aria-live="polite">
-          {hash === null ? 'Fingerprinting needs a secure context (https or localhost).' : hash}
-        </p>
+      <Tile className="grid min-h-[300px] place-items-center p-6">
+        <div className="w-full max-w-[290px] rounded-lg bg-white p-5 shadow-[0_24px_48px_-24px_rgba(42,41,36,0.35)]">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent">
+              <FileText className="size-5 text-primary" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[15px] font-medium text-ink">brand-identity-v2.zip</p>
+              <p className="text-xs text-ink-2">Uploaded Mon, 10:12 am</p>
+            </div>
+          </div>
+          <p className="mt-5 flex items-center gap-2 border-t border-ink/10 pt-4 text-[13px] font-medium whitespace-nowrap text-emerald-700">
+            <BadgeCheck className="size-4 shrink-0" aria-hidden /> Verified · unchanged since upload
+          </p>
+        </div>
       </Tile>
-      <CardText title="SHA-256 on every delivery">Change one character and the fingerprint changes completely. Arbitrators see exactly the file that was delivered.</CardText>
+      <CardText title="Proof of delivery">Every upload is time-stamped and sealed. If there is a dispute, the arbitrator opens exactly the file that was delivered.</CardText>
     </div>
   )
 }
@@ -125,61 +109,51 @@ function ReceiptCard() {
           <p className="text-2xl font-medium tracking-[-0.02em] text-ink tabular">{formatInr(3_500_000)}</p>
           <div className="mt-4 space-y-1.5 border-t border-dashed border-ink/15 pt-3 text-xs text-ink-2">
             <p className="flex justify-between">
-              <span>Reference</span>
-              <span className="font-mono text-ink">ESC-7K2Q-91F</span>
+              <span>Milestone</span>
+              <span className="text-ink">Logo &amp; identity</span>
             </p>
             <p className="flex justify-between">
               <span>Fee</span>
               <span className="text-ink tabular">₹0.00</span>
             </p>
             <p className="flex justify-between">
-              <span>Ledger</span>
-              <span className="text-emerald-700">Balanced</span>
+              <span>Status</span>
+              <span className="text-emerald-700">Receipt ready</span>
             </p>
           </div>
         </motion.div>
       </Tile>
-      <CardText title="Instant INR receipts">Every release and refund has a printable, bank-statement style certificate with a reference you can read aloud.</CardText>
+      <CardText title="Instant INR receipts">Every release and refund comes with a certificate you can print or save, laid out like a bank statement.</CardText>
     </div>
   )
 }
 
-/* ------------------------------------------------------------ paise-exact */
+/* ------------------------------------------------------------ exact amounts */
 
-function PaiseCard() {
-  const [exact, setExact] = useState(true)
+/** ₹10,000 does not divide by three; the parts still add up to it. */
+const SPLIT = [333_333, 333_333, 333_334]
+
+function ExactCard() {
   return (
     <div>
-      <Tile className="flex min-h-[300px] flex-col justify-between gap-8 p-6 sm:p-8">
-        <div className="inline-grid w-fit grid-cols-2 rounded-full bg-white p-1 text-sm" role="radiogroup" aria-label="Number format">
-          {[
-            [false, 'Floating point'],
-            [true, 'Whole paise'],
-          ].map(([v, label]) => (
-            <button
-              key={String(v)}
-              type="button"
-              role="radio"
-              aria-checked={exact === v}
-              onClick={() => setExact(v as boolean)}
-              className={cn('relative rounded-full px-4 py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50', exact === v ? 'text-white' : 'text-ink-2 hover:text-ink')}
-            >
-              {exact === v && <motion.span layoutId="paise-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ duration: 0.35, ease: EASE_OUT }} />}
-              <span className="relative">{label as string}</span>
-            </button>
+      <Tile className="flex min-h-[300px] flex-col justify-center gap-6 p-6 sm:p-8">
+        <p className="text-sm text-ink-2">{formatInr(SPLIT.reduce((s, p) => s + p, 0))} split across three milestones</p>
+        <ul className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+          {SPLIT.map((paise, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3 rounded-lg bg-white px-4 py-3 sm:block">
+              <span className="text-xs text-ink-2">Milestone {i + 1}</span>
+              <span className="block text-lg font-medium tracking-[-0.02em] text-ink tabular sm:mt-1 sm:text-xl">{formatInr(paise)}</span>
+            </li>
           ))}
-        </div>
-        <AnimatePresence mode="wait">
-          <motion.div key={String(exact)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE_OUT }}>
-            <p className="font-mono text-sm text-ink-2">{exact ? '10 + 20 (paise, as integers)' : '0.10 + 0.20 (rupees, as floats)'}</p>
-            <p className={cn('mt-2 text-[1.9rem] leading-tight font-medium tracking-[-0.03em] tabular sm:text-[2.6rem]', exact ? 'text-ink' : 'text-rose-600')}>
-              {exact ? '= 30 paise = ₹0.30' : `= ${0.1 + 0.2}`}
-            </p>
-            <p className="mt-2 text-sm text-ink-2">{exact ? 'Exact, every time. Nothing rounds away between accounts.' : 'A fraction of a paisa appears from nowhere. Multiply by a million transactions.'}</p>
-          </motion.div>
-        </AnimatePresence>
+        </ul>
+        <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-ink/10 pt-4">
+          <span className="text-sm text-ink-2">Adds up to</span>
+          <span className="flex items-center gap-2 text-xl font-medium tracking-[-0.02em] text-ink tabular">
+            <CheckCircle2 className="size-4 text-emerald-700" aria-hidden /> {formatInr(SPLIT.reduce((s, p) => s + p, 0))}
+          </span>
+        </p>
       </Tile>
-      <CardText title="Paise-exact money">Amounts are stored and moved as whole paise, never floating point, so every account reconciles to the last paisa.</CardText>
+      <CardText title="Exact to the paisa">Nothing is rounded away between accounts. What the client locks is what the freelancer receives.</CardText>
     </div>
   )
 }
@@ -195,13 +169,13 @@ export function Bento() {
           <ReviewWindowCard />
         </Reveal>
         <Reveal i={1}>
-          <HashCard />
+          <ProofCard />
         </Reveal>
         <Reveal>
           <ReceiptCard />
         </Reveal>
         <Reveal i={1} className="lg:col-span-2">
-          <PaiseCard />
+          <ExactCard />
         </Reveal>
       </div>
     </LightBand>

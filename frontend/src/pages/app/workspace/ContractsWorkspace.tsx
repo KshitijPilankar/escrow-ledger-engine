@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   BadgeCheck,
   CalendarClock,
-  FastForward,
   FileSearch,
   FileText,
   Handshake,
@@ -40,8 +39,7 @@ import {
   type SessionUser,
 } from '@/lib/api'
 import { GLIDE } from '@/lib/motion'
-import { useDevMode } from '@/lib/dev'
-import { canReclaimNow, nextCue, reclaimOpensAt, TERMINAL } from '@/lib/domain'
+import { canReclaimNow, contractProgress, isOverdue, nextCue, reclaimOpensAt, TERMINAL } from '@/lib/domain'
 import { useActions, type ActionRequest } from './actions'
 
 /* ================================================================ which buttons for whom */
@@ -55,12 +53,11 @@ interface MilestoneButton {
   disabledReason?: string
 }
 
-function milestoneButtons(contract: ContractDetail, m: MilestoneResponse, user: SessionUser, dev: boolean): MilestoneButton[] {
+function milestoneButtons(contract: ContractDetail, m: MilestoneResponse, user: SessionUser): MilestoneButton[] {
   const role = user.role
   const isClient = role === 'CLIENT' && contract.clientId === user.id
   const isFreelancer = role === 'FREELANCER' && contract.freelancerId === user.id
   const freelancer = firstName(contract.freelancerName)
-  const client = firstName(contract.clientName)
   const out: MilestoneButton[] = []
   const amount = formatInrShort(m.amountPaise)
   const disputeOpen = m.latestDisputeStatus === 'OPEN'
@@ -190,29 +187,6 @@ function milestoneButtons(contract: ContractDetail, m: MilestoneResponse, user: 
     out.push({ key: 'resolve', label: 'Decide dispute', icon: Scale, variant: 'warning', request: { kind: 'resolve', contract, milestone: m } })
   }
 
-  if (role === 'ADMIN' && dev && (m.status === 'SUBMITTED' || m.status === 'FUNDED')) {
-    const review = m.status === 'SUBMITTED'
-    out.push({
-      key: 'expire',
-      label: review ? 'Fast-forward review' : 'Fast-forward due date',
-      icon: FastForward,
-      variant: 'outline',
-      request: {
-        kind: 'confirm',
-        spec: {
-          title: review ? 'Skip to the end of the review window?' : 'Skip past the due date?',
-          description: review
-            ? `Dev only. The review deadline moves into the past and the auto-release job runs now, so ${formatInr(m.amountPaise)} releases to ${contract.freelancerName} as if ${client} stayed silent.`
-            : `Dev only. The due date moves back past the 48-hour grace, so ${client} can reclaim the escrow straight away.`,
-          confirmLabel: 'Fast-forward',
-          run: () => api.dev.expire(m.id, review ? 'REVIEW' : 'DUE'),
-          successTitle: review ? 'Review window closed' : 'Due date moved back',
-          successBody: review ? 'The auto-release job has run.' : `${client} can now reclaim.`,
-        },
-      },
-    })
-  }
-
   if (m.latestDeliverableId) {
     out.push({ key: 'deliverable', label: 'Deliverable', icon: FileSearch, variant: 'ghost', request: { kind: 'deliverable', contract, milestone: m } })
   }
@@ -265,8 +239,7 @@ function ActionButton({ b }: { b: MilestoneButton }) {
 /* ================================================================ milestone card */
 
 function MilestoneCard({ contract, m, user, highlight }: { contract: ContractDetail; m: MilestoneResponse; user: SessionUser; highlight: boolean }) {
-  const dev = useDevMode()
-  const buttons = milestoneButtons(contract, m, user, dev)
+  const buttons = milestoneButtons(contract, m, user)
   const primary = buttons.filter((b) => !['deliverable', 'disputes', 'receipt'].includes(b.key))
   const secondary = buttons.filter((b) => ['deliverable', 'disputes', 'receipt'].includes(b.key))
   const ref = useRef<HTMLLIElement>(null)
@@ -299,7 +272,7 @@ function MilestoneCard({ contract, m, user, highlight }: { contract: ContractDet
           {m.description && <p className="mt-1 text-sm text-muted-foreground">{m.description}</p>}
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1" title={formatWhenFull(m.dueAt)}>
-              <CalendarClock className="size-3.5" aria-hidden /> Due {formatWhen(m.dueAt)}
+              <CalendarClock className="size-3.5" aria-hidden /> {isOverdue(m) ? 'Was due' : 'Due'} {formatWhen(m.dueAt)}
             </span>
             {m.status === 'SUBMITTED' && m.reviewDeadline && (
               <span className="inline-flex items-center gap-1 font-medium text-sky-700" title={formatWhenFull(m.reviewDeadline)}>
@@ -352,17 +325,14 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
   const { open } = useActions()
   const isClient = user.role === 'CLIENT' && contract.clientId === user.id
   const isFreelancer = user.role === 'FREELANCER' && contract.freelancerId === user.id
-  const live = contract.milestones.filter((m) => m.status !== 'CANCELLED')
-  const total = live.reduce((s, m) => s + m.amountPaise, 0)
-  const released = live.filter((m) => m.status === 'RELEASED').reduce((s, m) => s + m.amountPaise, 0)
-  const pct = total ? Math.round((released / total) * 100) : 0
+  const p = contractProgress(contract)
   const counterpart = isClient ? contract.freelancerName : isFreelancer ? contract.clientName : null
 
   return (
     <div className="min-w-0">
       <div className="rounded-2xl border bg-card p-5 shadow-xs">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="min-w-0 sm:flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-heading text-xl font-medium">{contract.title}</h3>
               <StatusPill status={contract.status} />
@@ -380,7 +350,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
               · started {formatRelative(contract.createdAt)} · {contract.reviewWindowHours} h review window
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 sm:shrink-0">
             {isFreelancer && contract.status === 'DRAFT' && (
               <Button
                 size="sm"
@@ -417,18 +387,22 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
         <div className="mt-5 grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
           <div>
             <p className="text-xs text-muted-foreground">Contract value</p>
-            <p className="font-heading text-2xl font-medium tabular">{formatInr(total)}</p>
+            <p className="font-heading text-2xl font-medium tabular">{formatInr(p.total)}</p>
           </div>
           <div>
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>
-                {formatInrShort(released)} released of {formatInrShort(total)}
-              </span>
-              <span className="tabular">{pct}%</span>
+            <div className="flex justify-between gap-3 text-xs text-muted-foreground">
+              <span>{p.payable > 0 || p.refunded === 0 ? `${formatInrShort(p.released)} released of ${formatInrShort(p.payable)}` : 'Everything was refunded'}</span>
+              {(p.payable > 0 || p.refunded === 0) && <span className="tabular">{p.label}</span>}
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
-              <motion.div className="h-full rounded-full bg-emerald-500" initial={false} animate={{ width: `${pct}%` }} transition={{ duration: 0.6 }} />
+              <motion.div className="h-full rounded-full bg-emerald-500" initial={false} animate={{ width: `${p.pct}%` }} style={{ minWidth: p.pct > 0 ? 6 : 0 }} transition={{ duration: 0.6 }} />
             </div>
+            {p.count > 0 && (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {p.closed} of {p.count} milestone{p.count === 1 ? '' : 's'} closed
+                {p.refunded > 0 && ` · ${formatInrShort(p.refunded)} refunded`}
+              </p>
+            )}
           </div>
         </div>
       </div>

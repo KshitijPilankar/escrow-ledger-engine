@@ -1,17 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   AlertTriangle,
   ArrowRight,
   BookOpenCheck,
-  CheckCircle2,
-  FlaskConical,
   Loader2,
   RefreshCw,
   ShieldCheck,
   ShieldX,
-  Zap,
 } from 'lucide-react'
 import { cn } from 'cn'
 import { StatusPill } from '@/components/status-pill'
@@ -24,26 +21,21 @@ import {
   formatInr,
   formatWhen,
   formatWhenFull,
-  getCsrfToken,
   isApiError,
   nameBook,
-  refreshSession,
-  uuid,
   type AccountRow,
   type AccountType,
   type AuditViewRow,
-  type ContractDetail,
   type HealthStatus,
   type LedgerViewRow,
-  type MilestoneResponse,
   type SessionUser,
 } from '@/lib/api'
 import { GLIDE } from '@/lib/motion'
-import { DEV_ACCOUNTS, useDevMode } from '@/lib/dev'
 import { ACCOUNT_TYPE_LABEL, auditActionLabel, TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 import { ActivityChart } from './ActivityChart'
+import { PageHeader } from './page-header'
 
 /* ================================================================ naming accounts without ids */
 
@@ -93,7 +85,7 @@ function HealthStrip({ health, loading, onRefresh, checkedAt }: { health: Health
         </span>
         <div>
           <p className={cn('font-heading text-lg font-medium', ok ? 'text-emerald-800' : health ? 'text-rose-800' : '')}>{!health ? 'Checking the books…' : ok ? 'Books Balanced' : 'Books need attention'}</p>
-          <p className="text-xs text-muted-foreground">{checkedAt ? `Checked ${formatWhen(checkedAt)}` : 'Every debit matched by a credit'}</p>
+          <p className="text-xs text-muted-foreground">{checkedAt ? `Checked ${formatWhen(checkedAt)}` : 'Every rupee out is matched by a rupee in'}</p>
         </div>
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -102,192 +94,13 @@ function HealthStrip({ health, loading, onRefresh, checkedAt }: { health: Health
           <dd className="font-heading text-lg font-medium tabular">{health ? health.unbalancedTransactions : '—'}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Balance drift</dt>
+          <dt className="text-xs text-muted-foreground">Accounts that don’t match</dt>
           <dd className="font-heading text-lg font-medium tabular">{health ? health.mismatchedAccounts : '—'}</dd>
         </div>
       </dl>
       <Button variant="outline" size="sm" className="ml-auto h-8 bg-card" onClick={onRefresh} disabled={loading}>
         <RefreshCw className={cn(loading && 'animate-spin')} aria-hidden /> Refresh
       </Button>
-    </section>
-  )
-}
-
-/* ================================================================ dev: concurrency stress demo */
-
-interface RaceResult {
-  outcomes: ('ok' | 'blocked' | 'error')[]
-  succeeded: number
-  blocked: number
-  errors: number
-  driftPaise: number
-  ms: number
-  milestoneTitle: string
-}
-
-async function rawLogin(email: string, password: string): Promise<string> {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ email, password }),
-  })
-  if (!res.ok) throw new Error('The seeded client account could not sign in. Is the dev profile running?')
-  const body = (await res.json()) as { csrfToken: string }
-  return body.csrfToken
-}
-
-/** Ten approvals, ten distinct idempotency keys, fired together. Bypasses the client's de-duplication on purpose. */
-async function fireTen(milestoneId: number, csrf: string): Promise<('ok' | 'blocked' | 'error')[]> {
-  const shots = Array.from({ length: 10 }, () =>
-    fetch(`/api/milestones/${milestoneId}/approve`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf, 'Idempotency-Key': uuid() },
-      body: '{}',
-    })
-      .then((r) => (r.ok ? 'ok' : r.status === 409 || r.status === 422 ? 'blocked' : 'error') as 'ok' | 'blocked' | 'error')
-      .catch(() => 'error' as const),
-  )
-  return Promise.all(shots)
-}
-
-function ConcurrencyDemo({ user, candidates, onDone, setPaused }: { user: SessionUser; candidates: { contract: ContractDetail; m: MilestoneResponse }[]; onDone: () => void; setPaused: (p: boolean) => void }) {
-  const [running, setRunning] = useState(false)
-  const [result, setResult] = useState<RaceResult | null>(null)
-  const [error, setError] = useState('')
-  const target = candidates[0]
-  const asAdmin = user.role === 'ADMIN'
-  const clientAcct = DEV_ACCOUNTS.find((a) => a.role === 'CLIENT')!
-  const adminAcct = DEV_ACCOUNTS.find((a) => a.role === 'ADMIN')!
-
-  async function run() {
-    if (!target) return
-    setRunning(true)
-    setError('')
-    setResult(null)
-    setPaused(true)
-    const started = performance.now()
-    try {
-      let outcomes: ('ok' | 'blocked' | 'error')[]
-      if (asAdmin) {
-        const clientCsrf = await rawLogin(clientAcct.email, clientAcct.password)
-        try {
-          outcomes = await fireTen(target.m.id, clientCsrf)
-        } finally {
-          // Always hand the session back to the admin, even if the race itself failed.
-          await rawLogin(adminAcct.email, adminAcct.password)
-        }
-      } else {
-        outcomes = await fireTen(target.m.id, getCsrfToken())
-      }
-      const ms = Math.round(performance.now() - started)
-      // Pick up the fresh CSRF token (admin path) and re-read the ledger for this milestone.
-      await refreshSession()
-      const ledger = await api.inspector.ledger()
-      const released = ledger.filter((r) => r.milestoneId === target.m.id && r.type === 'RELEASE').reduce((s, r) => s + r.amountPaise, 0)
-      const succeeded = outcomes.filter((o) => o === 'ok').length
-      setResult({
-        outcomes,
-        succeeded,
-        blocked: outcomes.filter((o) => o === 'blocked').length,
-        errors: outcomes.filter((o) => o === 'error').length,
-        driftPaise: released - target.m.amountPaise,
-        ms,
-        milestoneTitle: target.m.title,
-      })
-      onDone()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'The demo could not run.')
-      void refreshSession().catch(() => undefined)
-    } finally {
-      setPaused(false)
-      setRunning(false)
-    }
-  }
-
-  return (
-    <section className="overflow-hidden rounded-2xl border border-dashed border-amber-300 bg-card shadow-xs dark:border-amber-400/30" aria-labelledby="race-title">
-      <div className="flex flex-wrap items-start gap-4 bg-amber-50/60 p-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
-          <FlaskConical className="size-5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold tracking-wider text-amber-800">DEV ONLY · CONCURRENCY STRESS DEMO</p>
-          <h2 id="race-title" className="mt-0.5 text-base font-medium">
-            Fire 10 approvals at the same instant
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {target ? (
-              <>
-                Target: <strong className="text-foreground">{target.m.title}</strong> in “{target.contract.title}” ({formatInr(target.m.amountPaise)}). Ten parallel requests, ten different
-                idempotency keys. Row locks must let exactly one through.
-                {asAdmin && <> Runs as {target.contract.clientName} (only the client may approve), then signs you back in as {user.fullName}.</>}
-              </>
-            ) : (
-              'Needs a milestone in “Submitted” that the seeded client can approve. Upload a deliverable as the freelancer first.'
-            )}
-          </p>
-        </div>
-        <Button onClick={run} disabled={running || !target} className="h-9">
-          {running ? <Loader2 className="animate-spin" aria-hidden /> : <Zap aria-hidden />} Simulate 10 Concurrent Approvals
-        </Button>
-      </div>
-      <AnimatePresence>
-        {(result || error) && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden border-t">
-            {error ? (
-              <p role="alert" className="flex items-center gap-2 p-5 text-sm text-destructive">
-                <AlertTriangle className="size-4" aria-hidden /> {error}
-              </p>
-            ) : result ? (
-              <div className="grid gap-5 p-5 md:grid-cols-[auto_1fr]">
-                <div className="grid grid-cols-5 gap-1.5" aria-label="Request outcomes">
-                  {result.outcomes.map((o, i) => (
-                    <motion.span
-                      key={i}
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{ delay: i * 0.04, type: 'spring', stiffness: 400, damping: 18 }}
-                      className={cn(
-                        'grid size-9 place-items-center rounded-lg text-xs font-semibold',
-                        o === 'ok' ? 'bg-emerald-500 text-white' : o === 'blocked' ? 'bg-slate-100 text-slate-600 ring-1 ring-slate-200' : 'bg-rose-100 text-rose-700',
-                      )}
-                      title={o === 'ok' ? 'Released' : o === 'blocked' ? 'Safely blocked' : 'Failed'}
-                    >
-                      {o === 'ok' ? <CheckCircle2 className="size-4" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}
-                    </motion.span>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Succeeded</p>
-                    <p className="font-heading text-2xl font-medium text-emerald-700 tabular">{result.succeeded}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Safely blocked</p>
-                    <p className="font-heading text-2xl font-medium tabular">{result.blocked}</p>
-                  </div>
-                  {result.errors > 0 && (
-                    <div>
-                      <p className="text-xs text-muted-foreground">Other errors</p>
-                      <p className="font-heading text-2xl font-medium text-rose-700 tabular">{result.errors}</p>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-xs text-muted-foreground">Ledger drift</p>
-                    <p className={cn('font-heading text-2xl font-medium tabular', result.driftPaise === 0 ? 'text-emerald-700' : 'text-rose-700')}>{formatInr(result.driftPaise)}</p>
-                  </div>
-                  <p className="basis-full text-xs text-muted-foreground">
-                    “{result.milestoneTitle}” was paid {result.succeeded === 1 ? 'exactly once' : `${result.succeeded} times`} in {result.ms} ms. Drift compares the released amount in the ledger with
-                    the milestone amount.
-                  </p>
-                </div>
-              </div>
-            ) : null}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   )
 }
@@ -305,8 +118,8 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
 
   return (
     <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="accounts-title">
-      <div className="flex flex-wrap items-center gap-3 border-b p-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 sm:flex-1">
           <h2 id="accounts-title" className="text-base font-medium">
             Accounts &amp; balances
           </h2>
@@ -320,7 +133,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
             )}
           </p>
         </div>
-        <div className="inline-grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Account type">
+        <div className="inline-grid shrink-0 grid-cols-3 gap-0.5 self-start rounded-lg bg-muted p-0.5 sm:self-center" role="radiogroup" aria-label="Account type">
           {(['ALL', 'WALLET', 'ESCROW'] as const).map((f) => (
             <button
               key={f}
@@ -340,7 +153,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
           <thead className="sticky top-0 bg-popover/95 text-left text-xs text-muted-foreground backdrop-blur">
             <tr>
               <th className="px-4 py-2 font-medium">Account</th>
-              <th className="px-4 py-2 font-medium">Type</th>
+              <th className="hidden px-4 py-2 font-medium sm:table-cell">Type</th>
               <th className="px-4 py-2 text-right font-medium">Balance</th>
             </tr>
           </thead>
@@ -350,7 +163,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
                 <td className="px-4 py-2.5 font-medium">
                   <span className="line-clamp-2 break-words" title={accountName(a, user)}>{accountName(a, user)}</span>
                 </td>
-                <td className="px-4 py-2.5 whitespace-nowrap">
+                <td className="hidden px-4 py-2.5 whitespace-nowrap sm:table-cell">
                   <StatusPill tone={a.type === 'ESCROW' ? 'primary' : a.type === 'WALLET' ? 'success' : 'neutral'}>{ACCOUNT_TYPE_LABEL[a.type]}</StatusPill>
                 </td>
                 <td className={cn('px-4 py-2.5 text-right font-semibold whitespace-nowrap tabular', a.balancePaise < 0 && 'text-rose-700')}>{formatInr(a.balancePaise)}</td>
@@ -379,27 +192,50 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
 
   return (
     <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="trail-title">
-      <div className="flex flex-wrap items-center gap-3 border-b p-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 sm:flex-1">
           <h2 id="trail-title" className="text-base font-medium">
             Money trail
           </h2>
-          <p className="text-xs text-muted-foreground">Every movement, newest first. Each is one debit and one credit of the same amount.</p>
+          <p className="text-xs text-muted-foreground">Every movement of money, newest first.</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium">
+        <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
           <Switch checked={accounting} onCheckedChange={setAccounting} />
-          Show accounting columns
+          Show from and to
         </label>
       </div>
-      <div className="max-h-[28rem] overflow-auto">
+      {/* Phones get a stacked list; the table needs at least 640 px. */}
+      <ul className="max-h-[32rem] divide-y overflow-y-auto md:hidden">
+        {rows.map((r) => (
+          <li key={r.transactionId} className="space-y-2 px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <StatusPill tone={r.type === 'FUND' ? 'primary' : r.type === 'RELEASE' ? 'success' : 'danger'}>{TX_LABEL[r.type]}</StatusPill>
+              <span className="text-sm font-semibold whitespace-nowrap tabular">{formatInr(r.amountPaise)}</span>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium break-words">{r.milestoneTitle}</p>
+              {accounting && (
+                <p className="mt-0.5 text-xs break-words">
+                  <span className="text-muted-foreground">From</span> {ledgerSideName(r, 'debit', byId, user)} <span className="text-muted-foreground">to</span> {ledgerSideName(r, 'credit', byId, user)}
+                </p>
+              )}
+              <p className="mt-0.5 text-xs text-muted-foreground" title={formatWhenFull(r.createdAt)}>
+                {formatWhen(r.createdAt)} · {nameBook.user(r.actorId, 'Platform (auto)')}
+              </p>
+            </div>
+          </li>
+        ))}
+        {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No money has moved yet.</li>}
+      </ul>
+      <div className="hidden max-h-[28rem] overflow-auto md:block">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="sticky top-0 bg-popover/95 text-left text-xs text-muted-foreground backdrop-blur">
             <tr>
               <th className="px-4 py-2 font-medium">When</th>
               <th className="px-4 py-2 font-medium">What happened</th>
               <th className="px-4 py-2 font-medium">Milestone</th>
-              {accounting && <th className="px-4 py-2 font-medium">Debit (money out of)</th>}
-              {accounting && <th className="px-4 py-2 font-medium">Credit (money into)</th>}
+              {accounting && <th className="px-4 py-2 font-medium">From</th>}
+              {accounting && <th className="px-4 py-2 font-medium">To</th>}
               <th className="px-4 py-2 font-medium">By</th>
               <th className="px-4 py-2 text-right font-medium">Amount</th>
             </tr>
@@ -417,8 +253,8 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
                   <p className="truncate font-medium">{r.milestoneTitle}</p>
                   <p className="truncate text-xs text-muted-foreground">{nameBook.contract(r.contractId)}</p>
                 </td>
-                {accounting && <td className="px-4 py-2.5 text-rose-700">{ledgerSideName(r, 'debit', byId, user)}</td>}
-                {accounting && <td className="px-4 py-2.5 text-emerald-700">{ledgerSideName(r, 'credit', byId, user)}</td>}
+                {accounting && <td className="px-4 py-2.5">{ledgerSideName(r, 'debit', byId, user)}</td>}
+                {accounting && <td className="px-4 py-2.5">{ledgerSideName(r, 'credit', byId, user)}</td>}
                 <td className="px-4 py-2.5 whitespace-nowrap">{nameBook.user(r.actorId, 'Platform (auto)')}</td>
                 <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap tabular">{formatInr(r.amountPaise)}</td>
               </tr>
@@ -473,13 +309,11 @@ function sameIds(a: AuditViewRow[], b: AuditViewRow[]): boolean {
   return true
 }
 
-function AuditTrail({ paused, names, onRows }: { paused: boolean; names: object | null; onRows: (rows: AuditViewRow[]) => void }) {
+function AuditTrail({ names, onRows }: { names: object | null; onRows: (rows: AuditViewRow[]) => void }) {
   const [rows, setRows] = useState<AuditViewRow[] | null>(null)
   const [error, setError] = useState('')
   const seen = useRef<Set<number> | null>(null)
   const [freshIds, setFreshIds] = useState<Set<number>>(new Set())
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
 
   const poll = useCallback(async () => {
     try {
@@ -510,7 +344,7 @@ function AuditTrail({ paused, names, onRows }: { paused: boolean; names: object 
     let timer: number | undefined
     let alive = true
     const tick = async () => {
-      if (!pausedRef.current && document.visibilityState === 'visible') await poll()
+      if (document.visibilityState === 'visible') await poll()
       if (alive) timer = window.setTimeout(tick, 3000)
     }
     void tick()
@@ -531,7 +365,7 @@ function AuditTrail({ paused, names, onRows }: { paused: boolean; names: object 
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
                 <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
               </span>
-              {paused ? 'Paused' : 'Live · every 3 s'}
+              Live
             </span>
           </h2>
           <p className="text-xs text-muted-foreground">Who changed what, and from which state to which.</p>
@@ -561,15 +395,13 @@ function AuditTrail({ paused, names, onRows }: { paused: boolean; names: object 
 
 export default function Inspector() {
   const { user } = useSession() as { user: SessionUser }
-  const { data, refresh: refreshWorkspace } = useWorkspace()
-  const dev = useDevMode()
+  const { data } = useWorkspace()
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null)
   const [ledger, setLedger] = useState<LedgerViewRow[] | null>(null)
   const [health, setHealth] = useState<HealthStatus | null>(null)
   const [checkedAt, setCheckedAt] = useState<Date | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [paused, setPaused] = useState(false)
   const [auditRows, setAuditRows] = useState<AuditViewRow[] | null>(null)
   // Polls return a fresh array every 3 s; only hand the chart a new one when the set of events changed.
   const onAuditRows = useCallback((next: AuditViewRow[]) => {
@@ -600,28 +432,18 @@ export default function Inspector() {
     if (user.role !== 'ARBITRATOR') void load()
   }, [load, user.role])
 
-  const candidates = useMemo(() => {
-    if (!data || !dev || (user.role !== 'ADMIN' && user.role !== 'CLIENT')) return []
-    const seededClient = DEV_ACCOUNTS.find((a) => a.role === 'CLIENT')!.name
-    const seededAdmin = DEV_ACCOUNTS.find((a) => a.role === 'ADMIN')!.email
-    if (isAdmin && user.email !== seededAdmin) return []
-    return data.contracts.flatMap((contract) =>
-      contract.milestones
-        .filter((m) => m.status === 'SUBMITTED')
-        .filter(() => (isAdmin ? contract.clientName === seededClient : contract.clientId === user.id))
-        .map((m) => ({ contract, m })),
-    )
-  }, [data, dev, user, isAdmin])
-
   if (user.role === 'ARBITRATOR') {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border bg-card p-8 text-center shadow-xs">
-        <BookOpenCheck className="mx-auto size-8 text-muted-foreground" aria-hidden />
-        <h1 className="mt-3 text-xl font-medium">The inspector is for account holders</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Arbitrators decide disputes but don’t hold money, so there are no balances to inspect. Your queue is in the workspace.</p>
-        <Button asChild className="mt-5 h-9">
-          <Link to="/dashboard">Open the dispute queue</Link>
-        </Button>
+      <div className="space-y-6">
+        <PageHeader eyebrow="Accounts and records" title="Ledger Inspector" />
+        <div className="rounded-2xl border bg-card p-10 text-center shadow-xs">
+          <BookOpenCheck className="mx-auto size-7 text-muted-foreground" aria-hidden />
+          <p className="mt-3 text-lg font-medium">The inspector is for account holders</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Arbitrators decide disputes but don’t hold money, so there are no balances to inspect.</p>
+          <Button asChild className="mt-5 h-9 rounded-full">
+            <Link to="/disputes">Open the dispute queue</Link>
+          </Button>
+        </div>
       </div>
     )
   }
@@ -657,21 +479,9 @@ export default function Inspector() {
 
       <ActivityChart rows={auditRows} />
 
-      {dev && (isAdmin || user.role === 'CLIENT') && (
-        <ConcurrencyDemo
-          user={user}
-          candidates={candidates}
-          setPaused={setPaused}
-          onDone={() => {
-            void load()
-            void refreshWorkspace()
-          }}
-        />
-      )}
-
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         {accounts ? <AccountsCard accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
-        <AuditTrail paused={paused} names={data} onRows={onAuditRows} />
+        <AuditTrail names={data} onRows={onAuditRows} />
       </div>
       {ledger && accounts ? <MoneyTrail ledger={ledger} accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
     </div>

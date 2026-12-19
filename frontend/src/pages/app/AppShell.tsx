@@ -19,7 +19,6 @@ import {
   Search,
   Settings2,
   Sun,
-  UserRound,
   Wallet,
   WifiOff,
 } from 'lucide-react'
@@ -27,14 +26,12 @@ import { toast } from 'sonner'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
 import { Brand, BrandMark } from '@/components/brand'
-import { useDevSwitch, DevRoleSwitcher } from '@/components/dev-role-switcher'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser } from '@/lib/api'
-import { DEV_ACCOUNTS, useDevMode } from '@/lib/dev'
 import { escrowTotals } from '@/lib/workspace'
 import { initials } from '@/lib/domain'
 import { GLIDE, PAGE } from '@/lib/motion'
@@ -64,7 +61,7 @@ export default function AppShell() {
         <div className="max-w-sm text-center">
           <WifiOff className="mx-auto size-8 text-muted-foreground" aria-hidden />
           <p className="mt-3 font-heading text-lg font-medium">We can’t reach the server</p>
-          <p className="mt-1 text-sm text-muted-foreground">Check that the Spring Boot app is running, then try again.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Check your connection and try again.</p>
           <Button className="mt-4 h-9" onClick={() => void recheck()}>
             <RefreshCw aria-hidden /> Try again
           </Button>
@@ -407,7 +404,6 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
         <Link to="/" className="flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
           <ArrowUpLeft className="size-3.5" aria-hidden /> Home page
         </Link>
-        <DevRoleSwitcher variant="dock" />
         <div className="flex items-center gap-2.5 rounded-xl border bg-card p-2 dark:bg-white/[0.03]">
           <Link to="/settings" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50" title="Settings">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-[11px] font-semibold text-white">{initials(user.fullName)}</span>
@@ -431,8 +427,6 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
   const navigate = useNavigate()
   const { data, refresh } = useWorkspace()
   const actions = useActions()
-  const dev = useDevMode()
-  const { switchTo } = useDevSwitch()
   const location = useLocation()
   const { theme, toggle } = useTheme()
 
@@ -445,7 +439,7 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
   const contracts = data?.contracts ?? []
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search and jump" description="Jump to a module, a contract, a milestone or a role" className="sm:max-w-xl">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search and jump" description="Jump to a module, a contract or a milestone" className="sm:max-w-xl">
       {/* This shadcn CommandDialog no longer adds the cmdk root, and cmdk parts crash without it. */}
       <Command>
         <CommandInput placeholder="Jump to a module, contract or milestone…" />
@@ -530,19 +524,6 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
             </>
           )}
 
-          {dev && (
-            <>
-              <CommandSeparator />
-              <CommandGroup heading="Dev · switch role">
-                {DEV_ACCOUNTS.map((a) => (
-                  <CommandItem key={a.email} value={`switch role ${a.name} ${roleLabel(a.role)}`} disabled={a.role === user.role} onSelect={() => run(() => void switchTo(a))}>
-                    <UserRound aria-hidden /> {a.name}
-                    <span className="text-xs text-muted-foreground">{roleLabel(a.role)}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </>
-          )}
         </CommandList>
       </Command>
     </CommandDialog>
