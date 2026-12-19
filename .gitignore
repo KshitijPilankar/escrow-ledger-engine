@@ -31,3 +31,6 @@ Thumbs.db
 application-local.properties
 application-local.yml
 *.local.properties
+
+# Walkthrough videos from frontend/scripts/record-walkthrough.mjs
+recordings/

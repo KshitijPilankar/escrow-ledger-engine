@@ -94,7 +94,7 @@ export function PageHero({ eyebrow, title, children, actions }: { eyebrow: strin
           <p className="eyebrow text-mist-3">{eyebrow}</p>
         </Reveal>
         <Reveal now i={1}>
-          <h1 className="display mt-5 max-w-4xl text-[2.6rem] text-mist sm:text-6xl lg:text-[4.25rem]">{title}</h1>
+          <h1 className="display mt-5 max-w-4xl text-[2.25rem] leading-[1.1] text-mist sm:leading-[1.04] sm:text-6xl lg:text-[4.25rem]">{title}</h1>
         </Reveal>
         {children && (
           <Reveal now i={2}>

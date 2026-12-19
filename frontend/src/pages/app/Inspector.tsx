@@ -11,6 +11,7 @@ import {
   ShieldX,
 } from 'lucide-react'
 import { cn } from 'cn'
+import { FilterTabs } from '@/components/filter-tabs'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -111,10 +112,15 @@ type AccountFilter = 'ALL' | 'WALLET' | 'ESCROW'
 
 function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: SessionUser }) {
   const [filter, setFilter] = useState<AccountFilter>('ALL')
-  const rows = accounts.filter((a) => filter === 'ALL' || a.type === filter)
+  const [showEmpty, setShowEmpty] = useState(false)
+  const ofType = accounts.filter((a) => filter === 'ALL' || a.type === filter)
+  // Every closed milestone leaves an empty escrow account behind; your own wallet always shows.
+  const isEmpty = (a: AccountRow) => a.balancePaise === 0 && a.userId !== user.id
+  const empty = ofType.filter(isEmpty).length
+  const rows = showEmpty ? ofType : ofType.filter((a) => !isEmpty(a))
   const sum = accounts.reduce((s, a) => s + a.balancePaise, 0)
   const order: Record<AccountType, number> = { EXTERNAL: 0, ESCROW: 1, WALLET: 2 }
-  const sorted = [...rows].sort((a, b) => order[a.type] - order[b.type] || b.balancePaise - a.balancePaise)
+  const sorted = [...rows].sort((a, b) => Number(isEmpty(a)) - Number(isEmpty(b)) || order[a.type] - order[b.type] || b.balancePaise - a.balancePaise)
 
   return (
     <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="accounts-title">
@@ -148,9 +154,9 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
           ))}
         </div>
       </div>
-      <div className="max-h-96 overflow-auto">
+      <div>
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-popover/95 text-left text-xs text-muted-foreground backdrop-blur">
+          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-2 font-medium">Account</th>
               <th className="hidden px-4 py-2 font-medium sm:table-cell">Type</th>
@@ -172,13 +178,19 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
             {sorted.length === 0 && (
               <tr>
                 <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
-                  No accounts of this kind yet.
+                  {empty > 0 ? 'No account of this kind holds money right now.' : 'No accounts of this kind yet.'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {empty > 0 && (
+        <label className="flex items-center gap-2 border-t px-4 py-3 text-sm">
+          <Switch checked={showEmpty} onCheckedChange={setShowEmpty} />
+          Show empty accounts <span className="text-muted-foreground tabular">({empty})</span>
+        </label>
+      )}
     </section>
   )
 }
@@ -187,6 +199,7 @@ function AccountsCard({ accounts, user }: { accounts: AccountRow[]; user: Sessio
 
 function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accounts: AccountRow[]; user: SessionUser }) {
   const [accounting, setAccounting] = useState(false)
+  const nameContracts = new Set(ledger.map((r) => r.contractId)).size > 1
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const rows = useMemo(() => [...ledger].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [ledger])
 
@@ -205,7 +218,7 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
         </label>
       </div>
       {/* Phones get a stacked list; the table needs at least 640 px. */}
-      <ul className="max-h-[32rem] divide-y overflow-y-auto md:hidden">
+      <ul className="divide-y md:hidden">
         {rows.map((r) => (
           <li key={r.transactionId} className="space-y-2 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
@@ -227,9 +240,9 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
         ))}
         {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No money has moved yet.</li>}
       </ul>
-      <div className="hidden max-h-[28rem] overflow-auto md:block">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="sticky top-0 bg-popover/95 text-left text-xs text-muted-foreground backdrop-blur">
+          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-2 font-medium">When</th>
               <th className="px-4 py-2 font-medium">What happened</th>
@@ -249,9 +262,9 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
                 <td className="px-4 py-2.5">
                   <StatusPill tone={r.type === 'FUND' ? 'primary' : r.type === 'RELEASE' ? 'success' : 'danger'}>{TX_LABEL[r.type]}</StatusPill>
                 </td>
-                <td className="max-w-56 px-4 py-2.5">
-                  <p className="truncate font-medium">{r.milestoneTitle}</p>
-                  <p className="truncate text-xs text-muted-foreground">{nameBook.contract(r.contractId)}</p>
+                <td className="px-4 py-2.5">
+                  <p className="line-clamp-2 font-medium" title={nameBook.contract(r.contractId)}>{r.milestoneTitle}</p>
+                  {nameContracts && <p className="line-clamp-1 text-xs text-muted-foreground">{nameBook.contract(r.contractId)}</p>}
                 </td>
                 {accounting && <td className="px-4 py-2.5">{ledgerSideName(r, 'debit', byId, user)}</td>}
                 {accounting && <td className="px-4 py-2.5">{ledgerSideName(r, 'credit', byId, user)}</td>}
@@ -275,6 +288,9 @@ function MoneyTrail({ ledger, accounts, user }: { ledger: LedgerViewRow[]; accou
 
 /* ================================================================ audit trail (3 s polling, patched in place) */
 
+/** One grid for every audit row, so people, events and statuses line up down the page. */
+const AUDIT_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 md:grid-cols-[8rem_10rem_minmax(0,1fr)_17rem] md:items-center'
+
 // `names` is only a change signal: nameBook fills when the workspace loads, after the first poll may have rendered.
 const AuditRow = memo(function AuditRow({ row, fresh }: { row: AuditViewRow; fresh: boolean; names: object | null }) {
   return (
@@ -282,21 +298,20 @@ const AuditRow = memo(function AuditRow({ row, fresh }: { row: AuditViewRow; fre
       initial={fresh ? { backgroundColor: 'rgba(59,91,230,0.10)' } : false}
       animate={{ backgroundColor: 'rgba(59,91,230,0)' }}
       transition={{ duration: 2 }}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm"
+      className={cn(AUDIT_GRID, 'py-2.5 text-sm')}
     >
-      <span className="w-28 shrink-0 text-xs text-muted-foreground" title={formatWhenFull(row.createdAt)}>
+      <span className="order-2 text-right text-xs text-muted-foreground md:order-none md:text-left" title={formatWhenFull(row.createdAt)}>
         {formatWhen(row.createdAt)}
       </span>
-      <span className="w-32 shrink-0 truncate font-medium">{nameBook.user(row.actorId, 'Platform (auto)')}</span>
-      {/* The basis makes the status pills wrap below before the action text gets squeezed. */}
-      <span className="min-w-0 flex-1 basis-48">
+      <span className="order-1 truncate font-medium md:order-none">{nameBook.user(row.actorId, 'Platform (auto)')}</span>
+      <span className="order-3 col-span-2 min-w-0 md:order-none md:col-span-1">
         {auditActionLabel(row.action)} <span className="text-muted-foreground">· {auditItem(row)}</span>
       </span>
       {(row.fromStatus || row.toStatus) && (
-        <span className="flex items-center gap-1.5">
-          {row.fromStatus && <StatusPill status={row.fromStatus} className="h-5 text-[11px]" />}
-          {row.fromStatus && row.toStatus && <ArrowRight className="size-3 text-muted-foreground" aria-hidden />}
-          {row.toStatus && <StatusPill status={row.toStatus} className="h-5 text-[11px]" />}
+        <span className="order-4 col-span-2 flex flex-wrap items-center gap-1.5 md:order-none md:col-span-1">
+          {row.fromStatus && <StatusPill status={row.fromStatus} className="h-5" />}
+          {row.fromStatus && row.toStatus && <ArrowRight className="size-3 text-muted-foreground" aria-label="to" />}
+          {row.toStatus && <StatusPill status={row.toStatus} className="h-5" />}
         </span>
       )}
     </motion.li>
@@ -309,7 +324,14 @@ function sameIds(a: AuditViewRow[], b: AuditViewRow[]): boolean {
   return true
 }
 
-function AuditTrail({ names, onRows }: { names: object | null; onRows: (rows: AuditViewRow[]) => void }) {
+interface AuditFeed {
+  rows: AuditViewRow[] | null
+  freshIds: Set<number>
+  error: string
+}
+
+/** Lives at page level so the trail keeps up to date whichever tab is showing. */
+function useAuditFeed(enabled: boolean): AuditFeed {
   const [rows, setRows] = useState<AuditViewRow[] | null>(null)
   const [error, setError] = useState('')
   const seen = useRef<Set<number> | null>(null)
@@ -319,7 +341,6 @@ function AuditTrail({ names, onRows }: { names: object | null; onRows: (rows: Au
     try {
       const next = await api.inspector.audit()
       const sorted = [...next].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
-      onRows(next)
       setRows((prev) => {
         if (prev && sameIds(prev, sorted)) return prev // nothing new: keep identity, no re-render
         if (prev) {
@@ -338,9 +359,10 @@ function AuditTrail({ names, onRows }: { names: object | null; onRows: (rows: Au
     } catch (err) {
       if (!(isApiError(err) && err.code === 'WRITES_LOCKED')) setError(err instanceof Error ? err.message : 'Could not load the audit trail.')
     }
-  }, [onRows])
+  }, [])
 
   useEffect(() => {
+    if (!enabled) return
     let timer: number | undefined
     let alive = true
     const tick = async () => {
@@ -352,24 +374,29 @@ function AuditTrail({ names, onRows }: { names: object | null; onRows: (rows: Au
       alive = false
       window.clearTimeout(timer)
     }
-  }, [poll])
+  }, [enabled, poll])
 
+  return { rows, freshIds, error }
+}
+
+const AUDIT_PAGE = 50
+
+function AuditTrail({ feed: { rows, freshIds, error }, names }: { feed: AuditFeed; names: object | null }) {
+  const [limit, setLimit] = useState(AUDIT_PAGE)
   return (
     <section className="min-w-0 rounded-2xl border bg-card shadow-xs" aria-labelledby="audit-title">
-      <div className="flex items-center gap-3 border-b p-4">
-        <div className="min-w-0 flex-1">
-          <h2 id="audit-title" className="flex items-center gap-2 text-base font-medium">
-            Audit trail
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              <span className="relative flex size-1.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-              </span>
-              Live
+      <div className="border-b p-4">
+        <h2 id="audit-title" className="flex items-center gap-2 text-base font-medium">
+          Audit trail
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+            <span className="relative flex size-1.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
             </span>
-          </h2>
-          <p className="text-xs text-muted-foreground">Who changed what, and from which state to which.</p>
-        </div>
+            Live
+          </span>
+        </h2>
+        <p className="text-xs text-muted-foreground">Who changed what, and from which state to which.</p>
       </div>
       {error && <p className="px-4 pt-3 text-sm text-destructive">{error}</p>}
       {!rows ? (
@@ -381,17 +408,35 @@ function AuditTrail({ names, onRows }: { names: object | null; onRows: (rows: Au
       ) : rows.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted-foreground">Nothing recorded yet.</p>
       ) : (
-        <ol className="max-h-[28rem] divide-y overflow-y-auto" aria-live="polite" aria-relevant="additions">
-          {rows.map((r) => (
-            <AuditRow key={r.id} row={r} fresh={freshIds.has(r.id)} names={names} />
-          ))}
-        </ol>
+        <>
+          <div className={cn(AUDIT_GRID, 'hidden border-b bg-muted/40 py-2 text-xs font-medium text-muted-foreground md:grid')} aria-hidden>
+            <span>When</span>
+            <span>Who</span>
+            <span>What happened</span>
+            <span>Status change</span>
+          </div>
+          <ol className="divide-y" aria-live="polite" aria-relevant="additions">
+            {rows.slice(0, limit).map((r) => (
+              <AuditRow key={r.id} row={r} fresh={freshIds.has(r.id)} names={names} />
+            ))}
+          </ol>
+          {rows.length > limit && (
+            <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
+              Showing {limit} of {rows.length}
+              <Button size="sm" variant="ghost" className="h-8" onClick={() => setLimit((l) => l + AUDIT_PAGE)}>
+                Show more
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </section>
   )
 }
 
 /* ================================================================ page */
+
+type InspectorTab = 'accounts' | 'trail' | 'audit'
 
 export default function Inspector() {
   const { user } = useSession() as { user: SessionUser }
@@ -402,11 +447,8 @@ export default function Inspector() {
   const [checkedAt, setCheckedAt] = useState<Date | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [auditRows, setAuditRows] = useState<AuditViewRow[] | null>(null)
-  // Polls return a fresh array every 3 s; only hand the chart a new one when the set of events changed.
-  const onAuditRows = useCallback((next: AuditViewRow[]) => {
-    setAuditRows((prev) => (prev && prev.length === next.length && prev.every((r, i) => r.id === next[i].id) ? prev : next))
-  }, [])
+  const [tab, setTab] = useState<InspectorTab>('accounts')
+  const audit = useAuditFeed(user.role !== 'ARBITRATOR')
   const isAdmin = user.role === 'ADMIN'
 
   const load = useCallback(async () => {
@@ -477,13 +519,32 @@ export default function Inspector() {
         </p>
       )}
 
-      <ActivityChart rows={auditRows} />
+      <FilterTabs
+        id="inspector"
+        label="Inspector sections"
+        tabs={[
+          { key: 'accounts', label: 'Accounts' },
+          { key: 'trail', label: 'Money trail' },
+          { key: 'audit', label: 'Audit trail' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        {accounts ? <AccountsCard accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
-        <AuditTrail names={data} onRows={onAuditRows} />
+      <div role="tabpanel" aria-labelledby={`inspector-tab-${tab}`} className="space-y-6">
+        {tab === 'audit' ? (
+          <>
+            <ActivityChart rows={audit.rows} />
+            <AuditTrail feed={audit} names={data} />
+          </>
+        ) : !ledger || !accounts ? (
+          <Skeleton className="h-72 rounded-2xl" />
+        ) : tab === 'accounts' ? (
+          <AccountsCard accounts={accounts} user={user} />
+        ) : (
+          <MoneyTrail ledger={ledger} accounts={accounts} user={user} />
+        )}
       </div>
-      {ledger && accounts ? <MoneyTrail ledger={ledger} accounts={accounts} user={user} /> : <Skeleton className="h-72 rounded-2xl" />}
     </div>
   )
 }

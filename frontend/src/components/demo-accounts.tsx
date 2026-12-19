@@ -11,7 +11,7 @@ import { initials } from '@/lib/domain'
  * the session changes.
  */
 export function DemoAccounts({ className }: { className?: string }) {
-  const dev = useDevMode()
+  const dev = useDevMode({ probe: true })
   const [busy, setBusy] = useState<string | null>(null)
   if (!dev) return null
 
@@ -21,7 +21,7 @@ export function DemoAccounts({ className }: { className?: string }) {
       const user = await api.auth.login(account.email, account.password)
       toast.success(`Signed in as ${user.fullName}`)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not sign in. Try again.')
+      toast.error(err instanceof Error ? err.message : 'Could not sign in. Try again.', { duration: 6000 })
     } finally {
       setBusy(null)
     }
@@ -29,7 +29,7 @@ export function DemoAccounts({ className }: { className?: string }) {
 
   return (
     <section className={className} aria-labelledby="demo-accounts-title">
-      <div className="rounded-2xl border bg-white/70 p-4">
+      <div className="rounded-2xl border bg-card/70 p-4">
         <h2 id="demo-accounts-title" className="text-sm font-medium">
           Explore with a demo account
         </h2>
@@ -41,9 +41,9 @@ export function DemoAccounts({ className }: { className?: string }) {
               type="button"
               disabled={busy !== null}
               onClick={() => void signIn(a)}
-              className="flex min-h-12 items-center gap-2.5 rounded-xl border bg-white px-2.5 py-2 text-left transition-colors outline-none hover:border-foreground/20 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+              className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-2.5 py-2 sm:gap-2.5 text-left transition-colors outline-none hover:border-foreground/20 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
             >
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden>
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] sm:size-7 sm:text-xs font-medium text-muted-foreground" aria-hidden>
                 {busy === a.email ? <Loader2 className="size-3.5 animate-spin" /> : initials(a.name)}
               </span>
               <span className="min-w-0">

@@ -26,15 +26,17 @@ import { toast } from 'sonner'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
 import { Brand, BrandMark } from '@/components/brand'
+import { WorkspacePageSkeleton, WorkspaceSkeleton } from '@/components/page-skeleton'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser } from '@/lib/api'
+import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser, type UserRole } from '@/lib/api'
 import { escrowTotals } from '@/lib/workspace'
 import { initials } from '@/lib/domain'
 import { GLIDE, PAGE } from '@/lib/motion'
+import { paletteFilter, paletteValue } from '@/lib/palette-filter'
 import { useSession } from '@/lib/session-context'
 import { useTheme, useWorkspaceTheme } from '@/lib/theme'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
@@ -48,13 +50,7 @@ export default function AppShell() {
   const location = useLocation()
   useWorkspaceTheme()
 
-  if (status === 'loading') {
-    return (
-      <div className="grid min-h-svh place-items-center">
-        <Loader2 className="size-6 animate-spin text-primary" aria-label="Loading" />
-      </div>
-    )
-  }
+  if (status === 'loading') return <WorkspaceSkeleton path={location.pathname} />
   if (status === 'offline' && !user) {
     return (
       <div className="grid min-h-svh place-items-center p-6">
@@ -131,19 +127,11 @@ function ShellLayout({ user }: { user: SessionUser }) {
       <div className="lg:pl-60">
         <TopBar user={user} onOpenMenu={() => setDrawerOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
         <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <Suspense
-            fallback={
-              <div className="grid min-h-[50svh] place-items-center">
-                <Loader2 className="size-6 animate-spin text-primary" aria-label="Loading" />
-              </div>
-            }
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={PAGE}>
-                {outlet}
-              </motion.div>
-            </AnimatePresence>
-          </Suspense>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={PAGE}>
+              <Suspense fallback={<WorkspacePageSkeleton path={location.pathname} />}>{outlet}</Suspense>
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
@@ -212,9 +200,9 @@ function PrimaryAction({ user }: { user: SessionUser }) {
       const n = data?.disputes?.length ?? 0
       return (
         <Button asChild className={cls}>
-          <Link to="/disputes" aria-label={`Decision queue, ${n} open`}>
+          <Link to="/disputes" aria-label={n > 0 ? `Decision queue, ${n} open` : 'Decision queue'}>
             <Scale aria-hidden /> <span className="hidden sm:inline">Decision queue</span>
-            <span className="rounded-full bg-white/20 px-1.5 text-[11px] leading-4 tabular">{n}</span>
+            {n > 0 && <span className="min-w-5 rounded-full bg-white px-1.5 text-center text-xs leading-5 font-semibold text-[#1f1e1a] tabular">{n}</span>}
           </Link>
         </Button>
       )
@@ -231,11 +219,8 @@ function PrimaryAction({ user }: { user: SessionUser }) {
 }
 
 function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpenMenu: () => void; onOpenPalette: () => void }) {
-  const { data, refresh, refreshing } = useWorkspace()
-  const { open } = useActions()
+  const { refresh, refreshing } = useWorkspace()
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-  const latest = data?.contracts[0] ?? null
-  const canInvite = user.role === 'CLIENT' || user.role === 'FREELANCER'
 
   return (
     <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
@@ -255,23 +240,13 @@ function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpen
         >
           <Search className="size-4 shrink-0" aria-hidden />
           <span className="hidden sm:inline">Search for anything</span>
-          <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-sans text-[10px] font-semibold text-muted-foreground sm:inline">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-sans text-xs font-semibold text-muted-foreground sm:inline">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
 
         <div className="flex items-center gap-0.5 sm:ml-auto">
           <IconAction label={refreshing ? 'Refreshing…' : 'Refresh data'} onClick={() => void refresh()} disabled={refreshing}>
             <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
           </IconAction>
-          {canInvite && (
-            <IconAction
-              label={latest ? `WhatsApp invite · ${latest.title}` : 'WhatsApp invite (create a contract first)'}
-              onClick={() => latest && open({ kind: 'share', contract: latest })}
-              disabled={!latest}
-              className="hidden sm:inline-flex"
-            >
-              <MessageCircle className="size-4" aria-hidden />
-            </IconAction>
-          )}
           <ThemeToggle />
         </div>
         <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
@@ -304,25 +279,38 @@ function WalletPill({ user }: { user: SessionUser }) {
   }
   return (
     <div className="rounded-xl border bg-card p-3 dark:bg-white/[0.03]">
-      <p className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+      <p className="flex items-center justify-between text-xs font-medium tracking-[0.06em] text-muted-foreground uppercase">
         {label}
         <span className="size-1.5 rounded-full bg-emerald-500" title="Live" />
       </p>
       <AnimatedInr paise={paise} className="mt-0.5 block font-heading text-lg font-medium tabular" />
-      <p className="text-[11px] text-muted-foreground">{note}</p>
+      <p className="text-xs text-muted-foreground">{note}</p>
     </div>
   )
 }
 
-/** The six signed-in modules, in sidebar and Cmd+K order. */
-export const MODULES = [
+interface Module {
+  to: string
+  label: string
+  icon: typeof Wallet
+  keywords: string
+  hiddenFrom?: UserRole
+}
+
+/**
+ * The signed-in modules, in sidebar and Cmd+K order. Arbitrators hold no money and the ledger API is
+ * closed to them, so those two modules stay off their menus (a direct link still explains why).
+ */
+const MODULES: Module[] = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard kpi cashflow' },
   { to: '/contracts', label: 'Contracts', icon: FileText, keywords: 'milestones deliver approve fund' },
-  { to: '/payments', label: 'Payments & Receipts', icon: Wallet, keywords: 'wallet transactions csv receipts money' },
+  { to: '/payments', label: 'Payments & Receipts', icon: Wallet, keywords: 'wallet transactions csv receipts money', hiddenFrom: 'ARBITRATOR' },
   { to: '/disputes', label: 'Disputes', icon: Scale, keywords: 'arbitration evidence resolve queue' },
-  { to: '/inspector', label: 'Ledger Inspector', icon: BookOpenCheck, keywords: 'ledger audit accounts health books activity' },
+  { to: '/inspector', label: 'Ledger Inspector', icon: BookOpenCheck, keywords: 'ledger audit accounts health books activity money trail', hiddenFrom: 'ARBITRATOR' },
   { to: '/settings', label: 'Settings', icon: Settings2, keywords: 'preferences theme dark light profile account sign out' },
-] as const
+]
+
+const modulesFor = (role: UserRole) => MODULES.filter((m) => m.hiddenFrom !== role)
 
 function useBadges(user: SessionUser) {
   const { data } = useWorkspace()
@@ -346,13 +334,13 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
       toast.success('Signed out')
       navigate('/login', { replace: true })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not sign out. Try again.')
+      toast.error(err instanceof Error ? err.message : 'Could not sign out. Try again.', { duration: 6000 })
     } finally {
       setSigningOut(false)
     }
   }
 
-  const nav = MODULES.map((m) => ({ ...m, badge: m.to === '/contracts' ? badges.action : m.to === '/disputes' ? badges.disputes : 0 }))
+  const nav = modulesFor(user.role).map((m) => ({ ...m, badge: m.to === '/contracts' ? badges.action : m.to === '/disputes' ? badges.disputes : 0 }))
 
   return (
     <div className="flex h-full w-full flex-col gap-5 p-3">
@@ -387,7 +375,7 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
                   <n.icon className={cn('relative size-4 transition-colors', isActive && 'text-primary dark:text-[#a5b0ff]')} aria-hidden />
                   <span className="relative">{n.label}</span>
                   {n.badge > 0 && (
-                    <span className={cn('relative ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 tabular', n.to === '/disputes' ? 'bg-amber-100 text-amber-800' : 'bg-accent text-accent-foreground')}>
+                    <span className={cn('relative ml-auto min-w-5 rounded-full px-1.5 text-center text-xs leading-5 tabular', n.to === '/disputes' ? 'bg-amber-100 text-amber-800' : 'bg-accent text-accent-foreground')}>
                       {n.badge}
                     </span>
                   )}
@@ -406,7 +394,7 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
         </Link>
         <div className="flex items-center gap-2.5 rounded-xl border bg-card p-2 dark:bg-white/[0.03]">
           <Link to="/settings" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50" title="Settings">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-[11px] font-semibold text-white">{initials(user.fullName)}</span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-xs font-semibold text-white">{initials(user.fullName)}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{user.fullName}</span>
               <span className="block truncate text-xs text-muted-foreground">{roleLabel(user.role)}</span>
@@ -441,13 +429,13 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="Search and jump" description="Jump to a module, a contract or a milestone" className="sm:max-w-xl">
       {/* This shadcn CommandDialog no longer adds the cmdk root, and cmdk parts crash without it. */}
-      <Command>
+      <Command filter={paletteFilter}>
         <CommandInput placeholder="Jump to a module, contract or milestone…" />
         <CommandList className="max-h-96">
           <CommandEmpty>Nothing matches. Try a contract or milestone name.</CommandEmpty>
           <CommandGroup heading="Modules">
-            {MODULES.map((m) => (
-              <CommandItem key={m.to} value={`module ${m.label} ${m.keywords}`} onSelect={() => run(() => navigate(m.to))}>
+            {modulesFor(user.role).map((m) => (
+              <CommandItem key={m.to} value={paletteValue(m.label, 'page')} keywords={[m.keywords]} onSelect={() => run(() => navigate(m.to))}>
                 <m.icon aria-hidden /> {m.label}
                 {location.pathname.startsWith(m.to) && <CommandShortcut>Current</CommandShortcut>}
               </CommandItem>
@@ -456,27 +444,27 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
           <CommandSeparator />
           <CommandGroup heading="Actions">
             {user.role === 'CLIENT' && (
-              <CommandItem value="action new contract create" onSelect={() => run(() => actions.open({ kind: 'create-contract' }))}>
+              <CommandItem value={paletteValue('New contract', 'do')} keywords={['create add']} onSelect={() => run(() => actions.open({ kind: 'create-contract' }))}>
                 <Plus aria-hidden /> New contract
               </CommandItem>
             )}
             {(user.role === 'CLIENT' || user.role === 'FREELANCER') && contracts[0] && (
-              <CommandItem value="action share whatsapp invite" onSelect={() => run(() => actions.open({ kind: 'share', contract: contracts[0] }))}>
+              <CommandItem value={paletteValue('Share WhatsApp invite', 'do')} keywords={['message link']} onSelect={() => run(() => actions.open({ kind: 'share', contract: contracts[0] }))}>
                 <MessageCircle aria-hidden /> Share WhatsApp invite
               </CommandItem>
             )}
             {user.role !== 'ARBITRATOR' && (
-              <CommandItem value="action receipts archive download csv" onSelect={() => run(() => navigate('/payments'))}>
+              <CommandItem value={paletteValue('Receipts & CSV export', 'do')} keywords={['download archive']} onSelect={() => run(() => navigate('/payments'))}>
                 <Receipt aria-hidden /> Receipts &amp; CSV export
               </CommandItem>
             )}
-            <CommandItem value="action refresh data reload" onSelect={() => run(() => void refresh())}>
+            <CommandItem value={paletteValue('Refresh data', 'do')} keywords={['reload']} onSelect={() => run(() => void refresh())}>
               <RefreshCw aria-hidden /> Refresh data
             </CommandItem>
-            <CommandItem value="action theme appearance dark light mode toggle" onSelect={() => run(toggle)}>
+            <CommandItem value={paletteValue('Switch theme', 'do')} keywords={['appearance dark light mode toggle obsidian alabaster']} onSelect={() => run(toggle)}>
               {theme === 'dark' ? <Sun aria-hidden /> : <Moon aria-hidden />} Switch to {theme === 'dark' ? 'Alabaster Light' : 'Obsidian Dark'}
             </CommandItem>
-            <CommandItem value="action home page marketing site" onSelect={() => run(() => navigate('/'))}>
+            <CommandItem value={paletteValue('Home page', 'do')} keywords={['marketing site']} onSelect={() => run(() => navigate('/'))}>
               <Home aria-hidden /> Home page
             </CommandItem>
           </CommandGroup>
@@ -488,7 +476,8 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
                 {contracts.map((c) => (
                   <CommandItem
                     key={`c-${c.id}`}
-                    value={`contract ${c.title} ${c.clientName} ${c.freelancerName} ${c.id}`}
+                    value={paletteValue(c.title, `c${c.id}`)}
+                    keywords={[c.clientName, c.freelancerName]}
                     onSelect={() => run(() => navigate('/contracts', { state: { contractId: c.id, at: Date.now() } }))}
                   >
                     <FileText aria-hidden />
@@ -497,7 +486,7 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
                       {user.role === 'CLIENT' ? c.freelancerName : user.role === 'FREELANCER' ? c.clientName : `${c.clientName} → ${c.freelancerName}`}
                     </span>
                     <CommandShortcut>
-                      <StatusPill status={c.status} className="h-5 text-[10px]" />
+                      <StatusPill status={c.status} className="h-5 text-xs" />
                     </CommandShortcut>
                   </CommandItem>
                 ))}
@@ -508,14 +497,15 @@ function CommandPalette({ user, open, onOpenChange }: { user: SessionUser; open:
                   c.milestones.map((m) => (
                     <CommandItem
                       key={`m-${m.id}`}
-                      value={`milestone ${m.title} ${c.title} ${m.id}`}
+                      value={paletteValue(m.title, `m${m.id}`)}
+                      keywords={[c.title]}
                       onSelect={() => run(() => navigate(m.status === 'DISPUTED' ? '/disputes' : '/contracts', { state: { contractId: c.id, milestoneId: m.id, at: Date.now() } }))}
                     >
-                      <span className="grid size-4 place-items-center rounded bg-muted text-[10px] font-semibold">{m.seq}</span>
+                      <span className="grid size-4 place-items-center rounded bg-muted text-xs font-semibold">{m.seq}</span>
                       <span className="truncate">{m.title}</span>
                       <span className="truncate text-xs text-muted-foreground">{c.title}</span>
                       <CommandShortcut>
-                        <StatusPill status={m.status} className="h-5 text-[10px]" />
+                        <StatusPill status={m.status} className="h-5 text-xs" />
                       </CommandShortcut>
                     </CommandItem>
                   )),

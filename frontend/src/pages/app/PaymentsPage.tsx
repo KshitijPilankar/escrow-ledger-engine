@@ -91,6 +91,12 @@ function downloadCsv(rows: TxRow[], source: Source) {
 
 /* ================================================================ wallet summary */
 
+/** Money is never cut short: long amounts step down in size instead. */
+function moneySize(paise: number): string {
+  const length = formatInr(paise).length
+  return length <= 14 ? 'text-[1.6rem]' : length <= 17 ? 'text-[1.3rem]' : 'text-base'
+}
+
 function WalletSummaryCard({ user, data }: { user: SessionUser; data: WorkspaceData }) {
   const t = escrowTotals(data.contracts)
   const isAdmin = user.role === 'ADMIN'
@@ -99,7 +105,7 @@ function WalletSummaryCard({ user, data }: { user: SessionUser; data: WorkspaceD
   const balance = isAdmin ? wallets.reduce((s, a) => s + a.balancePaise, 0) : (data.wallet?.balancePaise ?? 0)
   const tiles = [
     {
-      label: isAdmin ? 'All member wallets' : 'Wallet balance',
+      label: isAdmin ? 'Member wallets' : 'Wallet balance',
       paise: balance,
       icon: Wallet,
       note: user.role === 'CLIENT' ? 'Refunds and reclaims land here' : user.role === 'FREELANCER' ? 'Every release lands here, in full' : `${wallets.length} wallets on the platform`,
@@ -120,10 +126,9 @@ function WalletSummaryCard({ user, data }: { user: SessionUser; data: WorkspaceD
         >
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <x.icon className="size-4" aria-hidden /> {x.label}
-            {i === 0 && <span className="ml-auto rounded-full border px-2 py-0.5 text-[11px]">INR · simulated</span>}
           </p>
-          <AnimatedInr paise={x.paise} className="mt-5 block truncate text-[1.6rem] leading-tight font-medium tracking-[-0.025em] tabular" />
-          <p className="mt-1 truncate text-xs text-muted-foreground">{x.note}</p>
+          <AnimatedInr paise={x.paise} className={cn('mt-4 block leading-tight font-medium tracking-[-0.025em] tabular', moneySize(x.paise))} />
+          <p className="mt-1 text-xs text-muted-foreground">{x.note}</p>
         </motion.div>
       ))}
     </div>
@@ -134,12 +139,15 @@ function WalletSummaryCard({ user, data }: { user: SessionUser; data: WorkspaceD
 
 function History({ user, data, entries, entriesError }: { user: SessionUser; data: WorkspaceData; entries: WalletEntryRow[] | null; entriesError: boolean }) {
   const hasWallet = entries !== null && user.role !== 'ADMIN'
-  const [source, setSource] = useState<Source>('wallet')
+  const [picked, setSource] = useState<Source | null>(null)
   const [query, setQuery] = useState('')
   const [type, setType] = useState<TypeFilter>('ALL')
   const [limit, setLimit] = useState(20)
   const index = useMemo(() => contractIndex(data.contracts), [data.contracts])
-  const effectiveSource: Source = source === 'wallet' && !hasWallet ? 'ledger' : source
+  // A client's wallet stays empty until something is refunded, so open on whichever list has rows.
+  const effectiveSource: Source = !hasWallet ? 'ledger' : (picked ?? (entries?.length ? 'wallet' : 'ledger'))
+  // With one contract its name would repeat on every row, so it moves to the hover title.
+  const nameContracts = data.contracts.length > 1
 
   const rows = useMemo<TxRow[]>(() => {
     if (effectiveSource === 'wallet') {
@@ -240,10 +248,10 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
       {entriesError && effectiveSource === 'wallet' && <p className="px-5 pt-3 text-xs text-destructive">We could not load your wallet entries. Showing what we have.</p>}
 
       {filtered.length === 0 ? (
-        <p className="p-10 text-center text-sm text-muted-foreground">{rows.length === 0 ? 'No money has moved yet. Lock a milestone to see it here.' : 'No transaction matches these filters.'}</p>
+        <p className="p-10 text-center text-sm text-muted-foreground">{rows.length > 0 ? 'No transaction matches these filters.' : effectiveSource === 'wallet' && data.ledger?.length ? 'Nothing has reached your wallet yet. The escrow ledger shows what is locked and released.' : 'No money has moved yet. Lock a milestone to see it here.'}</p>
       ) : (
         <>
-          <div className="mt-3 hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto] gap-4 border-y bg-muted/40 px-5 py-2 text-xs text-muted-foreground md:grid">
+          <div className="mt-3 hidden grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_7.5rem_9.5rem] gap-4 border-y bg-muted/40 px-5 py-2 text-xs text-muted-foreground md:grid">
             <span>Description</span>
             <span>Route</span>
             <span>Date</span>
@@ -253,24 +261,28 @@ function History({ user, data, entries, entriesError }: { user: SessionUser; dat
             {filtered.slice(0, limit).map((r) => {
               const Icon = TX_ICON[r.type]
               return (
-                <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto]">
+                <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_7.5rem_9.5rem]">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', TX_TONE[r.type])}>
+                    {/* A refund that lands in your own wallet is good news, so it gets the positive tone. */}
+                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', r.signed && r.amountPaise > 0 ? TX_TONE.RELEASE : TX_TONE[r.type])}>
                       <Icon className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{r.milestone}</span>
+                      <span className="line-clamp-2 text-sm font-medium" title={r.contract || undefined}>{r.milestone}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {TX_LABEL[r.type]}
-                        {r.contract ? ` · ${r.contract}` : ''}
+                        {nameContracts && r.contract ? ` · ${r.contract}` : ''}
                       </span>
                     </span>
                   </div>
-                  <span className="order-last col-span-2 truncate pl-11 text-xs text-muted-foreground md:order-none md:col-span-1 md:pl-0">{r.from} → {r.to}</span>
+                  <span className="order-last col-span-2 truncate pl-11 text-xs text-muted-foreground md:order-none md:col-span-1 md:pl-0">
+                    {r.from} → {r.to}
+                    <span className="md:hidden"> · {formatRelative(r.createdAt)}</span>
+                  </span>
                   <span className="hidden text-xs text-muted-foreground md:block" title={formatWhenFull(r.createdAt)}>
                     {formatRelative(r.createdAt)}
                   </span>
-                  <span className={cn('text-right text-sm font-medium tabular', r.signed && (r.amountPaise < 0 ? 'text-foreground' : 'text-emerald-700'))}>
+                  <span className={cn('text-right text-sm font-medium whitespace-nowrap tabular', r.signed && (r.amountPaise < 0 ? 'text-foreground' : 'text-emerald-700'))}>
                     {r.signed ? formatInrSigned(r.amountPaise) : formatInr(r.amountPaise)}
                   </span>
                 </li>
@@ -346,9 +358,10 @@ function ReceiptsArchive({ data }: { data: WorkspaceData }) {
                     {released ? 'Released' : 'Refunded'}
                   </span>
                   <span className="mt-4 block text-[1.35rem] font-medium tracking-[-0.02em] tabular">{formatInr(m.amountPaise)}</span>
-                  <span className="mt-1 block w-full truncate text-sm font-medium">{m.title}</span>
+                  <span className="mt-1 line-clamp-2 w-full text-sm font-medium" title={c.title}>{m.title}</span>
                   <span className="block w-full truncate text-xs text-muted-foreground">
-                    {c.title} · {released ? `to ${c.freelancerName}` : `to ${c.clientName}`}
+                    {data.contracts.length > 1 && `${c.title} · `}
+                    {released ? `to ${c.freelancerName}` : `to ${c.clientName}`}
                   </span>
                   <span className="mt-4 flex w-full items-center justify-between border-t pt-3 text-xs">
                     <span className="text-muted-foreground">{at ? `Settled ${formatRelative(at)}` : 'Settled'}</span>
@@ -425,7 +438,7 @@ export default function PaymentsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Money hub" title="Payments & receipts" />
+      <PageHeader eyebrow="Money hub" title="Payments & receipts" aside={<span className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">Simulated · Indian rupees</span>} />
       {data && (
         <>
           <WalletSummaryCard user={user} data={data} />

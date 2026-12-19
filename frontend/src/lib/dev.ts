@@ -34,14 +34,37 @@ export function detectDevProfile(): Promise<boolean> {
   return probe
 }
 
-export function useDevMode(): boolean {
+const REMEMBERED_KEY = 'escrow.demo-tools'
+
+function remembered(): boolean {
+  try {
+    return localStorage.getItem(REMEMBERED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The sign-in page asks the server (`probe: true`). Other pages only ask when sign-in already found
+ * the dev profile, so outside it nobody's console fills with 404s.
+ */
+export function useDevMode({ probe: ask }: { probe: boolean }): boolean {
   const [dev, setDev] = useState(import.meta.env.DEV)
   useEffect(() => {
+    if (!ask && !remembered()) return
     let alive = true
-    void detectDevProfile().then((value) => alive && setDev(value))
+    void detectDevProfile().then((value) => {
+      try {
+        if (value) localStorage.setItem(REMEMBERED_KEY, '1')
+        else localStorage.removeItem(REMEMBERED_KEY)
+      } catch {
+        /* storage can be blocked */
+      }
+      if (alive) setDev(value)
+    })
     return () => {
       alive = false
     }
-  }, [])
+  }, [ask])
   return dev
 }

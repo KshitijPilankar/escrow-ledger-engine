@@ -12,6 +12,7 @@ import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, isApiError, type UserRole } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
+import { useWorkspaceTheme } from '@/lib/theme'
 
 type Mode = 'login' | 'register'
 
@@ -41,7 +42,7 @@ function PasswordField({
         autoComplete={autoComplete}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className="h-11 rounded-xl bg-white pr-11"
+        className="h-11 rounded-xl bg-card dark:bg-white/[0.04] pr-11"
         required
       />
       <button
@@ -73,6 +74,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, status } = useSession()
+  // The form already wears the workspace theme, so signing in doesn't flash from light to dark.
+  useWorkspaceTheme()
   const from = (location.state as { from?: string } | null)?.from ?? '/dashboard'
 
   const [fullName, setFullName] = useState('')
@@ -126,9 +129,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   }
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="flex min-h-svh flex-col bg-background text-foreground">
       <div className="grid flex-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <aside className="relative hidden overflow-hidden bg-navy p-10 text-slate-300 lg:flex lg:flex-col">
+        <aside className="relative hidden overflow-hidden bg-navy p-10 text-mist-2 lg:flex lg:flex-col">
           <div className="absolute -top-24 -left-24 size-96 rounded-full bg-primary/30 blur-3xl" aria-hidden />
           <div className="absolute right-0 bottom-0 size-80 rounded-full bg-emerald-500/10 blur-3xl" aria-hidden />
           <Brand inverted className="relative" />
@@ -152,14 +155,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                     </span>
                     <span>
                       <span className="block font-semibold text-white">{title as string}</span>
-                      <span className="text-sm text-slate-400">{body as string}</span>
+                      <span className="text-sm text-mist-3">{body as string}</span>
                     </span>
                   </li>
                 )
               })}
             </ul>
           </div>
-          <p className="relative text-xs text-slate-400">Payments are simulated · Amounts in Indian rupees</p>
+          <p className="relative text-xs text-mist-3">Payments are simulated · Amounts in Indian rupees</p>
         </aside>
 
         <main className="grid-backdrop relative flex flex-col items-center justify-center px-4 py-10 sm:px-8">
@@ -167,11 +170,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
             <Brand />
           </div>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-            <div className="rounded-3xl border bg-white p-6 shadow-[0_24px_60px_-24px_rgba(30,50,120,0.25)] sm:p-8">
+            <div className="rounded-3xl border bg-card p-6 shadow-[0_24px_60px_-24px_rgba(30,50,120,0.25)] sm:p-8">
               <Tabs value={mode} onValueChange={switchMode}>
                 <TabsList className="grid h-10! w-full grid-cols-2 rounded-xl">
-                  <TabsTrigger value="login" className="rounded-lg">Sign in</TabsTrigger>
-                  <TabsTrigger value="register" className="rounded-lg">Create account</TabsTrigger>
+                  <TabsTrigger value="login" className="rounded-lg text-muted-foreground data-active:text-foreground">Sign in</TabsTrigger>
+                  <TabsTrigger value="register" className="rounded-lg text-muted-foreground data-active:text-foreground">Create account</TabsTrigger>
                 </TabsList>
               </Tabs>
 
@@ -210,7 +213,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                       placeholder="Ananya Rao"
                       aria-invalid={!!fieldErrors.fullName || undefined}
                       aria-describedby="fullName-error"
-                      className="h-11 rounded-xl bg-white"
+                      className="h-11 rounded-xl bg-card dark:bg-white/[0.04]"
                     />
                     <FieldError id="fullName-error">{fieldErrors.fullName}</FieldError>
                   </div>
@@ -226,7 +229,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                     placeholder="you@example.com"
                     aria-invalid={!!fieldErrors.email || undefined}
                     aria-describedby="email-error"
-                    className="h-11 rounded-xl bg-white"
+                    className="h-11 rounded-xl bg-card dark:bg-white/[0.04]"
                   />
                   <FieldError id="email-error">{fieldErrors.email}</FieldError>
                 </div>
@@ -273,7 +276,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
               <p className="mt-6 text-center text-sm text-muted-foreground">
                 {mode === 'login' ? 'New here? ' : 'Already have an account? '}
-                <button type="button" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')} className="font-semibold text-primary hover:underline">
+                <button type="button" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')} className="font-semibold text-accent-foreground hover:underline">
                   {mode === 'login' ? 'Create an account' : 'Sign in'}
                 </button>
               </p>
@@ -282,7 +285,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
             {mode === 'login' && <DemoAccounts className="mt-5" />}
 
             <p className="mt-6 text-center text-xs text-muted-foreground">
-              <Link to="/" className="hover:text-foreground">← Back to home</Link>
+              <Link to="/" className="inline-block px-3 py-2 hover:text-foreground">← Back to home</Link>
             </p>
           </motion.div>
         </main>

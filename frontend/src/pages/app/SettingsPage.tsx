@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LayoutGroup, motion } from 'framer-motion'
 import { Check, Loader2, LogOut } from 'lucide-react'
@@ -111,16 +111,6 @@ function Appearance() {
 
 /* ================================================================ regional */
 
-function LocalClock({ zone }: { zone: string }) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => window.clearInterval(t)
-  }, [])
-  const fmt = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: zone })
-  return <span className="tabular">{fmt.format(now)}</span>
-}
-
 /** "Asia/Calcutta" → "India Standard Time (GMT+5:30)". */
 function zoneLabel(zone: string): string {
   const part = (style: 'long' | 'shortOffset') => new Intl.DateTimeFormat('en-IN', { timeZone: zone, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value
@@ -133,16 +123,9 @@ function zoneLabel(zone: string): string {
 function Regional() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
   return (
-    <dl className="divide-y rounded-xl border bg-card px-4">
-      <Row label="Currency">Indian rupee (₹)</Row>
-      <Row label="Number format">
-        <span className="tabular">{formatInr(1_23_45_678_00)}</span>
-      </Row>
-      <Row label="Time zone">{zoneLabel(zone)}</Row>
-      <Row label="Right now">
-        <LocalClock zone={zone} />
-      </Row>
-    </dl>
+    <p className="text-sm">
+      Amounts in Indian rupees, like <span className="font-medium tabular">{formatInr(1_250_00)}</span>. Times in {zoneLabel(zone)}.
+    </p>
   )
 }
 
@@ -150,7 +133,7 @@ function Regional() {
 
 export default function SettingsPage() {
   const { user } = useSession() as { user: SessionUser }
-  const dev = useDevMode()
+  const dev = useDevMode({ probe: false })
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
@@ -162,7 +145,7 @@ export default function SettingsPage() {
       toast.success('Signed out')
       navigate('/login', { replace: true })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not sign out. Try again.')
+      toast.error(err instanceof Error ? err.message : 'Could not sign out. Try again.', { duration: 6000 })
     } finally {
       setSigningOut(false)
     }

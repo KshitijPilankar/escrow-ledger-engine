@@ -315,7 +315,24 @@ export function onSessionChange(listener: SessionListener): () => void {
   return () => sessionListeners.delete(listener)
 }
 
+const SIGNED_IN_KEY = 'escrow.signed-in'
+
+/** A hint, never proof: says whether asking the server who is signed in is worth a request. */
+export function wasSignedIn(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
 function setSessionUser(user: SessionUser | null): void {
+  try {
+    if (user) localStorage.setItem(SIGNED_IN_KEY, '1')
+    else localStorage.removeItem(SIGNED_IN_KEY)
+  } catch {
+    /* storage can be blocked */
+  }
   const changed = currentUser?.id !== user?.id || currentUser?.csrfToken !== user?.csrfToken
   currentUser = user
   if (user) nameBook.setSelf(user.id, user.fullName)

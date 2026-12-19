@@ -119,7 +119,7 @@ function SiteHeader() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className={cn('grid size-9 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden', dark ? 'hover:bg-white/10' : 'hover:bg-ink/5')}
+            className={cn('grid size-11 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden', dark ? 'hover:bg-white/10' : 'hover:bg-ink/5')}
             aria-label="Open menu"
           >
             <Menu className="size-5" aria-hidden />
@@ -141,7 +141,7 @@ function SiteHeader() {
           >
             <div className="flex items-center justify-between px-5" style={{ height: HEADER_H }}>
               <Brand inverted />
-              <button type="button" onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-full hover:bg-white/10" aria-label="Close menu">
+              <button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded-full outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-ring/60" aria-label="Close menu">
                 <X className="size-5" aria-hidden />
               </button>
             </div>
@@ -250,7 +250,7 @@ function SiteFooter() {
   return (
     <footer data-nav-theme="dark" className="relative overflow-hidden bg-obsidian text-mist">
       <div className="mx-auto max-w-[1320px] px-5 pt-20 pb-10 sm:px-8">
-        <div className="grid gap-12 lg:grid-cols-[1.3fr_repeat(4,1fr)]">
+        <div className="grid gap-10 lg:gap-12 lg:grid-cols-[1.3fr_repeat(4,1fr)]">
           <div>
             <Brand inverted />
             <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-mist-2">
@@ -260,10 +260,10 @@ function SiteFooter() {
           {FOOTER_COLS.map((col) => (
             <div key={col.title}>
               <p className="text-[15px] text-mist-3">{col.title}</p>
-              <ul className="mt-5 space-y-3">
+              <ul className="mt-2 lg:mt-5 lg:space-y-3">
                 {col.links.map((l) => (
                   <li key={l.label}>
-                    <Link to={l.to} className="text-[15px] font-[420] text-mist transition-opacity hover:opacity-70">
+                    <Link to={l.to} className="flex min-h-11 items-center text-[15px] font-[420] lg:min-h-0 text-mist transition-opacity hover:opacity-70">
                       {l.label}
                     </Link>
                   </li>

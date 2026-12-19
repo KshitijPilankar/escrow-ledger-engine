@@ -16,10 +16,10 @@ export function MilestoneStepper({ status, className }: { status: MilestoneStatu
         const dot =
           step.state === 'done'
             ? step.tone === 'success'
-              ? 'bg-emerald-500 text-white ring-emerald-500'
+              ? 'bg-emerald-600 text-white ring-emerald-600'
               : 'bg-primary text-primary-foreground ring-primary'
             : step.state === 'current'
-              ? 'bg-card text-primary ring-2 ring-primary'
+              ? 'bg-card text-accent-foreground ring-2 ring-primary'
               : step.state === 'branch'
                 ? step.tone === 'warning'
                   ? 'bg-amber-400 text-amber-950 ring-amber-400'
@@ -31,7 +31,7 @@ export function MilestoneStepper({ status, className }: { status: MilestoneStatu
         return (
           <li key={step.key} className={cn('flex items-center', !last && 'flex-1')} aria-current={step.state === 'current' ? 'step' : undefined}>
             <div className="flex flex-col items-center gap-1">
-              <span className={cn('relative grid size-6 place-items-center rounded-full text-[11px] font-semibold ring-1', dot)}>
+              <span className={cn('relative grid size-6 place-items-center rounded-full text-xs font-semibold ring-1', dot)}>
                 {step.state === 'done' ? (
                   <Check className="size-3.5" strokeWidth={3} aria-hidden />
                 ) : Icon ? (
@@ -50,7 +50,7 @@ export function MilestoneStepper({ status, className }: { status: MilestoneStatu
               </span>
               <span
                 className={cn(
-                  'text-[11px] font-medium whitespace-nowrap',
+                  'text-xs font-medium whitespace-nowrap',
                   step.state === 'upcoming' ? 'text-muted-foreground' : 'text-foreground',
                   step.state === 'branch' && step.tone === 'warning' && 'text-amber-700',
                   step.state === 'branch' && step.tone === 'danger' && 'text-rose-700',
@@ -62,7 +62,7 @@ export function MilestoneStepper({ status, className }: { status: MilestoneStatu
             {!last && (
               <span className="mx-1.5 mb-5 h-0.5 flex-1 overflow-hidden rounded-full bg-border" aria-hidden>
                 <motion.span
-                  className={cn('block h-full', steps[i + 1]?.state === 'branch' ? 'bg-slate-300' : 'bg-primary')}
+                  className={cn('block h-full', steps[i + 1]?.state === 'branch' ? 'bg-slate-300' : step.state === 'done' && step.tone === 'success' ? 'bg-emerald-600' : 'bg-primary')}
                   initial={false}
                   animate={{ width: nextDone ? '100%' : '0%' }}
                   transition={{ duration: 0.5, ease: 'easeOut' }}

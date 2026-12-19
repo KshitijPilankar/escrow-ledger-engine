@@ -3,8 +3,8 @@ import { useLayoutEffect, useSyncExternalStore } from 'react'
 /**
  * Workspace theme. Obsidian Dark is the default so the step from the dark marketing site into
  * /dashboard is seamless; Alabaster Light is the alternative. The choice persists in localStorage
- * and syncs across tabs. `.dark` sits on <html> only while the workspace is mounted (portals such as
- * dialogs and toasts inherit it); the marketing site and auth pages keep their own fixed palette.
+ * and syncs across tabs. `.dark` sits on <html> only while the workspace or the sign-in page is mounted (portals
+ * such as dialogs and toasts inherit it); the marketing site keeps its own fixed palette.
  */
 export type Theme = 'dark' | 'light'
 
@@ -71,7 +71,7 @@ export function useAppliedTheme(): Theme {
   return useSyncExternalStore(subscribe, applied)
 }
 
-/** Call once at the top of the workspace shell: applies the preference before first paint. */
+/** Call once at the top of a themed page (workspace shell, sign-in): applies the preference before first paint. */
 export function useWorkspaceTheme() {
   useLayoutEffect(() => {
     workspaceMounts++

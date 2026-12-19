@@ -25,24 +25,24 @@ interface LedgerLine {
 
 const LEDGER: Record<Exclude<Step, 0>, { title: string; lines: [LedgerLine, LedgerLine] }> = {
   1: {
-    title: 'Lock · money leaves the gateway, arrives in escrow',
+    title: 'Locked: from the gateway into escrow',
     lines: [
-      { side: 'Debit', account: 'Payment gateway (Aarav)', amount: `−${formatInr(AMOUNT)}`, tone: 'out' },
-      { side: 'Credit', account: 'Escrow · Brand identity', amount: `+${formatInr(AMOUNT)}`, tone: 'in' },
+      { side: 'Out', account: 'Payment gateway · Aarav', amount: `−${formatInr(AMOUNT)}`, tone: 'out' },
+      { side: 'In', account: 'Escrow · Brand identity', amount: `+${formatInr(AMOUNT)}`, tone: 'in' },
     ],
   },
   2: {
-    title: 'Deliver · no money moves, proof is recorded',
+    title: 'Delivered: no money moves, the file is sealed',
     lines: [
-      { side: 'Hold', account: 'Escrow · Brand identity', amount: formatInr(AMOUNT), tone: 'note' },
-      { side: 'Proof', account: 'Delivered file, sealed', amount: '72 h review', tone: 'note' },
+      { side: 'Held', account: 'Escrow · Brand identity', amount: formatInr(AMOUNT), tone: 'note' },
+      { side: 'Proof', account: 'Delivered file, sealed', amount: '72 h to review', tone: 'note' },
     ],
   },
   3: {
-    title: 'Release · money leaves escrow, arrives in the wallet',
+    title: 'Released: from escrow into the wallet',
     lines: [
-      { side: 'Debit', account: 'Escrow · Brand identity', amount: `−${formatInr(AMOUNT)}`, tone: 'out' },
-      { side: 'Credit', account: 'Wallet · Priya Nair', amount: `+${formatInr(AMOUNT)}`, tone: 'in' },
+      { side: 'Out', account: 'Escrow · Brand identity', amount: `−${formatInr(AMOUNT)}`, tone: 'out' },
+      { side: 'In', account: 'Wallet · Priya Nair', amount: `+${formatInr(AMOUNT)}`, tone: 'in' },
     ],
   },
 }
@@ -81,9 +81,9 @@ function Node({
       <span className={cn('grid size-9 place-items-center rounded-xl ring-1', ring)}>
         <Icon className={cn('size-4.5', icon)} aria-hidden />
       </span>
-      <span className="mt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</span>
+      <span className="mt-2 text-xs font-medium text-muted-foreground">{label}</span>
       <AnimatedInr paise={paise} short className="tabular font-heading text-[15px] font-medium text-foreground" />
-      <span className="text-[10.5px] text-muted-foreground">{sub}</span>
+      <span className="text-xs text-muted-foreground">{sub}</span>
     </motion.div>
   )
 }
@@ -135,7 +135,7 @@ export function EscrowSimulator() {
             <p className="font-heading text-sm font-medium">Live escrow simulator</p>
             <p className="text-xs text-muted-foreground">Brand identity · milestone 1 of 3</p>
           </div>
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 ring-1 ring-amber-200">Simulated</span>
+          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">Simulated</span>
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-xl bg-muted p-1" role="tablist" aria-label="Escrow steps">
@@ -149,12 +149,12 @@ export function EscrowSimulator() {
                 aria-selected={active}
                 onClick={() => choose(n)}
                 className={cn(
-                  'relative flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                  active ? 'text-primary' : done ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  'relative flex items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-xs font-semibold whitespace-nowrap sm:px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                  active ? 'text-accent-foreground' : done ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {active && <motion.span layoutId="sim-tab" className="absolute inset-0 rounded-lg bg-white shadow-sm" transition={GLIDE} />}
-                <span className="relative flex items-center gap-1.5">
+                <span className="relative flex items-center gap-1 sm:gap-1.5">
                   {done ? <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
                   {n}. {label}
                 </span>
@@ -171,11 +171,11 @@ export function EscrowSimulator() {
           <Node icon={Wallet} label="Wallet" sub="Priya gets" paise={b.wallet} active={step === 3} tone="success" />
         </div>
 
-        <div className="mt-5 min-h-[118px] overflow-hidden rounded-xl border bg-slate-50/70">
+        <div className="mt-5 min-h-[178px] sm:min-h-[128px] overflow-hidden rounded-xl border bg-slate-50/70">
           <div className="flex items-center justify-between border-b bg-white/70 px-3 py-1.5">
-            <span className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">Double-entry ledger</span>
-            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
-              <CheckCircle2 className="size-3" aria-hidden /> Σ = ₹0.00
+            <span className="text-xs font-medium text-muted-foreground">What moved</span>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+              <CheckCircle2 className="size-3.5" aria-hidden /> Balanced
             </span>
           </div>
           <AnimatePresence mode="popLayout" initial={false}>
@@ -188,25 +188,25 @@ export function EscrowSimulator() {
                 transition={{ duration: 0.35, ease: 'easeOut' }}
                 className="px-3 py-2"
               >
-                <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">{entry.title}</p>
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">{entry.title}</p>
                 {entry.lines.map((line, i) => (
                   <motion.div
                     key={line.side}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.12 + i * 0.12 }}
-                    className="flex items-center gap-2 py-0.5 text-xs"
+                    className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-2 py-1 text-xs sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:py-0.5"
                   >
                     <span
                       className={cn(
-                        'w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10px] font-semibold',
+                        'rounded px-1.5 py-0.5 text-center text-xs font-medium',
                         line.tone === 'out' ? 'bg-rose-50 text-rose-700' : line.tone === 'in' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600',
                       )}
                     >
                       {line.side}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{line.account}</span>
-                    <span className={cn('tabular shrink-0 font-semibold', line.tone === 'out' ? 'text-rose-700' : line.tone === 'in' ? 'text-emerald-700' : 'text-slate-600')}>
+                    <span className="min-w-0 font-medium">{line.account}</span>
+                    <span className={cn('tabular font-semibold max-sm:col-start-2', line.tone === 'out' ? 'text-rose-700' : line.tone === 'in' ? 'text-emerald-700' : 'text-slate-600')}>
                       {line.amount}
                     </span>
                   </motion.div>
@@ -220,7 +220,7 @@ export function EscrowSimulator() {
           </AnimatePresence>
         </div>
 
-        <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
+        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>Every rupee is in exactly one place at a time.</span>
           <button type="button" onClick={() => choose(0)} className="inline-flex items-center gap-1 rounded font-medium hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none">
             <RotateCcw className="size-3" aria-hidden /> Reset

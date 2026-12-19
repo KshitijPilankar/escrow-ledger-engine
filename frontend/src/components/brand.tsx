@@ -34,7 +34,7 @@ export function Brand({ to = '/', className, inverted = false }: { to?: string; 
     >
       <BrandMark />
       <span className="text-[11.5px] font-medium tracking-[0.12em] whitespace-nowrap uppercase sm:text-[12.5px] sm:tracking-[0.16em]">
-        Milestone <span className="opacity-60">Escrow</span>
+        Milestone <span className="opacity-70">Escrow</span>
       </span>
     </Link>
   )

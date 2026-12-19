@@ -1,16 +1,19 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { ArrowRight, Play } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
-import { FilmModal } from './FilmModal'
 import { Bento } from './home/Bento'
 import { ProductShowcase } from './home/ProductShowcase'
 import { SecurityBand } from './home/SecurityBand'
 import { HorizonBackdrop, LightBand, Reveal } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
+
+// The film's code loads when someone reaches for it, not with the landing page.
+const loadFilm = () => import('./FilmModal')
+const FilmModal = lazy(loadFilm)
 
 /** A slim, frosted window of the workspace that rises out of the horizon. */
 function HeroWindow() {
@@ -52,6 +55,8 @@ function FilmButton({ onClick, className }: { onClick: () => void; className?: s
     <button
       type="button"
       onClick={onClick}
+      onPointerEnter={() => void loadFilm()}
+      onFocus={() => void loadFilm()}
       className={cn(
         'group inline-flex h-11 items-center gap-2.5 rounded-full border border-white/15 bg-[rgba(23,23,33,0.55)] py-1 pr-5 pl-1.5 text-[14px] text-mist backdrop-blur-xl transition-colors outline-none hover:bg-[rgba(23,23,33,0.75)] focus-visible:ring-3 focus-visible:ring-ring/60',
         className,
@@ -80,7 +85,7 @@ function Hero({ onFilm }: { onFilm: () => void }) {
       <HorizonBackdrop />
       <motion.div style={{ y: lift, opacity: fade }} className="relative mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center px-5 pt-36 text-center sm:px-8 sm:pt-44">
         <Reveal now>
-          <p className="flex items-center justify-center gap-4 text-[11.5px] font-medium tracking-[0.18em] text-mist-2 uppercase sm:text-[12px]">
+          <p className="flex items-center justify-center gap-4 text-xs font-medium tracking-[0.16em] text-mist-2 uppercase">
             <span className="hidden h-px w-10 bg-gradient-to-r from-transparent to-white/25 sm:block" aria-hidden />
             Milestone escrow · India
             <span className="hidden h-px w-10 bg-gradient-to-l from-transparent to-white/25 sm:block" aria-hidden />
@@ -172,14 +177,23 @@ function ClosingCta() {
 
 export default function Home() {
   const [film, setFilm] = useState(false)
+  const [wanted, setWanted] = useState(false)
+  const openFilm = () => {
+    setWanted(true)
+    setFilm(true)
+  }
   return (
     <>
-      <Hero onFilm={() => setFilm(true)} />
+      <Hero onFilm={openFilm} />
       <ProductShowcase />
       <Bento />
       <SecurityBand />
       <ClosingCta />
-      <FilmModal open={film} onOpenChange={setFilm} />
+      {wanted && (
+        <Suspense fallback={null}>
+          <FilmModal open={film} onOpenChange={setFilm} />
+        </Suspense>
+      )}
     </>
   )
 }

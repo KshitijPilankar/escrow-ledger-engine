@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, Download, FileText, Gavel, Loader2, Quote, Scale, ShieldCheck } from 'lucide-react'
 import { cn } from 'cn'
 import { FileProof } from '@/components/file-proof'
+import { FilterTabs } from '@/components/filter-tabs'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -188,30 +189,19 @@ export default function DisputesPage() {
         </div>
       )}
 
-      <div className="flex gap-1 border-b" role="tablist" aria-label="Dispute status">
-        {(
-          [
-            ['OPEN', user.role === 'ARBITRATOR' ? 'Awaiting decision' : 'Open', open.length],
-            ['RESOLVED', user.role === 'ARBITRATOR' ? 'Decided' : 'Resolved', resolved.length],
-          ] as const
-        ).map(([k, label, n]) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => {
-              setTab(k)
-              setSelected(null)
-            }}
-            className={cn('relative px-3 pt-1 pb-3 text-sm transition-colors outline-none', tab === k ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
-          >
-            {label}
-            <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground tabular">{n}</span>
-            {tab === k && <motion.span layoutId="disputes-tab" transition={GLIDE} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
-          </button>
-        ))}
-      </div>
+      <FilterTabs
+        id="disputes"
+        label="Dispute status"
+        tabs={[
+          { key: 'OPEN', label: user.role === 'ARBITRATOR' ? 'Awaiting decision' : 'Open', count: open.length },
+          { key: 'RESOLVED', label: user.role === 'ARBITRATOR' ? 'Decided' : 'Resolved', count: resolved.length },
+        ]}
+        value={tab}
+        onChange={(key) => {
+          setTab(key)
+          setSelected(null)
+        }}
+      />
 
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed bg-card p-12 text-center">
@@ -227,7 +217,7 @@ export default function DisputesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <ul className="flex flex-col gap-1.5 lg:sticky lg:top-4 lg:max-h-[75vh] lg:self-start lg:overflow-y-auto max-lg:flex-row max-lg:overflow-x-auto max-lg:pb-1 max-lg:[&>*]:min-w-64">
+          <ul className="flex flex-col gap-1.5 lg:sticky lg:top-20 lg:max-h-[75vh] lg:self-start lg:overflow-y-auto max-lg:flex-row max-lg:overflow-x-auto max-lg:pb-1 max-lg:[&>*]:min-w-64">
             {list.map((c) => {
               const active = current?.view.id === c.view.id
               return (
@@ -242,7 +232,7 @@ export default function DisputesPage() {
                     )}
                   >
                     {active && <motion.span layoutId="case-active" transition={GLIDE} className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-amber-500" />}
-                    <p className="truncate text-sm font-medium">{c.milestone.title}</p>
+                    <p className="line-clamp-2 text-sm font-medium">{c.milestone.title}</p>
                     <p className="truncate text-xs text-muted-foreground">{c.contract.title}</p>
                     <div className="mt-2 flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">{formatRelative(c.view.openedAt)}</span>

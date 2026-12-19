@@ -26,7 +26,7 @@ function Chip({ icon: Icon, label, value, lit }: { icon: typeof Landmark; label:
       <span className="grid size-9 place-items-center rounded-full bg-white/10">
         <Icon className="size-4" aria-hidden />
       </span>
-      <span className="text-[11px] text-mist-3 sm:text-xs">{label}</span>
+      <span className="text-xs text-mist-3">{label}</span>
       <span className="text-sm font-medium tabular sm:text-base">{value}</span>
     </motion.div>
   )
@@ -150,7 +150,7 @@ function ProductReel() {
             <span className="block h-0.5 overflow-hidden rounded-full bg-white/15">
               <span className="block h-full bg-mist" style={{ width: i < scene ? '100%' : i === scene ? `${t * 100}%` : '0%' }} />
             </span>
-            <span className={cn('mt-2 block text-[11px] transition-colors sm:text-xs', i === scene ? 'text-mist' : 'text-mist-3 group-hover:text-mist-2')}>
+            <span className={cn('mt-2 block text-xs transition-colors', i === scene ? 'text-mist' : 'text-mist-3 group-hover:text-mist-2')}>
               {i + 1}. {s.label}
             </span>
           </button>
@@ -192,12 +192,12 @@ function ProductReel() {
   )
 }
 
-export function FilmModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export default function FilmModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 border-0 bg-obsidian p-0 text-mist ring-white/10 sm:max-w-4xl [&_[data-slot=dialog-close]]:z-10 [&_[data-slot=dialog-close]]:text-mist [&_[data-slot=dialog-close]]:hover:bg-white/10">
         <DialogTitle className="sr-only">Milestone Escrow product film</DialogTitle>
-        <DialogDescription className="sr-only">A one-minute walk through locking, delivering, reviewing and releasing a milestone.</DialogDescription>
+        <DialogDescription className="sr-only">A 15-second walk through locking, delivering, reviewing and releasing a milestone.</DialogDescription>
         {LAUNCH_VIDEO_SRC ? (
           <video className="aspect-video w-full bg-black" src={LAUNCH_VIDEO_SRC} poster={LAUNCH_VIDEO_POSTER ?? undefined} controls autoPlay playsInline />
         ) : (

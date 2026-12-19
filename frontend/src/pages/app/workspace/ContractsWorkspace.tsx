@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   BadgeCheck,
   CalendarClock,
+  ChevronDown,
   FileSearch,
   FileText,
   Handshake,
@@ -205,13 +206,13 @@ const VARIANT_CLASS: Record<MilestoneButton['variant'], string> = {
   outline: '',
   ghost: '',
   destructive: '',
-  success: 'bg-emerald-600 text-white hover:bg-emerald-600/90',
+  success: '',
   warning: 'bg-amber-400 text-amber-950 hover:bg-amber-300',
 }
 
-function ActionButton({ b }: { b: MilestoneButton }) {
+function ActionButton({ b, iconOnlyOnPhone = false }: { b: MilestoneButton; iconOnlyOnPhone?: boolean }) {
   const { open } = useActions()
-  const variant = b.variant === 'success' || b.variant === 'warning' ? 'default' : b.variant
+  const variant = b.variant === 'warning' ? 'default' : b.variant
   const button = (
     <Button
       variant={variant}
@@ -219,8 +220,9 @@ function ActionButton({ b }: { b: MilestoneButton }) {
       className={cn('h-8 rounded-lg', VARIANT_CLASS[b.variant])}
       disabled={!!b.disabledReason}
       onClick={() => b.request && open(b.request)}
+      aria-label={iconOnlyOnPhone ? b.label : undefined}
     >
-      <b.icon aria-hidden /> {b.label}
+      <b.icon aria-hidden /> <span className={cn(iconOnlyOnPhone && 'max-sm:hidden')}>{b.label}</span>
     </Button>
   )
   if (!b.disabledReason) return button
@@ -238,84 +240,169 @@ function ActionButton({ b }: { b: MilestoneButton }) {
 
 /* ================================================================ milestone card */
 
-function MilestoneCard({ contract, m, user, highlight }: { contract: ContractDetail; m: MilestoneResponse; user: SessionUser; highlight: boolean }) {
-  const buttons = milestoneButtons(contract, m, user)
-  const primary = buttons.filter((b) => !['deliverable', 'disputes', 'receipt'].includes(b.key))
-  const secondary = buttons.filter((b) => ['deliverable', 'disputes', 'receipt'].includes(b.key))
+interface MilestoneProps {
+  contract: ContractDetail
+  m: MilestoneResponse
+  user: SessionUser
+  highlight: boolean
+}
+
+/** Released, refunded and cancelled milestones fold to one row so the open work leads the page. */
+function MilestoneItem(props: MilestoneProps) {
   const ref = useRef<HTMLLIElement>(null)
+  const { highlight, m } = props
 
   useEffect(() => {
     if (highlight) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [highlight])
 
-  const terminal = TERMINAL.has(m.status)
-
   return (
     <motion.li
       ref={ref}
-      layout
+      layout="position"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn(
-        'rounded-2xl border bg-card p-4 shadow-xs transition-shadow sm:p-5',
-        highlight && 'ring-2 ring-primary/50',
-        terminal && 'bg-slate-50/60',
-      )}
+      className={cn('rounded-2xl border bg-card shadow-xs transition-shadow', highlight && 'ring-2 ring-primary/50')}
     >
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted font-heading text-sm font-medium text-muted-foreground">{m.seq}</span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+      {TERMINAL.has(m.status) ? <FinishedMilestone {...props} /> : <OpenMilestone {...props} />}
+    </motion.li>
+  )
+}
+
+function SeqBadge({ seq }: { seq: number }) {
+  return <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted font-heading text-sm font-medium text-muted-foreground">{seq}</span>
+}
+
+function DeliverableLine({ m }: { m: MilestoneResponse }) {
+  if (!m.latestDeliverableName) return null
+  return (
+    <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+      <FileText className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate font-medium text-foreground">{m.latestDeliverableName}</span>
+      <span className="shrink-0">· {formatRelative(m.latestDeliverableUploadedAt)}</span>
+    </p>
+  )
+}
+
+function FinishedMilestone({ contract, m, user, highlight }: MilestoneProps) {
+  const [open, setOpen] = useState(false)
+  // Arriving here from search or another page means the details are wanted.
+  useEffect(() => {
+    if (highlight) setOpen(true)
+  }, [highlight])
+  const buttons = milestoneButtons(contract, m, user)
+  const receipt = buttons.find((b) => b.key === 'receipt')
+  const rest = buttons.filter((b) => b.key !== 'receipt')
+  const detailsId = `milestone-${m.id}-details`
+
+  return (
+    <>
+      <div className="flex items-center gap-1 pr-2 sm:pr-3">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls={detailsId}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 pl-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:pl-5"
+        >
+          <SeqBadge seq={m.seq} />
+          {/* One line from `sm` up; on a phone the name keeps the full width and the facts sit under it. */}
+          <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+            <span className={cn('min-w-0 text-[15px] font-medium sm:truncate', m.status === 'CANCELLED' && 'text-muted-foreground')}>{m.title}</span>
+            <span className="flex items-center gap-3 sm:ml-auto">
+              <StatusPill status={m.status} className="h-5" />
+              <span className={cn('text-sm font-medium tabular sm:min-w-24 sm:text-right', m.status === 'CANCELLED' && 'text-muted-foreground line-through')}>{formatInr(m.amountPaise)}</span>
+            </span>
+          </span>
+          <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')} aria-hidden />
+        </button>
+        {receipt && <ActionButton b={receipt} iconOnlyOnPhone />}
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div id={detailsId} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
+            <div className="px-4 pb-4 sm:pr-5 sm:pl-16">
+              {m.description && <p className="text-sm text-muted-foreground">{m.description}</p>}
+              <p className="mt-2 text-sm">{nextCue(m, contract, user.role)}</p>
+              <p className="mt-2 text-xs text-muted-foreground" title={formatWhenFull(m.dueAt)}>
+                Due date was {formatWhen(m.dueAt)}
+                {m.revisionCount > 0 && ` · ${m.revisionCount} of 2 change requests used`}
+              </p>
+              <DeliverableLine m={m} />
+              {rest.length > 0 && (
+                <div className="mt-3 -ml-2.5 flex flex-wrap gap-1">
+                  {rest.map((b) => (
+                    <ActionButton key={b.key} b={b} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
+
+function OpenMilestone({ contract, m, user }: MilestoneProps) {
+  const buttons = milestoneButtons(contract, m, user)
+  const primary = buttons.filter((b) => !['deliverable', 'disputes'].includes(b.key))
+  const secondary = buttons.filter((b) => ['deliverable', 'disputes'].includes(b.key))
+
+  return (
+    <div className="p-4 sm:p-5">
+      <div className="flex items-start gap-3 sm:gap-4">
+        <SeqBadge seq={m.seq} />
+        <div className="min-w-0 flex-1 pt-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h4 className="font-heading text-[15px] font-medium">{m.title}</h4>
             <StatusPill status={m.status} />
           </div>
-          {m.description && <p className="mt-1 text-sm text-muted-foreground">{m.description}</p>}
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1" title={formatWhenFull(m.dueAt)}>
-              <CalendarClock className="size-3.5" aria-hidden /> {isOverdue(m) ? 'Was due' : 'Due'} {formatWhen(m.dueAt)}
-            </span>
-            {m.status === 'SUBMITTED' && m.reviewDeadline && (
-              <span className="inline-flex items-center gap-1 font-medium text-sky-700" title={formatWhenFull(m.reviewDeadline)}>
-                Auto-release · {formatCountdown(m.reviewDeadline)}
-              </span>
-            )}
-            {m.revisionCount > 0 && <span>{m.revisionCount} of 2 change requests used</span>}
-          </p>
+          <p className="mt-1 font-heading text-lg font-medium tabular sm:hidden">{formatInr(m.amountPaise)}</p>
         </div>
-        <p className="font-heading text-lg font-medium tabular">{formatInr(m.amountPaise)}</p>
+        <p className="hidden pt-0.5 font-heading text-lg font-medium tabular sm:block">{formatInr(m.amountPaise)}</p>
+      </div>
+      {/* Full width on phones; lined up with the title once there is room. */}
+      <div className="mt-1.5 sm:pl-12">
+        {m.description && <p className="text-sm text-muted-foreground">{m.description}</p>}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1" title={formatWhenFull(m.dueAt)}>
+            <CalendarClock className="size-3.5" aria-hidden /> {isOverdue(m) ? 'Was due' : 'Due'} {formatWhen(m.dueAt)}
+          </span>
+          {m.status === 'SUBMITTED' && m.reviewDeadline && (
+            <span className="inline-flex items-center gap-1 font-medium text-sky-700" title={formatWhenFull(m.reviewDeadline)}>
+              Auto-release · {formatCountdown(m.reviewDeadline)}
+            </span>
+          )}
+          {m.revisionCount > 0 && <span>{m.revisionCount} of 2 change requests used</span>}
+        </p>
       </div>
 
       <MilestoneStepper status={m.status} className="mt-5 px-1" />
 
       <div className="mt-4 flex gap-2.5 rounded-xl bg-accent/50 px-3 py-2.5 text-sm">
-        <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <Lightbulb className="mt-0.5 size-4 shrink-0 text-accent-foreground" aria-hidden />
         <p>
           <span className="font-semibold">What happens next? </span>
           <span className="text-foreground/80">{nextCue(m, contract, user.role)}</span>
         </p>
       </div>
 
-      {m.latestDeliverableName && (
-        <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-          <FileText className="size-3.5" aria-hidden />
-          <span className="truncate font-medium text-foreground">{m.latestDeliverableName}</span>
-          <span>· {formatRelative(m.latestDeliverableUploadedAt)}</span>
-        </p>
-      )}
+      <DeliverableLine m={m} />
 
-      {(primary.length > 0 || secondary.length > 0) && (
+      {buttons.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
           {primary.map((b) => (
             <ActionButton key={b.key} b={b} />
           ))}
-          <span className="ml-auto flex flex-wrap gap-1">
+          <span className="flex flex-wrap gap-1 sm:ml-auto">
             {secondary.map((b) => (
               <ActionButton key={b.key} b={b} />
             ))}
           </span>
         </div>
       )}
-    </motion.li>
+    </div>
   )
 }
 
@@ -422,7 +509,7 @@ function ContractDetailPanel({ contract, user, highlightMilestone }: { contract:
       ) : (
         <ol className="mt-4 space-y-3">
           {contract.milestones.map((m) => (
-            <MilestoneCard key={m.id} contract={contract} m={m} user={user} highlight={highlightMilestone === m.id} />
+            <MilestoneItem key={m.id} contract={contract} m={m} user={user} highlight={highlightMilestone === m.id} />
           ))}
         </ol>
       )}
@@ -454,12 +541,12 @@ function ContractListItem({ c, active, onSelect, user }: { c: ContractDetail; ac
     >
       {active && <motion.span layoutId="contract-active" transition={GLIDE} className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-primary" />}
       <div className="flex items-start gap-2">
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{c.title}</p>
+        <p className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold">{c.title}</p>
         {attention && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" title="Needs your attention" />}
       </div>
       <p className="mt-0.5 truncate text-xs text-muted-foreground">{other}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <StatusPill status={c.status} className="h-5 text-[11px]" />
+        <StatusPill status={c.status} className="h-5" />
         <span className="text-sm font-semibold tabular">{formatInrShort(total)}</span>
       </div>
     </button>
@@ -472,6 +559,7 @@ export function ContractsWorkspace({
   selectedId,
   onSelect,
   highlightMilestone,
+  showList,
   emptyAction,
 }: {
   contracts: ContractDetail[]
@@ -479,6 +567,8 @@ export function ContractsWorkspace({
   selectedId: number | null
   onSelect: (id: number) => void
   highlightMilestone: number | null
+  /** With a single contract the list would only repeat the panel beside it. */
+  showList: boolean
   emptyAction?: ReactNode
 }) {
   const [query, setQuery] = useState('')
@@ -506,8 +596,9 @@ export function ContractsWorkspace({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <div className="lg:sticky lg:top-4 lg:self-start">
+    <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-5', showList && 'lg:grid-cols-[300px_minmax(0,1fr)]')}>
+      {showList && (
+      <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter contracts" aria-label="Filter contracts" className="h-9 rounded-xl bg-card pl-9" />
@@ -519,6 +610,7 @@ export function ContractsWorkspace({
           {filtered.length === 0 && <p className="p-3 text-sm text-muted-foreground">No contract matches “{query}”.</p>}
         </div>
       </div>
+      )}
       <AnimatePresence mode="wait">
         {selected && (
           <motion.div key={selected.id} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.18 }}>

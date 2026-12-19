@@ -20,7 +20,7 @@ createRoot(document.getElementById('root')!).render(
         <SessionProvider>
           <TooltipProvider delayDuration={300}>
             <App />
-            <Toaster position="bottom-right" richColors closeButton />
+            <Toaster richColors closeButton />
           </TooltipProvider>
         </SessionProvider>
       </MotionConfig>

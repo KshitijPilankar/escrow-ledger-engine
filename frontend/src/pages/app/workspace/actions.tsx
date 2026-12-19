@@ -55,7 +55,7 @@ export interface ConfirmSpec {
   description: ReactNode
   amountPaise?: number
   confirmLabel: string
-  tone?: 'primary' | 'destructive' | 'success'
+  tone?: 'destructive' | 'success'
   /** Receives the idempotency key for this intent (reused on a retryable failure). */
   run: (key: string) => Promise<unknown>
   successTitle: string
@@ -259,8 +259,8 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
         <Button
           onClick={confirm}
           disabled={busy}
-          variant={spec.tone === 'destructive' ? 'destructive' : 'default'}
-          className={cn('h-9', spec.tone === 'success' && 'bg-emerald-600 text-white hover:bg-emerald-600/90')}
+          variant={spec.tone ?? 'default'}
+          className="h-9"
         >
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {error && !busy ? 'Try again' : spec.confirmLabel}
@@ -325,7 +325,7 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
                 onClick={() => setHours(h)}
                 className={cn(
                   'h-9 rounded-lg border text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  hours === h ? 'border-primary bg-accent text-primary' : 'hover:border-primary/40',
+                  hours === h ? 'border-primary bg-accent text-accent-foreground' : 'hover:border-primary/40',
                 )}
               >
                 {h} h
@@ -669,7 +669,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
             </p>
             <p className="mt-1 leading-relaxed">{dispute.reason}</p>
             {dispute.latestDeliverableId && (
-              <a href={api.deliverables.downloadUrl(dispute.latestDeliverableId)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+              <a href={api.deliverables.downloadUrl(dispute.latestDeliverableId)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent-foreground hover:underline">
                 <Download className="size-3.5" aria-hidden /> {dispute.latestDeliverableName} ({formatBytes(dispute.latestDeliverableSizeBytes)})
               </a>
             )}
@@ -738,7 +738,7 @@ function ShareInviteDialog({ contract, onClose }: { contract: ContractDetail; on
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
-      toast.error('Your browser blocked copying. Select the text and copy it by hand.')
+      toast.error('Your browser blocked copying. Select the text and copy it by hand.', { duration: 6000 })
     }
   }
 
@@ -835,7 +835,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
             {milestone.latestDeliverableSha256 && row('File check', 'File verified at upload')}
           </dl>
         </div>
-        <div className="border-t bg-slate-50 px-6 py-3 text-[11px] text-muted-foreground">
+        <div className="border-t bg-slate-50 px-6 py-3 text-xs text-muted-foreground">
           Payments are simulated · Amounts in Indian rupees · Generated {formatWhenFull(generated)}
         </div>
       </div>

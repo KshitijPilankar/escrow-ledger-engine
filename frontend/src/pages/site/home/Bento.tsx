@@ -27,7 +27,7 @@ function ReviewWindowCard() {
   const left = Math.max(0, 72 - hours)
   return (
     <div>
-      <Tile className="flex min-h-[300px] flex-col justify-between p-6 sm:p-8">
+      <Tile className="flex min-h-[264px] flex-col justify-between p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm text-ink-2">Logo & identity system · {formatInr(3_500_000)}</p>
@@ -56,11 +56,12 @@ function ReviewWindowCard() {
 
         <div className="mt-10">
           <Slider min={0} max={72} step={1} value={[hours]} onValueChange={([v]) => setHours(v)} aria-label="Hours since delivery" />
-          <div className="mt-3 flex justify-between text-xs text-ink-2 tabular">
+          <div className="mt-3 flex justify-between gap-3 text-xs text-ink-2 tabular">
             <span>Delivered</span>
-            <span>{released ? 'Window closed · auto-released' : `${hours}h since delivery · drag to fast-forward`}</span>
-            <span>72h</span>
+            <span>{released ? 'Window closed' : `${hours} h since delivery`}</span>
+            <span>72 h</span>
           </div>
+          <p className="mt-2 text-center text-xs text-ink-2">Drag to move time forward</p>
         </div>
       </Tile>
       <CardText title="Review windows that end on time">Silence is not a way to avoid paying. When the window closes, the payment releases automatically and both sides can see it happened.</CardText>
@@ -73,7 +74,7 @@ function ReviewWindowCard() {
 function ProofCard() {
   return (
     <div>
-      <Tile className="grid min-h-[300px] place-items-center p-6">
+      <Tile className="grid min-h-[264px] place-items-center p-6">
         <div className="w-full max-w-[290px] rounded-lg bg-white p-5 shadow-[0_24px_48px_-24px_rgba(42,41,36,0.35)]">
           <div className="flex items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent">
@@ -99,10 +100,10 @@ function ProofCard() {
 function ReceiptCard() {
   return (
     <div>
-      <Tile className="grid min-h-[300px] place-items-center p-6">
+      <Tile className="grid min-h-[264px] place-items-center p-6">
         <motion.div whileHover={{ y: -6, rotate: -1 }} transition={{ type: 'spring', stiffness: 260, damping: 20 }} className="w-full max-w-[250px] rounded-lg bg-white p-5 shadow-[0_24px_48px_-24px_rgba(42,41,36,0.35)]">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] tracking-[0.18em] text-ink-2 uppercase">Escrow receipt</p>
+            <p className="text-xs tracking-[0.14em] text-ink-2 uppercase">Escrow receipt</p>
             <Printer className="size-3.5 text-ink-2" aria-hidden />
           </div>
           <p className="mt-4 text-sm text-ink-2">Released to Priya Nair</p>
@@ -136,7 +137,7 @@ const SPLIT = [333_333, 333_333, 333_334]
 function ExactCard() {
   return (
     <div>
-      <Tile className="flex min-h-[300px] flex-col justify-center gap-6 p-6 sm:p-8">
+      <Tile className="flex min-h-[264px] flex-col justify-center gap-6 p-6 sm:p-8">
         <p className="text-sm text-ink-2">{formatInr(SPLIT.reduce((s, p) => s + p, 0))} split across three milestones</p>
         <ul className="grid gap-2 sm:grid-cols-3 sm:gap-3">
           {SPLIT.map((paise, i) => (

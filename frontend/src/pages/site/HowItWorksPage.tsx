@@ -62,6 +62,19 @@ const BRANCHES = [
   { key: 'CANCELLED', label: 'Cancelled', from: 'Pending funding', body: 'Removed before any money moved. Nothing to refund.' },
 ]
 
+/** On phones the explanation opens inside the tapped card; wider screens show it below the cards. */
+function StateNote({ open, body }: { open: boolean; body: string }) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.span initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: EASE_OUT }} className="block overflow-hidden sm:hidden">
+          <span className="block pt-3 text-[15px] leading-relaxed text-mist-2">{body}</span>
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+}
+
 function Lifecycle() {
   const [sel, setSel] = useState<string>('FUNDED')
   const all = [...STATES, ...BRANCHES]
@@ -77,14 +90,16 @@ function Lifecycle() {
             key={s.key}
             type="button"
             onClick={() => setSel(s.key)}
+            aria-pressed={sel === s.key}
             className={cn(
               'relative rounded-xl border p-5 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
               sel === s.key ? 'border-white/30 bg-white/[0.08]' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]',
             )}
           >
             <span className="text-xs text-mist-3 tabular">0{i + 1}</span>
-            <p className="mt-6 text-lg font-medium text-mist">{s.label}</p>
+            <p className="mt-2 text-lg font-medium text-mist sm:mt-6">{s.label}</p>
             <p className="text-sm text-mist-2">{s.who}</p>
+            <StateNote open={sel === s.key} body={s.body} />
             {i < STATES.length - 1 && <ArrowRight className="absolute top-1/2 -right-3 z-10 hidden size-5 -translate-y-1/2 text-mist-3 lg:block" aria-hidden />}
           </button>
         ))}
@@ -95,6 +110,7 @@ function Lifecycle() {
             key={s.key}
             type="button"
             onClick={() => setSel(s.key)}
+            aria-pressed={sel === s.key}
             className={cn(
               'rounded-xl border border-dashed p-4 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
               sel === s.key ? 'border-amber-200/50 bg-amber-200/[0.06]' : 'border-white/15 hover:bg-white/[0.04]',
@@ -102,6 +118,7 @@ function Lifecycle() {
           >
             <p className="text-[15px] text-mist">{s.label}</p>
             <p className="mt-0.5 text-[13px] text-mist-2">branches from {s.from}</p>
+            <StateNote open={sel === s.key} body={s.body} />
           </button>
         ))}
       </div>
@@ -112,7 +129,7 @@ function Lifecycle() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.35, ease: EASE_OUT }}
-          className="mt-8 max-w-3xl border-l border-white/20 pl-5"
+          className="mt-8 hidden max-w-3xl border-l border-white/20 pl-5 sm:block"
           aria-live="polite"
         >
           <p className="text-lg font-medium text-mist">{current.label}</p>
@@ -130,7 +147,7 @@ const ROLES = [
     key: 'client',
     label: 'Client',
     icon: Briefcase,
-    does: ['Creates the contract with the freelancer’s email', 'Adds milestones with an amount and a due date', 'Locks each milestone before work starts', 'Approves, or asks for changes up to twice', 'Reclaims if nothing is delivered 48 h after the due date'],
+    does: ['Creates the contract with the freelancer’s email', 'Adds milestones with an amount and a due date', 'Locks each milestone before work starts', 'Approves, or asks for changes up to twice', 'Reclaims if nothing is delivered 48\u00a0h after the due date'],
     safe: ['Money moves only for delivered work', 'Every delivery is time-stamped and sealed', 'A neutral arbitrator if things go wrong'],
   },
   {
@@ -162,7 +179,7 @@ function Roles() {
   return (
     <LightBand id="roles">
       <SectionHead eyebrow="Role by role" title="Four seats at the table. Each one sees only its own controls." />
-      <div className="mt-12 inline-flex flex-wrap gap-1 rounded-full bg-alabaster-2 p-1" role="tablist" aria-label="Roles">
+      <div className="mt-12 grid grid-cols-2 gap-1 rounded-2xl bg-alabaster-2 p-1 sm:inline-flex sm:rounded-full" role="tablist" aria-label="Roles">
         {ROLES.map((x) => (
           <button
             key={x.key}
@@ -170,9 +187,9 @@ function Roles() {
             role="tab"
             aria-selected={role === x.key}
             onClick={() => setRole(x.key)}
-            className={cn('relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50', role === x.key ? 'text-alabaster' : 'text-ink-2 hover:text-ink')}
+            className={cn('relative inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-[15px] sm:min-h-0 sm:rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50', role === x.key ? 'text-alabaster' : 'text-ink-2 hover:text-ink')}
           >
-            {role === x.key && <motion.span layoutId="role-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ duration: 0.35, ease: EASE_OUT }} />}
+            {role === x.key && <motion.span layoutId="role-pill" className="absolute inset-0 rounded-xl bg-ink sm:rounded-full" transition={{ duration: 0.35, ease: EASE_OUT }} />}
             <x.icon className="relative size-4" aria-hidden />
             <span className="relative">{x.label}</span>
           </button>

@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { MessageCircle, Plus } from 'lucide-react'
-import { cn } from 'cn'
+import { Plus } from 'lucide-react'
+import { FilterTabs } from '@/components/filter-tabs'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { GLIDE } from '@/lib/motion'
 import { formatInrShort, type ContractStatus, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
@@ -20,6 +18,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'ACTIVE', label: 'Active' },
   { key: 'DRAFT', label: 'Draft' },
   { key: 'COMPLETED', label: 'Completed' },
+  { key: 'CANCELLED', label: 'Cancelled' },
 ]
 
 export default function ContractsPage() {
@@ -70,41 +69,18 @@ export default function ContractsPage() {
       <PageHeader
         eyebrow={`${contracts.length} contract${contracts.length === 1 ? '' : 's'} · ${formatInrShort(total)} under contract`}
         title="Contracts"
-        actions={
-          <>
-            {(user.role === 'CLIENT' || user.role === 'FREELANCER') && current && (
-              <Button variant="outline" className="h-9 rounded-full bg-card" onClick={() => open({ kind: 'share', contract: current })}>
-                <MessageCircle className="text-emerald-600" aria-hidden /> WhatsApp invite
-              </Button>
-            )}
-            {user.role === 'CLIENT' && (
-              <Button className="h-9 rounded-full" onClick={() => open({ kind: 'create-contract' })}>
-                <Plus aria-hidden /> New contract
-              </Button>
-            )}
-          </>
-        }
       />
 
-      <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label="Filter by status">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => {
-              setTab(t.key)
-              setSelected(null)
-            }}
-            className={cn('relative px-3 pt-1 pb-3 text-sm transition-colors outline-none focus-visible:text-foreground', tab === t.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
-          >
-            {t.label}
-            <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground tabular">{counts[t.key]}</span>
-            {tab === t.key && <motion.span layoutId="contracts-tab" transition={GLIDE} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
-          </button>
-        ))}
-      </div>
+      <FilterTabs
+        id="contracts"
+        label="Filter by status"
+        tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))}
+        value={tab}
+        onChange={(key) => {
+          setTab(key)
+          setSelected(null)
+        }}
+      />
 
       {contracts.length > 0 && visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} contracts.</div>
@@ -118,6 +94,7 @@ export default function ContractsPage() {
             setHighlight(null)
           }}
           highlightMilestone={highlight}
+          showList={contracts.length > 1}
           emptyAction={
             user.role === 'CLIENT' ? (
               <Button className="h-10 rounded-full" onClick={() => open({ kind: 'create-contract' })}>

@@ -61,7 +61,7 @@ export function EscrowCalculator({ value: controlled, onValueChange }: { value?:
               onClick={() => setValue(p)}
               className={cn(
                 'rounded-full border px-3 py-1 text-xs font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                value === p ? 'border-primary bg-accent text-primary' : 'hover:border-primary/40',
+                value === p ? 'border-primary bg-accent text-accent-foreground' : 'hover:border-primary/40',
               )}
             >
               {formatInrShort(p * 100)}
@@ -82,7 +82,7 @@ export function EscrowCalculator({ value: controlled, onValueChange }: { value?:
               onClick={() => setParts(n)}
               className={cn(
                 'relative rounded-lg px-5 py-2 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                parts === n ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                parts === n ? 'text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {parts === n && <motion.span layoutId="calc-split" transition={GLIDE} className="absolute inset-0 rounded-lg bg-white shadow-sm" />}
@@ -109,6 +109,7 @@ export function EscrowCalculator({ value: controlled, onValueChange }: { value?:
 
       <div className="border-t bg-alabaster-2/50 p-6 sm:p-8 lg:border-t-0 lg:border-l">
         <p className="text-sm font-semibold text-muted-foreground">What gets locked, and when</p>
+        <p className="mt-1 text-xs text-muted-foreground">Each one releases by itself 72 hours after delivery if the client says nothing.</p>
         <ol className="mt-4 space-y-2.5">
           {amounts.map((paise, i) => (
             <motion.li
@@ -125,7 +126,7 @@ export function EscrowCalculator({ value: controlled, onValueChange }: { value?:
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold">Milestone {i + 1}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {i === 0 ? 'Locked before work starts' : `Locked before milestone ${i + 1} starts`} · auto-releases 72 h after delivery
+                  {i === 0 ? 'Locked before work starts' : `Locked before milestone ${i + 1} starts`}
                 </span>
               </span>
               <AnimatedInr paise={paise} short className="tabular font-heading font-medium" />

@@ -5,6 +5,7 @@ import { CheckCircle2, CircleDot, FileCheck2, Gavel, Lock, Scale, Timer } from '
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
 import { GLIDE } from '@/lib/motion'
+import { useMedia } from '@/lib/use-media'
 import { EASE_OUT } from '../site-config'
 import { MoneyRows, type MoneyRow } from '../MoneyRows'
 import { DarkBand, Reveal } from '../parts'
@@ -55,11 +56,11 @@ function EscrowPreview() {
       </div>
       <ul className="divide-y divide-white/8">
         {rows.map((r, i) => (
-          <motion.li key={r.t} className="flex items-center gap-3 py-3" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08, ease: EASE_OUT, duration: 0.6 }}>
-            <span className="grid size-7 place-items-center rounded-full bg-white/8 text-xs text-mist-2">{i + 1}</span>
-            <span className="min-w-0 flex-1 truncate text-[15px]">{r.t}</span>
-            <span className={cn('text-xs', r.tone)}>{r.s}</span>
-            <span className="w-24 text-right text-[15px] tabular">{formatInr(r.a)}</span>
+          <motion.li key={r.t} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 sm:grid-cols-[1.75rem_minmax(0,1fr)_auto_6rem]" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08, ease: EASE_OUT, duration: 0.6 }}>
+            <span className="grid size-7 place-items-center rounded-full bg-white/8 text-xs text-mist-2 max-sm:row-span-2">{i + 1}</span>
+            <span className="min-w-0 text-[15px]">{r.t}</span>
+            <span className={cn('text-xs max-sm:order-last max-sm:col-start-2', r.tone)}>{r.s}</span>
+            <span className="text-right text-[15px] tabular">{formatInr(r.a)}</span>
           </motion.li>
         ))}
       </ul>
@@ -75,19 +76,19 @@ function SlaPreview() {
   ]
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-mist-3">Releases automatically in</p>
-          <p className="mt-1 text-[2.2rem] leading-none font-medium tracking-[-0.03em] tabular">41h 18m</p>
+          <p className="mt-1 text-[2.2rem] leading-none font-medium tracking-[-0.03em] whitespace-nowrap tabular">41h 18m</p>
         </div>
-        <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-mist-2">Change requests used · 1 of 2</span>
+        <span className="rounded-full border border-white/10 px-3 py-1 text-xs whitespace-nowrap text-mist-2">Change requests used · 1 of 2</span>
       </div>
       <div className="relative h-2 overflow-hidden rounded-full bg-white/10">
         <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#5266eb] to-[#a9b3ff]" initial={{ width: '0%' }} animate={{ width: '43%' }} transition={{ duration: 1.2, ease: EASE_OUT }} />
       </div>
       <ol className="grid grid-cols-3 gap-3">
         {steps.map((s, i) => (
-          <motion.li key={s.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.1 }} className="rounded-xl border border-white/8 bg-white/[0.03] p-3">
+          <motion.li key={s.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.1 }} className="min-w-0 rounded-xl border border-white/8 bg-white/[0.03] p-3">
             <s.icon className="size-4 text-[#a9b3ff]" aria-hidden />
             <p className="mt-3 text-sm">{s.label}</p>
             <p className="text-xs text-mist-3 tabular">{s.when}</p>
@@ -155,17 +156,23 @@ function LedgerPreview() {
 
 const PREVIEWS = [EscrowPreview, SlaPreview, DisputePreview, LedgerPreview]
 
-/** Dark product showcase: hairline accordion on the left, a frosted preview that morphs on the right. */
+/**
+ * Dark product showcase: a hairline accordion beside a frosted preview that morphs. On wide screens it
+ * plays by itself and both columns always reserve their tallest state, so the page below never moves.
+ * On phones it waits for a tap and shows the preview inside the opened item.
+ */
 export function ProductShowcase() {
   const reduce = useReducedMotion()
+  const wide = useMedia('(min-width: 1024px)')
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
+  const playing = wide && !paused && !reduce
 
   useEffect(() => {
-    if (paused || reduce) return
+    if (!playing) return
     const t = window.setTimeout(() => setActive((a) => (a + 1) % ITEMS.length), AUTO_MS)
     return () => window.clearTimeout(t)
-  }, [active, paused, reduce])
+  }, [active, playing])
 
   const Preview = PREVIEWS[active]
 
@@ -190,11 +197,14 @@ export function ProductShowcase() {
                     type="button"
                     aria-expanded={open}
                     aria-controls={`showcase-${item.key}`}
-                    onClick={() => {
+                    onClick={(e) => {
                       setActive(i)
                       setPaused(true)
+                      // The item above closes as this one opens; keep the tapped heading on screen.
+                      const heading = e.currentTarget
+                      if (!wide) window.setTimeout(() => heading.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 460)
                     }}
-                    className={cn('flex w-full items-center gap-3 py-5 text-left text-[17px] transition-colors outline-none focus-visible:text-mist sm:text-lg', open ? 'text-mist' : 'text-mist-3 hover:text-mist-2')}
+                    className={cn('flex w-full scroll-mt-24 items-center gap-3 py-5 text-left text-[17px] transition-colors outline-none focus-visible:text-mist sm:text-lg', open ? 'text-mist' : 'text-mist-3 hover:text-mist-2')}
                   >
                     <span className="relative size-1.5 shrink-0" aria-hidden>
                       {open && <motion.span layoutId="showcase-dot" transition={GLIDE} className="absolute inset-0 rounded-full bg-mist" />}
@@ -207,16 +217,27 @@ export function ProductShowcase() {
                         id={`showcase-${item.key}`}
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1, transition: { height: { duration: 0.42, ease: EASE_OUT }, opacity: { duration: 0.3, delay: 0.08 } } }}
-                        exit={{ height: 0, opacity: 0, transition: { height: { duration: 0.32, ease: EASE_OUT }, opacity: { duration: 0.14 } } }}
+                        exit={{ height: 0, opacity: 0, transition: { height: { duration: 0.42, ease: EASE_OUT }, opacity: { duration: 0.14 } } }}
                         className="overflow-hidden"
                       >
-                        <motion.p initial={{ y: -6 }} animate={{ y: 0 }} exit={{ y: -4 }} transition={{ duration: 0.42, ease: EASE_OUT }} className="pb-6 pl-[18px] text-[16px] leading-relaxed text-mist-2 sm:text-[17px]">
-                          {item.body}
-                        </motion.p>
+                        <div className="grid grid-cols-[minmax(0,1fr)] pb-6 lg:pl-[18px]">
+                          <p className="col-start-1 row-start-1 text-[16px] leading-relaxed text-mist-2 sm:text-[17px]">{item.body}</p>
+                          {wide &&
+                            ITEMS.filter((x) => x !== item).map((x) => (
+                              <p key={x.key} className="invisible col-start-1 row-start-1 text-[16px] leading-relaxed sm:text-[17px]" aria-hidden>
+                                {x.body}
+                              </p>
+                            ))}
+                        </div>
+                        {!wide && (
+                          <Glass className="mb-6">
+                            <Preview />
+                          </Glass>
+                        )}
                       </motion.div>
                     )}
                   </AnimatePresence>
-                  {open && !paused && !reduce && (
+                  {open && playing && (
                     <motion.span key={active} className="absolute bottom-[-1px] left-0 h-px bg-mist/70" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: AUTO_MS / 1000, ease: 'linear' }} aria-hidden />
                   )}
                 </li>
@@ -224,21 +245,29 @@ export function ProductShowcase() {
             })}
           </ul>
           </LayoutGroup>
-          <Link to="/login" className="mt-10 inline-block border-b border-mist/60 pb-0.5 text-[17px] text-mist transition-opacity hover:opacity-70">
-            Launch the workspace
+          <Link to="/login" className="mt-8 inline-flex min-h-11 items-center text-[17px] text-mist transition-opacity hover:opacity-70">
+            <span className="border-b border-mist/60 pb-0.5">Launch the workspace</span>
           </Link>
         </div>
 
+        {wide && (
         <Reveal i={1} className="relative">
           <div className="absolute -inset-10 -z-0 rounded-[48px] bg-[radial-gradient(60%_60%_at_60%_40%,rgba(82,102,235,0.22),transparent_70%)] blur-2xl" aria-hidden />
-          <Glass className="relative min-h-[420px] p-6 sm:p-8">
+          <Glass className="relative p-8">
             <div className="mb-6 flex items-center justify-between text-xs text-mist-3">
               <span>Brand identity · Aarav → Priya</span>
               <span className="rounded-full border border-white/10 px-2.5 py-0.5">{ITEMS[active].title}</span>
             </div>
+            <div className="grid grid-cols-[minmax(0,1fr)]">
+            {PREVIEWS.map((Sizer, i) => (
+              <div key={i} className="invisible col-start-1 row-start-1" aria-hidden>
+                <Sizer />
+              </div>
+            ))}
             <AnimatePresence mode="wait">
               <motion.div
                 key={active}
+                className="col-start-1 row-start-1"
                 initial={{ opacity: 0, y: 12, filter: 'blur(8px)' }}
                 animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                 exit={{ opacity: 0, y: -8, filter: 'blur(8px)' }}
@@ -247,8 +276,10 @@ export function ProductShowcase() {
                 <Preview />
               </motion.div>
             </AnimatePresence>
+            </div>
           </Glass>
         </Reveal>
+        )}
       </div>
     </DarkBand>
   )

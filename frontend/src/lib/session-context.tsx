@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   getSessionUser,
   onSessionChange,
   refreshSession,
   session,
+  wasSignedIn,
   type SessionChange,
   type SessionUser,
 } from '@/lib/api'
+import { needsSession } from '@/lib/pages'
 
 type Status = 'loading' | 'ready' | 'offline'
 
@@ -35,8 +38,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // A visitor who never signed in has no session to ask about, so the marketing pages skip the call
+  // (it would only log a 401). The sign-in page and the workspace always ask; until then the status
+  // stays 'loading', which the marketing pages don't look at.
+  const { pathname } = useLocation()
+  const needed = needsSession(pathname) || wasSignedIn()
+  const [asked, setAsked] = useState(false)
   useEffect(() => {
+    if (!needed || asked) return
+    setAsked(true)
     void recheck()
+  }, [needed, asked, recheck])
+
+  useEffect(() => {
     const offUser = onSessionChange((next) => {
       setUser(next)
       setStatus('ready')
@@ -48,7 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       offUser()
       offChange()
     }
-  }, [recheck])
+  }, [])
 
   const value = useMemo(() => ({ status, user, change, recheck }), [status, user, change, recheck])
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

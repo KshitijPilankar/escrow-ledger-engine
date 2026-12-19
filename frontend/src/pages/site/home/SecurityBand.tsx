@@ -130,8 +130,10 @@ export function SecurityBand() {
         ))}
       </div>
       <Reveal className="mt-14">
-        <Link to="/security" className="inline-flex items-center gap-2 border-b border-mist/60 pb-0.5 text-[17px] text-mist transition-opacity hover:opacity-70">
-          See how your money is protected <ArrowRight className="size-4" aria-hidden />
+        <Link to="/security" className="inline-flex min-h-11 items-center text-[17px] text-mist transition-opacity hover:opacity-70">
+          <span className="inline-flex items-center gap-2 border-b border-mist/60 pb-0.5">
+            See how your money is protected <ArrowRight className="size-4" aria-hidden />
+          </span>
         </Link>
       </Reveal>
     </DarkBand>

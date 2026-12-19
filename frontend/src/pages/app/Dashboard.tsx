@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { AlertCircle, ArrowDownLeft, ArrowRight, ArrowUpRight, CheckCircle2, Scale, Undo2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api, formatInr, formatRelative, roleLabel, type AuditViewRow, type SessionUser } from '@/lib/api'
+import { formatInr, formatRelative, roleLabel, type SessionUser } from '@/lib/api'
 import { greeting, greetingName, TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace, type WorkspaceData } from '@/lib/workspace'
-import { ActivityChart } from './ActivityChart'
 import { attentionItems, type AttentionItem } from './attention'
 import { useCases, type Case } from './cases'
 import { CashflowCard, KpiCards } from './Insights'
@@ -29,7 +28,7 @@ function NeedsAction({ user, data }: { user: SessionUser; data: WorkspaceData })
   const items = useMemo(() => attentionItems(user, data.contracts), [user, data.contracts])
   const shown = items.slice(0, 5)
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-xs" aria-labelledby="needs-title">
+    <section className="min-w-0 rounded-2xl border bg-card p-5 shadow-xs" aria-labelledby="needs-title">
       <div className="flex items-center justify-between">
         <h2 id="needs-title" className="flex items-center gap-2 text-base font-medium">
           Needs your action
@@ -40,7 +39,7 @@ function NeedsAction({ user, data }: { user: SessionUser; data: WorkspaceData })
         </Link>
       </div>
       {shown.length === 0 ? (
-        <div className="grid flex-1 place-items-center py-10 text-center">
+        <div className="grid place-items-center py-8 text-center">
           <div>
             <CheckCircle2 className="mx-auto size-6 text-emerald-500" aria-hidden />
             <p className="mt-2 text-sm font-medium">You’re all caught up</p>
@@ -58,8 +57,8 @@ function NeedsAction({ user, data }: { user: SessionUser; data: WorkspaceData })
               >
                 <span className={cn('size-2 shrink-0 rounded-full', TONE_DOT[it.tone])} aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{it.verb}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="line-clamp-2 text-sm font-medium">{it.verb}</span>
+                  <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                     {it.milestone ? `${it.milestone.title} · ` : ''}
                     {it.contract.title}
                   </span>
@@ -165,7 +164,7 @@ function RecentActivity({ data, version }: { data: WorkspaceData; version: Date 
                 <r.icon className="size-4" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{r.title}</span>
+                <span className="line-clamp-2 text-sm font-medium">{r.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">{r.sub}</span>
               </span>
               <span className="text-right">
@@ -194,28 +193,9 @@ function OverviewSkeleton() {
   )
 }
 
-/** Audit events for the compact activity bars; arbitrators have no audit access, so they skip it. */
-function useAuditRows(enabled: boolean, signal: unknown) {
-  const [rows, setRows] = useState<AuditViewRow[] | null>(null)
-  useEffect(() => {
-    if (!enabled) return
-    let alive = true
-    api.inspector
-      .audit()
-      .then((r) => alive && setRows(r))
-      .catch(() => alive && setRows((prev) => prev ?? []))
-    return () => {
-      alive = false
-    }
-  }, [enabled, signal])
-  return rows
-}
-
 export default function Dashboard() {
   const { user } = useSession() as { user: SessionUser }
   const { data, loading, refreshing, error, lastUpdated, refresh } = useWorkspace()
-  const showActivity = user.role !== 'ARBITRATOR'
-  const audit = useAuditRows(showActivity, lastUpdated)
 
   if (loading && !data) return <OverviewSkeleton />
 
@@ -244,11 +224,10 @@ export default function Dashboard() {
         <>
           <KpiCards user={user} data={data} />
           <CashflowCard user={user} data={data} />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2 lg:items-start">
             <NeedsAction user={user} data={data} />
             <RecentActivity data={data} version={lastUpdated} />
           </div>
-          {showActivity && <ActivityChart rows={audit} compact />}
         </>
       )}
     </div>

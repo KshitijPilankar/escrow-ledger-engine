@@ -275,7 +275,11 @@
     font-weight: 500;
     letter-spacing: -0.035em;
     line-height: 1.04;
-    text-wrap: balance;
+    /* Balancing a narrow column strands single words ("Nobody" on its own line); phones fill each line instead. */
+    text-wrap: pretty;
+    @media (width >= 40rem) {
+        text-wrap: balance;
+    }
 }
 
 /* Small upper-case label above section titles. */

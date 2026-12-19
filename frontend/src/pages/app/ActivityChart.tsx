@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { LayoutGroup, motion } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { cn } from 'cn'
 import { ChartTooltipCard, ChartTooltipRow } from '@/components/chart-tooltip'
@@ -84,35 +82,28 @@ function ActivityTooltip({ active, payload }: { active?: boolean; payload?: { pa
 }
 
 /**
- * Vertical activity bars built only from real `/api/inspector/audit` timestamps. The full version
- * (Inspector) toggles days and hours; the compact one (Overview) shows the last 14 days.
+ * Vertical activity bars built only from real `/api/inspector/audit` timestamps, by day or by hour.
  */
-export function ActivityChart({ rows, compact = false, className }: { rows: AuditViewRow[] | null; compact?: boolean; className?: string }) {
+export function ActivityChart({ rows, className }: { rows: AuditViewRow[] | null; className?: string }) {
   const [mode, setMode] = useState<Mode>('DAY')
   const [hover, setHover] = useState<number | null>(null)
-  const effective: Mode = compact ? 'DAY' : mode
-  const buckets = useMemo(() => (rows ? bucketize(rows, effective) : []), [rows, effective])
+  const buckets = useMemo(() => (rows ? bucketize(rows, mode) : []), [rows, mode])
   const total = buckets.reduce((s, b) => s + b.count, 0)
   const peak = buckets.reduce<Bucket | null>((m, b) => (b.count > (m?.count ?? 0) ? b : m), null)
 
   return (
-    <section className={cn('min-w-0 rounded-2xl border bg-card p-5 shadow-xs', className)} aria-labelledby={compact ? 'activity-compact-title' : 'activity-title'}>
+    <section className={cn('min-w-0 rounded-2xl border bg-card p-5 shadow-xs', className)} aria-labelledby="activity-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={compact ? 'activity-compact-title' : 'activity-title'} className="text-base font-medium">
+          <h2 id="activity-title" className="text-base font-medium">
             Escrow activity
           </h2>
           <p className="text-xs text-muted-foreground">
             {rows === null
               ? 'Reading the audit trail…'
-              : `${total} event${total === 1 ? '' : 's'} in the last ${effective === 'DAY' ? '14 days' : '24 hours'}${peak ? ` · busiest ${effective === 'DAY' ? peak.title : peak.label}` : ''}`}
+              : `${total} event${total === 1 ? '' : 's'} in the last ${mode === 'DAY' ? '14 days' : '24 hours'}${peak ? ` · busiest ${mode === 'DAY' ? peak.title : peak.label}` : ''}`}
           </p>
         </div>
-        {compact ? (
-          <Link to="/inspector" className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
-            Audit trail <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
-        ) : (
           <LayoutGroup id="activity-mode">
             <div className="inline-grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Bucket size">
               {(
@@ -135,27 +126,26 @@ export function ActivityChart({ rows, compact = false, className }: { rows: Audi
               ))}
             </div>
           </LayoutGroup>
-        )}
       </div>
 
-      <div className={cn('mt-4 w-full', compact ? 'h-28' : 'h-48')}>
+      <div className="mt-4 h-48 w-full">
         {rows === null ? (
           <Skeleton className="h-full rounded-xl" />
         ) : total === 0 ? (
           <div className="grid h-full place-items-center rounded-xl border border-dashed text-center text-sm text-muted-foreground">No escrow events in this window yet.</div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={buckets} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap={compact ? '22%' : '18%'} onMouseLeave={() => setHover(null)}>
+            <BarChart data={buckets} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="18%" onMouseLeave={() => setHover(null)}>
               <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
               <XAxis
                 dataKey="label"
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
-                interval={compact ? 'preserveStartEnd' : effective === 'DAY' ? 1 : 3}
-                minTickGap={8}
+                tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                interval="equidistantPreserveStart"
+                minTickGap={14}
               />
-              <YAxis hide={compact} allowDecimals={false} tickLine={false} axisLine={false} width={28} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
               <Tooltip content={<ActivityTooltip />} cursor={{ fill: 'var(--foreground)', fillOpacity: 0.04 }} isAnimationActive={false} />
               <Bar
                 dataKey="count"
@@ -164,7 +154,7 @@ export function ActivityChart({ rows, compact = false, className }: { rows: Audi
                 animationDuration={600}
                 animationEasing="ease-out"
                 onMouseEnter={(_, i) => setHover(i)}
-                maxBarSize={compact ? 18 : 28}
+                maxBarSize={28}
               >
                 {buckets.map((b, i) => (
                   <Cell key={b.key} fill="var(--chart-1)" fillOpacity={hover === null || hover === i ? (b.count ? 0.9 : 0.25) : 0.35} />

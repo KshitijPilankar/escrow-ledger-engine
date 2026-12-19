@@ -117,9 +117,11 @@ function Planner({ totalPaise }: { totalPaise: number }) {
                 <motion.li key={`${count}-${i}`} layout initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04, ease: EASE_OUT }} className="flex items-center gap-4 py-3.5">
                   <span className="grid size-8 place-items-center rounded-full bg-white/8 text-xs tabular">{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] text-mist">{PHASES[i]}</span>
-                    <span className="flex items-center gap-1 text-xs text-mist-3">
-                      <CalendarDays className="size-3" aria-hidden /> {i === 0 ? 'Lock now' : `Lock by ${dateFmt.format(lockBy)}`} · due {dateFmt.format(due)}
+                    <span className="block text-[15px] text-mist">{PHASES[i]}</span>
+                    <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-mist-3">
+                      <CalendarDays className="size-3 shrink-0" aria-hidden />
+                      <span className="whitespace-nowrap">{i === 0 ? 'Lock now' : `Lock by ${dateFmt.format(lockBy)}`}</span>
+                      <span className="whitespace-nowrap"><span className="hidden sm:inline">· </span>due {dateFmt.format(due)}</span>
                     </span>
                   </span>
                   <AnimatedInr paise={a} className="text-[17px] font-medium tabular" />
@@ -165,9 +167,9 @@ function Savings({ totalPaise }: { totalPaise: number }) {
             return (
               <Reveal key={m.label} i={i}>
                 <li>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
                     <span className={cn('text-[16px]', i === 0 ? 'font-medium text-ink' : 'text-ink')}>{m.label}</span>
-                    <AnimatedInr paise={keep} className={cn('text-[17px] tabular', i === 0 ? 'font-medium text-ink' : 'text-ink-2')} />
+                    <AnimatedInr paise={keep} className={cn('self-end text-[17px] tabular sm:self-auto', i === 0 ? 'font-medium text-ink' : 'text-ink-2')} />
                   </div>
                   <div className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-alabaster-2">
                     <motion.span className={cn('h-full rounded-l-full', i === 0 ? 'bg-primary' : 'bg-ink/70')} animate={{ width: `${(keep / totalPaise) * 100}%` }} transition={{ duration: 0.6, ease: EASE_OUT }} />
