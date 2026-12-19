@@ -1,0 +1,34 @@
+# Version control, build output, dependencies
+.git/
+.gitattributes
+.gitignore
+**/node_modules/
+target/
+
+# React source: the built app is committed under src/main/resources/static/app
+frontend/
+
+# Recordings, local docs and reference SQL (Flyway migrations live in src/main/resources)
+**/recordings/
+docs/
+db/
+*.md
+
+# Editor, agent and OS files
+.claude/
+.unslop-anything/
+.idea/
+.vscode/
+*.iml
+**/.DS_Store
+**/Thumbs.db
+*.log
+
+# Local secrets
+**/.env
+**/.env.*
+**/application-local.*
+**/*.local.properties
+
+Dockerfile
+.dockerignore

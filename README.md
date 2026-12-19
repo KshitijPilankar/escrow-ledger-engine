@@ -190,6 +190,18 @@ Connection settings come from environment variables, defaulting to `root` with a
 
 Never make `dev` the default profile: it enables the demo endpoint and seeded accounts.
 
+### Deploy to Railway
+
+Railway builds the root `Dockerfile`, which runs the app with the `prod` profile on Railway's `PORT`. Add a MySQL service, then set these variables on the app service (`MySQL` is the database service's name):
+
+```
+SPRING_DATASOURCE_URL=jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}?allowPublicKeyRetrieval=true&serverTimezone=UTC
+SPRING_DATASOURCE_USERNAME=${{MySQL.MYSQLUSER}}
+SPRING_DATASOURCE_PASSWORD=${{MySQL.MYSQLPASSWORD}}
+```
+
+The URL must start with `jdbc:mysql://`; Railway's own `MYSQL_URL` does not. Flyway creates the schema on first start. The `prod` profile seeds no accounts, and registration only creates clients and freelancers.
+
 ### Seeded `dev` accounts
 
 | Role | Email | Password |
