@@ -186,7 +186,7 @@ export function PillLink({
     'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-[440] whitespace-nowrap transition-[background-color,border-color,transform,box-shadow] duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-[0.98]',
     size === 'sm' ? 'h-8 px-4 text-[14px]' : 'h-11 px-6 text-[15px] sm:h-12 sm:text-base',
     tone === 'primary' && 'bg-primary text-white shadow-[0_8px_24px_-12px_rgba(82,102,235,0.8)] hover:bg-[#4458e0]',
-    tone === 'glass' && 'border border-[rgba(175,178,206,0.36)] bg-[rgba(175,178,206,0.2)] text-mist hover:bg-[rgba(175,178,206,0.3)]',
+    tone === 'glass' && 'border border-[rgba(175,178,206,0.36)] bg-[rgba(175,178,206,0.2)] text-mist backdrop-blur hover:bg-[rgba(175,178,206,0.3)]',
     tone === 'ink' && 'bg-ink text-alabaster hover:bg-black',
     tone === 'outline' && 'border border-ink/15 bg-white/60 text-ink hover:border-ink/30 hover:bg-white',
     className,

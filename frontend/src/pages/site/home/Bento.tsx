@@ -4,7 +4,7 @@ import { BadgeCheck, CheckCircle2, FileText, Printer, Timer } from 'lucide-react
 import { cn } from 'cn'
 import { Slider } from '@/components/ui/slider'
 import { formatInr } from '@/lib/api'
-import { LightBand, SectionHead } from '../parts'
+import { LightBand, Reveal, SectionHead } from '../parts'
 
 function Tile({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn('relative overflow-hidden rounded-xl bg-alabaster-2', className)}>{children}</div>
@@ -166,18 +166,18 @@ export function Bento() {
         Three things decide whether a freelance payment feels safe: a deadline that cannot be dodged, proof that cannot be swapped, and a receipt that holds up.
       </SectionHead>
       <div className="mt-16 grid gap-x-8 gap-y-14 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <Reveal className="lg:col-span-2">
           <ReviewWindowCard />
-        </div>
-        <div>
+        </Reveal>
+        <Reveal i={1}>
           <ProofCard />
-        </div>
-        <div>
+        </Reveal>
+        <Reveal>
           <ReceiptCard />
-        </div>
-        <div className="lg:col-span-2">
+        </Reveal>
+        <Reveal i={1} className="lg:col-span-2">
           <ExactCard />
-        </div>
+        </Reveal>
       </div>
     </LightBand>
   )

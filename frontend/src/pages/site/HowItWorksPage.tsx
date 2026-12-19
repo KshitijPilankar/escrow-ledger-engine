@@ -4,7 +4,7 @@ import { ArrowRight, Briefcase, Check, FileCheck2, Gavel, Lock, ShieldCheck, Unl
 import { cn } from 'cn'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { EscrowSimulator } from './EscrowSimulator'
-import { DarkBand, LightBand, PageHero, SectionHead } from './parts'
+import { DarkBand, LightBand, PageHero, Reveal, SectionHead } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
@@ -24,7 +24,7 @@ function SimulatorSection() {
           </SectionHead>
           <ol className="mt-10 border-t border-ink/10">
             {STEPS.map((s, i) => (
-              <div key={s.title}>
+              <Reveal key={s.title} i={i}>
                 <li className="flex gap-4 border-b border-ink/10 py-5">
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-ink ring-1 ring-ink/10">
                     <s.icon className="size-4" aria-hidden />
@@ -36,13 +36,13 @@ function SimulatorSection() {
                     <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
                   </div>
                 </li>
-              </div>
+              </Reveal>
             ))}
           </ol>
         </div>
-        <div>
+        <Reveal i={1}>
           <EscrowSimulator />
-        </div>
+        </Reveal>
       </div>
     </LightBand>
   )
@@ -246,12 +246,12 @@ function Rules() {
   return (
     <DarkBand>
       <div className="grid gap-px overflow-hidden rounded-xl bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-        {RULES.map(([big, title, body]) => (
-          <div key={title} className="bg-obsidian p-7">
+        {RULES.map(([big, title, body], i) => (
+          <Reveal key={title} i={i} className="bg-obsidian p-7">
             <p className="text-[2.75rem] leading-none font-medium tracking-[-0.04em] text-mist tabular">{big}</p>
             <p className="mt-6 text-[16px] text-mist">{title}</p>
             <p className="mt-1 text-sm leading-relaxed text-mist-3">{body}</p>
-          </div>
+          </Reveal>
         ))}
       </div>
     </DarkBand>
@@ -273,11 +273,11 @@ function Faq() {
       <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <SectionHead eyebrow="Questions" title="Plain answers." />
-          <div className="mt-8">
+          <Reveal className="mt-8">
             <PillLink to="/register" size="lg">
               Create a free account <ArrowRight className="size-4" aria-hidden />
             </PillLink>
-          </div>
+          </Reveal>
         </div>
         <Accordion type="single" collapsible defaultValue="q0" className="border-t border-ink/10">
           {FAQ.map(([q, a], i) => (

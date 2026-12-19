@@ -6,7 +6,7 @@ import { AnimatedInr } from '@/components/animated-inr'
 import { Slider } from '@/components/ui/slider'
 import { formatInr } from '@/lib/api'
 import { EscrowCalculator } from './Calculator'
-import { DarkBand, LightBand, PageHero, SectionHead } from './parts'
+import { DarkBand, LightBand, PageHero, Reveal, SectionHead } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
@@ -155,17 +155,17 @@ function Savings({ totalPaise }: { totalPaise: number }) {
           <SectionHead eyebrow="Commission savings" title="What the freelancer keeps.">
             On a {formatInr(totalPaise)} project, here is the take-home under common fee models. The other rates are illustrative, not quotes from any named platform.
           </SectionHead>
-          <div className="mt-10 rounded-xl bg-obsidian p-7 text-mist">
+          <Reveal className="mt-10 rounded-xl bg-obsidian p-7 text-mist">
             <p className="text-sm text-mist-3">Kept compared with a {Math.round(worst.rate * 100)}% fee</p>
             <AnimatedInr paise={Math.round(totalPaise * worst.rate)} className="mt-2 block text-[2.6rem] leading-none font-medium tracking-[-0.035em] tabular" />
-          </div>
+          </Reveal>
         </div>
         <ul className="space-y-6">
           {FEE_MODELS.map((m, i) => {
             const fee = Math.round(totalPaise * m.rate)
             const keep = totalPaise - fee
             return (
-              <div key={m.label}>
+              <Reveal key={m.label} i={i}>
                 <li>
                   <div className="flex flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
                     <span className={cn('text-[16px]', i === 0 ? 'font-medium text-ink' : 'text-ink')}>{m.label}</span>
@@ -179,7 +179,7 @@ function Savings({ totalPaise }: { totalPaise: number }) {
                     {m.note} · fee {formatInr(fee)}
                   </p>
                 </li>
-              </div>
+              </Reveal>
             )
           })}
         </ul>
@@ -208,9 +208,9 @@ export default function CalculatorPage() {
         <SectionHead eyebrow="Project value" title="From ₹5,000 to ₹5,00,000." className="mb-12">
           Drag the slider or pick a preset. The split updates to the paisa.
         </SectionHead>
-        <div>
+        <Reveal>
           <EscrowCalculator value={value} onValueChange={setValue} />
-        </div>
+        </Reveal>
       </LightBand>
       <Planner totalPaise={totalPaise} />
       <Savings totalPaise={totalPaise} />

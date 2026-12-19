@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { MoneyRows, type MoneyRow } from './MoneyRows'
-import { DarkBand, LightBand, PageHero, SectionHead } from './parts'
+import { DarkBand, LightBand, PageHero, Reveal, SectionHead } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
@@ -97,9 +97,9 @@ function Duplicates() {
             ))}
           </ol>
         </div>
-        <div>
+        <Reveal i={1}>
           <RaceDemo />
-        </div>
+        </Reveal>
       </div>
     </LightBand>
   )
@@ -124,7 +124,7 @@ function Ledger() {
         <SectionHead dark title="What goes out always equals what comes in.">
           Every rupee that leaves one account arrives in another. Records are never edited, so the full path of your money stays visible from the day it is locked.
         </SectionHead>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+        <Reveal i={1} className="rounded-xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
           <MoneyRows rows={shown} />
           <div className="mt-1 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-sm sm:grid-cols-3">
             <div>
@@ -147,7 +147,7 @@ function Ledger() {
               Reset
             </button>
           </div>
-        </div>
+        </Reveal>
       </div>
     </DarkBand>
   )
@@ -166,12 +166,12 @@ function Retries() {
     <LightBand id="retries">
       <SectionHead title="Trying again never pays twice.">If a page freezes while you are approving, it is safe to press the button again.</SectionHead>
       <div className="mt-12 grid gap-4 lg:grid-cols-3">
-        {OUTCOMES.map((x) => (
-          <div key={x.outcome} className="flex flex-col rounded-xl bg-white p-6 ring-1 ring-ink/8">
+        {OUTCOMES.map((x, i) => (
+          <Reveal key={x.outcome} i={i} className="flex flex-col rounded-xl bg-white p-6 ring-1 ring-ink/8">
             <p className="text-sm text-ink-2">{x.when}</p>
             <p className={cn('mt-5 text-lg font-medium tracking-[-0.01em]', x.tone)}>{x.outcome}</p>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{x.note}</p>
-          </div>
+          </Reveal>
         ))}
       </div>
     </LightBand>
@@ -194,20 +194,20 @@ function Audit() {
         <SectionHead dark title="Every change is recorded with who and when.">
           If there is ever a question about what happened, the client and the freelancer see the same history.
         </SectionHead>
-        <div>
+        <Reveal i={1}>
           <ol className="relative border-l border-white/15 pl-6">
             {AUDIT.map(([t, who, what, move], i) => (
-              <li key={i} className="relative pb-8 last:pb-0">
+              <motion.li key={i} initial={{ opacity: 0, x: 10 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.12, ease: EASE_OUT, duration: 0.6 }} className="relative pb-8 last:pb-0">
                 <span className="absolute top-1.5 -left-[29px] size-2.5 rounded-full bg-mist ring-4 ring-obsidian" />
                 <p className="text-xs text-mist-3 tabular">{t}</p>
                 <p className="mt-1 text-[16px] text-mist">
                   {who} · {what}
                 </p>
                 <p className="text-[13px] text-mist-3">{move}</p>
-              </li>
+              </motion.li>
             ))}
           </ol>
-        </div>
+        </Reveal>
       </div>
     </DarkBand>
   )

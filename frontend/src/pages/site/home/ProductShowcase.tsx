@@ -8,7 +8,7 @@ import { GLIDE } from '@/lib/motion'
 import { useMedia } from '@/lib/use-media'
 import { EASE_OUT } from '../site-config'
 import { MoneyRows, type MoneyRow } from '../MoneyRows'
-import { DarkBand } from '../parts'
+import { DarkBand, Reveal } from '../parts'
 
 const ITEMS = [
   {
@@ -36,7 +36,7 @@ const ITEMS = [
 const AUTO_MS = 7000
 
 function Glass({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]', className)}>{children}</div>
+  return <div className={cn('rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl', className)}>{children}</div>
 }
 
 function EscrowPreview() {
@@ -183,13 +183,13 @@ export function ProductShowcase() {
     <DarkBand id="product">
       <div ref={stage} className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
         <div>
-          <div>
+          <Reveal>
             <h2 className="display text-[2rem] text-mist sm:text-[2.75rem]">
               Every rupee has a place.
               <br />
               <span className="text-mist-3">From lock to release.</span>
             </h2>
-          </div>
+          </Reveal>
           <LayoutGroup id="showcase">
           <ul className="mt-12 border-t border-white/15" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
             {ITEMS.map((item, i) => {
@@ -254,8 +254,8 @@ export function ProductShowcase() {
         </div>
 
         {wide && (
-        <div className="relative">
-          <div className="absolute -inset-10 bg-[radial-gradient(closest-side_at_55%_45%,rgba(82,102,235,0.2),transparent)]" aria-hidden />
+        <Reveal i={1} className="relative">
+          <div className="absolute -inset-10 -z-0 rounded-[48px] bg-[radial-gradient(60%_60%_at_60%_40%,rgba(82,102,235,0.22),transparent_70%)] blur-2xl" aria-hidden />
           <Glass className="relative p-8">
             <div className="mb-6 flex items-center justify-between text-xs text-mist-3">
               <span>Brand identity · Aarav → Priya</span>
@@ -267,14 +267,13 @@ export function ProductShowcase() {
                 <Sizer />
               </div>
             ))}
-            {/* Both previews share one grid cell, so they cross-fade instead of leaving the card empty. */}
-            <AnimatePresence initial={false}>
+            <AnimatePresence mode="wait">
               <motion.div
                 key={active}
                 className="col-start-1 row-start-1"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
+                initial={{ opacity: 0, y: 12, filter: 'blur(8px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                exit={{ opacity: 0, y: -8, filter: 'blur(8px)' }}
                 transition={{ duration: 0.45, ease: EASE_OUT }}
               >
                 <Preview />
@@ -282,7 +281,7 @@ export function ProductShowcase() {
             </AnimatePresence>
             </div>
           </Glass>
-        </div>
+        </Reveal>
         )}
       </div>
     </DarkBand>

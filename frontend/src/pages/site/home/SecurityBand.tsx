@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { EASE_OUT } from '../site-config'
-import { DarkBand } from '../parts'
+import { DarkBand, Reveal } from '../parts'
 
 /** Soft-lit "sculpted" surface: a lit top-left, falling into shadow. */
 const SCULPT = 'radial-gradient(120% 120% at 28% 18%, #ffffff 0%, #e4e4ec 30%, #a5a5b8 70%, #6f6f86 100%)'
@@ -110,13 +110,13 @@ export function SecurityBand() {
   return (
     <DarkBand id="security">
       <div className="border-t border-white/12 pt-10">
-        <div>
+        <Reveal>
           <h2 className="display max-w-3xl text-[2rem] text-mist sm:text-[2.75rem]">Every rupee accounted for.</h2>
-        </div>
+        </Reveal>
       </div>
       <div className="mt-14 grid gap-8 md:grid-cols-3">
-        {CARDS.map(({ big, title, body, Visual }) => (
-          <div key={big}>
+        {CARDS.map(({ big, title, body, Visual }, i) => (
+          <Reveal key={big} i={i}>
             <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-obsidian-3">
               <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_0%,rgba(255,255,255,0.06),transparent_70%)]" aria-hidden />
               <p className="absolute top-5 left-6 text-[2.2rem] font-medium tracking-[-0.04em] text-mist tabular">{big}</p>
@@ -126,16 +126,16 @@ export function SecurityBand() {
             </div>
             <h3 className="mt-5 text-lg font-medium text-mist">{title}</h3>
             <p className="mt-1.5 text-[16px] leading-relaxed text-mist-2">{body}</p>
-          </div>
+          </Reveal>
         ))}
       </div>
-      <div className="mt-14">
+      <Reveal className="mt-14">
         <Link to="/security" className="inline-flex min-h-11 items-center text-[17px] text-mist transition-opacity hover:opacity-70">
           <span className="inline-flex items-center gap-2 border-b border-mist/60 pb-0.5">
             See how your money is protected <ArrowRight className="size-4" aria-hidden />
           </span>
         </Link>
-      </div>
+      </Reveal>
     </DarkBand>
   )
 }
