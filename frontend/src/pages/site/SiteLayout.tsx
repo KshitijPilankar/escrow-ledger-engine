@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Menu, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Brand } from '@/components/brand'
+import { SitePageSkeleton } from '@/components/page-skeleton'
+import { wasSignedIn } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { SITE_NAV } from './site-config'
 
@@ -50,7 +52,9 @@ function useNavTheme(): { theme: NavTheme; scrolled: boolean } {
 }
 
 function SiteHeader() {
-  const { user } = useSession()
+  const { user, status } = useSession()
+  // Returning users get their header straight away instead of seeing "Sign in" swap out once the server answers.
+  const signedIn = user !== null || (status === 'loading' && wasSignedIn())
   const { theme, scrolled } = useNavTheme()
   const [open, setOpen] = useState(false)
   const location = useLocation()
@@ -94,7 +98,7 @@ function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {user ? (
+          {signedIn ? (
             <PillLink to="/dashboard" tone="primary">
               <span className="hidden sm:inline">Open workspace</span>
               <span className="sm:hidden">Workspace</span>
@@ -146,7 +150,7 @@ function SiteHeader() {
               </button>
             </div>
             <nav className="flex flex-col px-5 pt-4" aria-label="Site">
-              {[{ to: '/', label: 'Home' }, ...SITE_NAV, ...(user ? [{ to: '/dashboard', label: 'Open workspace' }] : [{ to: '/login', label: 'Sign in' }, { to: '/register', label: 'Get started' }])].map((n, i) => (
+              {[{ to: '/', label: 'Home' }, ...SITE_NAV, ...(signedIn ? [{ to: '/dashboard', label: 'Open workspace' }] : [{ to: '/login', label: 'Sign in' }, { to: '/register', label: 'Get started' }])].map((n, i) => (
                 <motion.div key={n.to} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
                   <Link to={n.to} className="block border-b border-white/10 py-4 text-2xl font-medium tracking-[-0.02em]">
                     {n.label}
@@ -285,7 +289,8 @@ function SiteFooter() {
 /** Scroll to the top on page change, or to the #hash when there is one. */
 function ScrollManager() {
   const { pathname, hash } = useLocation()
-  useEffect(() => {
+  // Before paint: the new page must never show for a frame at the old page's scroll position.
+  useLayoutEffect(() => {
     if (hash) {
       const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
       return () => window.clearTimeout(t)
@@ -302,7 +307,10 @@ export default function SiteLayout() {
       <SiteHeader />
       {/* The header floats over each page's dark hero. */}
       <main style={{ marginTop: -HEADER_H }}>
-        <Outlet />
+        {/* One boundary for every page: a navigation keeps the current page up until the next one is ready. */}
+        <Suspense fallback={<SitePageSkeleton />}>
+          <Outlet />
+        </Suspense>
       </main>
       <SiteFooter />
     </div>

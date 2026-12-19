@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { api, isApiError, type UserRole } from '@/lib/api'
+import { WorkspaceSkeleton } from '@/components/page-skeleton'
+import { api, isApiError, wasSignedIn, type UserRole } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspaceTheme } from '@/lib/theme'
 
@@ -87,6 +88,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   if (status === 'ready' && user) return <Navigate to={from} replace />
+  // Probably signed in already: don't flash the form before the redirect.
+  if (status === 'loading' && wasSignedIn()) return <WorkspaceSkeleton path={from} />
 
   function validate(): Record<string, string> {
     const errs: Record<string, string> = {}
@@ -169,7 +172,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           <div className="mb-8 lg:hidden">
             <Brand />
           </div>
-          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
+          <div className="w-full max-w-md">
             <div className="rounded-3xl border bg-card p-6 shadow-[0_24px_60px_-24px_rgba(30,50,120,0.25)] sm:p-8">
               <Tabs value={mode} onValueChange={switchMode}>
                 <TabsList className="grid h-10! w-full grid-cols-2 rounded-xl">
@@ -287,7 +290,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
             <p className="mt-6 text-center text-xs text-muted-foreground">
               <Link to="/" className="inline-block px-3 py-2 hover:text-foreground">← Back to home</Link>
             </p>
-          </motion.div>
+          </div>
         </main>
       </div>
     </div>

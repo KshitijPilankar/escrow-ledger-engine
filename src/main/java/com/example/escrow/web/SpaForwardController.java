@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
  * before a capture, so deep links are matched level by level (up to four segments, which covers
  * routes like {@code /app/contracts/42/milestones/7}).
  *
- * <p>The JSP routes ({@code /}, {@code /login}, {@code /dashboard}, {@code /inspector}, {@code /health-ui})
+ * <p>{@code /} redirects here ({@link UiController#home()}). The JSP routes ({@code /login}, {@code /dashboard}, {@code /inspector}, {@code /health-ui})
  * and every {@code /api/**} endpoint are untouched.
  */
 @Controller

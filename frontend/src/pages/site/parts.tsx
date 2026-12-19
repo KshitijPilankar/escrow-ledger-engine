@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { cn } from 'cn'
 import { EASE_OUT } from './site-config'
 
 /**
- * Obsidian sky with a rising planet horizon, slow light rays and film grain. Pure CSS and inline SVG:
- * nothing is fetched, so it renders offline. `compact` is the shorter variant for inner pages.
+ * Obsidian sky with a planet horizon, light rays and film grain. Pure CSS and inline SVG: nothing is
+ * fetched, so it renders offline. Deliberately still: these layers are larger than the screen, and
+ * animating them repainted the whole viewport on every frame. `compact` is the shorter variant for inner pages.
  */
 export function HorizonBackdrop({ compact = false }: { compact?: boolean }) {
-  const reduce = useReducedMotion()
-  const loop = (duration: number) => (reduce ? { duration: 0 } : { duration, repeat: Infinity, repeatType: 'mirror' as const, ease: 'easeInOut' as const })
-
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden bg-obsidian" aria-hidden>
       {/* Star dust, only in the upper sky. */}
@@ -23,40 +21,32 @@ export function HorizonBackdrop({ compact = false }: { compact?: boolean }) {
       />
 
       {/* Sky glow: cool indigo at the horizon with a faint warm dawn to one side. */}
-      <motion.div
-        className="absolute inset-0"
+      <div
+        className="absolute inset-0 opacity-90"
         style={{
           background:
             'radial-gradient(70% 55% at 50% 100%, rgba(82,102,235,0.42), transparent 70%), radial-gradient(35% 30% at 74% 92%, rgba(255,178,128,0.16), transparent 70%), radial-gradient(30% 25% at 24% 96%, rgba(140,120,255,0.18), transparent 70%)',
         }}
-        animate={reduce ? undefined : { opacity: [0.8, 1] }}
-        transition={loop(6)}
       />
 
       {/* Light rays fanning up from the horizon. */}
-      <motion.div
-        className="absolute left-1/2 aspect-square w-[220vmax] -translate-x-1/2 [mask-image:radial-gradient(closest-side,black_12%,transparent_70%)]"
+      <div
+        className="absolute left-1/2 aspect-square w-[220vmax] -translate-x-1/2 opacity-80 [mask-image:radial-gradient(closest-side,black_12%,transparent_70%)]"
         style={{
           bottom: compact ? '-110vmax' : '-104vmax',
           background: 'repeating-conic-gradient(from 0deg at 50% 50%, rgba(196,203,255,0.075) 0deg 0.9deg, transparent 0.9deg 6.5deg)',
         }}
-        animate={reduce ? undefined : { rotate: [-3, 3], opacity: [0.65, 1] }}
-        transition={loop(18)}
       />
 
       {/* The planet: a vast dark disc whose rim catches the light. */}
-      <motion.div
-        className="absolute left-1/2 aspect-square rounded-full"
+      <div
+        className="absolute left-1/2 aspect-square -translate-x-1/2 rounded-full"
         style={{
           width: compact ? '260vw' : '220vw',
           top: compact ? '78%' : '72%',
-          x: '-50%',
           background: 'radial-gradient(closest-side at 50% 0%, #2b2d4a 0%, #1b1b28 22%, #171721 45%)',
           boxShadow: '0 -1px 0 rgba(222,226,255,0.55), 0 -24px 80px 4px rgba(110,124,255,0.35), 0 -80px 200px 40px rgba(82,102,235,0.18)',
         }}
-        initial={{ y: reduce ? 0 : 80, opacity: reduce ? 1 : 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 1.6, ease: EASE_OUT }}
       />
 
       <div className="grain absolute inset-0 opacity-[0.07] mix-blend-soft-light" />
@@ -69,15 +59,17 @@ const reveal = {
   visible: (i = 0) => ({ opacity: 1, y: 0, transition: { delay: 0.08 * i, duration: 0.8, ease: EASE_OUT } }),
 }
 
-/** Fade-up on first view (or immediately for above-the-fold content). */
+/** Fade-up on first view. `now` marks above-the-fold content, which is simply there: fading it in blanks every page change. */
 export function Reveal({ children, i = 0, className, now = false }: { children: ReactNode; i?: number; className?: string; now?: boolean }) {
+  if (now) return <div className={className}>{children}</div>
   return (
     <motion.div
       className={className}
       variants={reveal}
       custom={i}
       initial="hidden"
-      {...(now ? { animate: 'visible' } : { whileInView: 'visible', viewport: { once: true, margin: '-80px' } })}
+      whileInView="visible"
+      viewport={{ once: true, margin: '-80px' }}
     >
       {children}
     </motion.div>

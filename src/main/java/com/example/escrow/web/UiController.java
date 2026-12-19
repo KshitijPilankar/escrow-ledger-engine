@@ -21,12 +21,8 @@ public class UiController {
     }
 
     @GetMapping("/")
-    public String home(HttpServletRequest request, Model model) {
-        if (isAuthenticated(request)) {
-            return "redirect:/dashboard";
-        }
-        model.addAttribute("isDevProfile", isDevProfile());
-        return "landing";
+    public String home() {
+        return "redirect:/app/";
     }
 
     @GetMapping("/login")

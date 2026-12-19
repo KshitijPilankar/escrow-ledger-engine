@@ -7,9 +7,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#171721" />
     <title>Milestone Escrow</title>
-    <script type="module" crossorigin src="/app/assets/index-BVdYf_yC.js"></script>
+    <!-- The page canvas before React (and the stylesheet) arrive. Without it the first second paints cream under a dark app.
+         Colours: obsidian, light alabaster and dark background in src/index.css; paths: needsSession() in src/lib/pages.tsx. -->
+    <style>html{background-color:#171721}html[data-surface=workspace]{background-color:#f7f6f3}html.dark{background-color:#111116}</style>
+    <script>
+      ;(function () {
+        if (!/^\/app\/(login|register|dashboard|contracts|payments|disputes|inspector|settings)\/*$/i.test(location.pathname)) return
+        var theme = 'dark'
+        try {
+          if (localStorage.getItem('escrow.theme') === 'light') theme = 'light'
+        } catch (e) {}
+        var root = document.documentElement
+        root.dataset.surface = 'workspace'
+        root.classList.toggle('dark', theme === 'dark')
+        root.style.colorScheme = theme
+      })()
+    </script>
+    <script type="module" crossorigin src="/app/assets/index-Bv19PDqp.js"></script>
     <link rel="modulepreload" crossorigin href="/app/assets/rolldown-runtime-BLXQ4ufn.js">
-    <link rel="stylesheet" crossorigin href="/app/assets/index-DGuvqsha.css">
+    <link rel="stylesheet" crossorigin href="/app/assets/index-BABKbL1f.css">
   </head>
   <body>
     <div id="root"></div>

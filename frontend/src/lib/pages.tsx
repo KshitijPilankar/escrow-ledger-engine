@@ -74,6 +74,9 @@ function preloadPath(raw: string) {
   }
 }
 
+/** Called once at boot: fetches the opened page's code alongside the session check instead of after it. */
+export const preloadCurrentPage = () => preloadPath(window.location.pathname.slice(import.meta.env.BASE_URL.length - 1))
+
 function whenIdle(fn: () => void): () => void {
   if ('requestIdleCallback' in window) {
     const id = window.requestIdleCallback(fn, { timeout: 2500 })

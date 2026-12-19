@@ -327,5 +327,5 @@ These are local test accounts only (the `.test` TLD is reserved). Run with
 | Dev (HMR) | `http://localhost:5173/app/` | `npm run dev` in `frontend/`; Vite proxies `/api` → `http://localhost:8080` so the cookie stays same-origin. Spring must be running. |
 | Prod | `http://localhost:8080/app/` | `npm run build` writes to `src/main/resources/static/app/`; Spring serves the assets statically and `SpaForwardController` forwards `/app`, `/app/` and extension-less deep links (up to 4 segments) to `/app/index.html`. |
 
-The JSP routes (`/`, `/login`, `/register`, `/dashboard`, `/inspector`, `/health-ui`, `/dev/ui-kit`)
+`/` redirects to `/app/`. The JSP routes (`/login`, `/register`, `/dashboard`, `/inspector`, `/health-ui`, `/dev/ui-kit`)
 are untouched and keep working side by side.

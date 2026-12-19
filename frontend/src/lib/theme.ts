@@ -4,7 +4,8 @@ import { useLayoutEffect, useSyncExternalStore } from 'react'
  * Workspace theme. Obsidian Dark is the default so the step from the dark marketing site into
  * /dashboard is seamless; Alabaster Light is the alternative. The choice persists in localStorage
  * and syncs across tabs. `.dark` sits on <html> only while the workspace or the sign-in page is mounted (portals
- * such as dialogs and toasts inherit it); the marketing site keeps its own fixed palette.
+ * such as dialogs and toasts inherit it); the marketing site keeps its own fixed palette. The inline
+ * script in index.html sets the same state before React loads, so the first paint is already right.
  */
 export type Theme = 'dark' | 'light'
 
@@ -28,6 +29,8 @@ function applied(): Theme {
 function apply() {
   const root = document.documentElement
   root.classList.toggle('dark', applied() === 'dark')
+  if (workspaceMounts > 0) root.dataset.surface = 'workspace'
+  else delete root.dataset.surface
   root.style.colorScheme = workspaceMounts > 0 ? preference : ''
 }
 

@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { SitePageSkeleton, WorkspaceSkeleton } from '@/components/page-skeleton'
+import { WorkspaceSkeleton } from '@/components/page-skeleton'
 import { SessionChangedBanner } from '@/components/session-banner'
 import {
   AppShell,
@@ -30,9 +30,9 @@ export default function App() {
         <Routes>
           <Route element={<SiteLayout />}>
             <Route path="/" element={<Home />} />
-            <Route path="/how-it-works" element={<Suspense fallback={<SitePageSkeleton />}><HowItWorksPage /></Suspense>} />
-            <Route path="/calculator" element={<Suspense fallback={<SitePageSkeleton />}><CalculatorPage /></Suspense>} />
-            <Route path="/security" element={<Suspense fallback={<SitePageSkeleton />}><SecurityPage /></Suspense>} />
+            <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="/calculator" element={<CalculatorPage />} />
+            <Route path="/security" element={<SecurityPage />} />
           </Route>
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />

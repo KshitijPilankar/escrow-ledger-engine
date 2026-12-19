@@ -13,7 +13,8 @@
     src: url("/fonts/inter-var.woff2") format("woff2");
     font-weight: 400 700;
     font-style: normal;
-    font-display: swap;
+    /* Preloaded in index.html, so it beats the script. `optional` never swaps fonts on a page already showing. */
+    font-display: optional;
 }
 @font-face {
     font-family: "Inter Fallback";
@@ -239,10 +240,15 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
     }
+  /* The canvas belongs to <html> alone, and index.html paints the same colours before this file loads. */
   html {
     @apply font-sans;
+    background-color: var(--obsidian);
+    }
+  html[data-surface="workspace"] {
+    background-color: var(--background);
     }
 }
 

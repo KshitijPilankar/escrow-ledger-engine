@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
   ArrowUpLeft,
@@ -35,7 +35,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser, type UserRole } from '@/lib/api'
 import { escrowTotals } from '@/lib/workspace'
 import { initials } from '@/lib/domain'
-import { GLIDE, PAGE } from '@/lib/motion'
+import { GLIDE } from '@/lib/motion'
 import { paletteFilter, paletteValue } from '@/lib/palette-filter'
 import { useSession } from '@/lib/session-context'
 import { useTheme, useWorkspaceTheme } from '@/lib/theme'
@@ -93,8 +93,6 @@ function ShellLayout({ user }: { user: SessionUser }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
-  // Captured at render so the outgoing page keeps its own content while it fades out.
-  const outlet = useOutlet()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -108,6 +106,10 @@ function ShellLayout({ user }: { user: SessionUser }) {
   }, [])
 
   useEffect(() => setDrawerOpen(false), [location.pathname])
+  // Braces matter: newer browsers return a promise from scrollTo, and React would take it for a cleanup function.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
 
   return (
     <div className="min-h-svh bg-background text-foreground">
@@ -127,11 +129,10 @@ function ShellLayout({ user }: { user: SessionUser }) {
       <div className="lg:pl-60">
         <TopBar user={user} onOpenMenu={() => setDrawerOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
         <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={PAGE}>
-              <Suspense fallback={<WorkspacePageSkeleton path={location.pathname} />}>{outlet}</Suspense>
-            </motion.div>
-          </AnimatePresence>
+          {/* No fade and no key: pages swap in one frame, and the current one stays up while the next one loads. */}
+          <Suspense fallback={<WorkspacePageSkeleton path={location.pathname} />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

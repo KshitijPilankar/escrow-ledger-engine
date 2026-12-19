@@ -36,7 +36,7 @@ const ITEMS = [
 const AUTO_MS = 7000
 
 function Glass({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl', className)}>{children}</div>
+  return <div className={cn('rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]', className)}>{children}</div>
 }
 
 function EscrowPreview() {
@@ -264,13 +264,14 @@ export function ProductShowcase() {
                 <Sizer />
               </div>
             ))}
-            <AnimatePresence mode="wait">
+            {/* Both previews share one grid cell, so they cross-fade instead of leaving the card empty. */}
+            <AnimatePresence initial={false}>
               <motion.div
                 key={active}
                 className="col-start-1 row-start-1"
-                initial={{ opacity: 0, y: 12, filter: 'blur(8px)' }}
-                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, y: -8, filter: 'blur(8px)' }}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.45, ease: EASE_OUT }}
               >
                 <Preview />

@@ -8,7 +8,6 @@ import { Bento } from './home/Bento'
 import { ProductShowcase } from './home/ProductShowcase'
 import { SecurityBand } from './home/SecurityBand'
 import { HorizonBackdrop, LightBand, Reveal } from './parts'
-import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
 // The film's code loads when someone reaches for it, not with the landing page.
@@ -23,7 +22,7 @@ function HeroWindow() {
     { t: 'Brand guidelines', s: 'Locked', c: 'bg-mist-2' },
   ]
   return (
-    <div className="mx-auto w-full max-w-3xl rounded-t-2xl border border-b-0 border-white/12 bg-[rgba(30,30,42,0.72)] p-4 shadow-[0_-30px_80px_-30px_rgba(82,102,235,0.5)] backdrop-blur-xl sm:p-6">
+    <div className="mx-auto w-full max-w-3xl rounded-t-2xl border border-b-0 border-white/12 bg-[rgba(30,30,42,0.94)] p-4 shadow-[0_-30px_80px_-30px_rgba(82,102,235,0.5)] sm:p-6">
       <div className="flex items-center gap-1.5 pb-4">
         <span className="size-2.5 rounded-full bg-white/15" />
         <span className="size-2.5 rounded-full bg-white/15" />
@@ -114,25 +113,15 @@ function Hero({ onFilm }: { onFilm: () => void }) {
         </Reveal>
       </motion.div>
 
-      <motion.div
-        className="relative mt-16 px-5 sm:px-8"
-        initial={{ opacity: 0, y: reduce ? 0 : 60 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.5, duration: 1.4, ease: EASE_OUT }}
-      >
+      <div className="relative mt-16 px-5 sm:px-8">
         <motion.div style={{ y: cardY, rotateX: cardTilt, scale: cardScale, transformPerspective: 1400, transformOrigin: '50% 100%' }}>
           <HeroWindow />
         </motion.div>
-      </motion.div>
+      </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1, duration: 0.8, ease: EASE_OUT }}
-        className="absolute right-8 bottom-8 z-10 hidden xl:block"
-      >
+      <div className="absolute right-8 bottom-8 z-10 hidden xl:block">
         <FilmButton onClick={onFilm} />
-      </motion.div>
+      </div>
     </section>
   )
 }
