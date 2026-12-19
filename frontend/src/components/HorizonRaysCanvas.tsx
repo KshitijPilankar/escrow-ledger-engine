@@ -10,7 +10,7 @@ const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
  *  - sky     #0B0B0F, planet #07070A
  *  - rim     1-2 px champagne line, a short gold halo, a wide indigo atmosphere; brightest at the crown
  *  - rays    noise over the polar angle around the light. The angle swings like a pendulum, anti-clockwise
- *            first from t = 0, ~25 degrees each way in an 18 s cycle; a finer layer trails it for depth
+ *            first from t = 0, ~17 degrees each way in a 57 s cycle; a finer layer trails it for depth
  *  - grain   triangular noise around one 8-bit step: it dithers the dark gradients instead of banding
  */
 const FRAG = `
@@ -57,9 +57,9 @@ void main() {
   float side = q.x / (d + R);
   float crown = exp(-side * side * 15.);
 
-  float t = uTime + 24.;
-  float sweep = .45 * sin(uTime * .35);
-  float trail = .32 * sin(uTime * .35 - .5);
+  float t = uTime * .36 + 24.; // noise drift, breath and grain run at ~1/3 speed, from the same first frame
+  float sweep = .30 * sin(uTime * .11);
+  float trail = .20 * sin(uTime * .11 - .5);
   float lit = side + sweep * .35;
   float glow = exp(-lit * lit * 15.);
 
