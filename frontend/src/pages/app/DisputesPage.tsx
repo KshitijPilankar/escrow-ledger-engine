@@ -227,7 +227,7 @@ export default function DisputesPage() {
                     onClick={() => setSelected(c.view.id)}
                     aria-current={active || undefined}
                     className={cn(
-                      'relative w-full rounded-xl border p-3.5 text-left transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      'relative w-full rounded-xl border p-3.5 text-left transition-[color,background-color,border-color,box-shadow,opacity] outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                       active ? 'border-foreground/20 bg-card shadow-sm' : 'border-transparent bg-card/60 hover:border-border hover:bg-card',
                     )}
                   >

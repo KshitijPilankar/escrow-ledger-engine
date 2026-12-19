@@ -7,7 +7,7 @@ import { cn } from 'cn'
  */
 export function ChartTooltipCard({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={cn('min-w-44 rounded-xl border border-white/10 bg-[#16161d]/95 px-3 py-2.5 text-xs text-[#ededf3] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55)] backdrop-blur-md', className)}>
+    <div className={cn('min-w-44 rounded-xl border border-white/10 bg-[#16161d]/95 px-3 py-2.5 text-xs text-[#ededf3] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55)]', className)}>
       <p className="font-medium text-white">{title}</p>
       <div className="mt-2 space-y-1">{children}</div>
     </div>

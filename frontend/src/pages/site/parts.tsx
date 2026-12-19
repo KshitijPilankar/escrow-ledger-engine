@@ -1,79 +1,53 @@
 import type { ReactNode } from 'react'
-import { motion } from 'framer-motion'
 import { cn } from 'cn'
-import { EASE_OUT } from './site-config'
+
+const STARS = [
+  [12, 18, 0.24],
+  [78, 12, 0.21],
+  [38, 32, 0.08],
+  [88, 38, 0.05],
+  [58, 8, 0.21],
+  [24, 44, 0.03],
+]
+
+/** A soft glow hugging the planet: the same falloff as a box-shadow of this offset, blur and spread. */
+function glow(cy: string, r: string, up: number, blur: number, spread: number, rgb: string, alpha: number) {
+  const stops = [
+    [-1, 1],
+    [-0.5, 0.84],
+    [0, 0.5],
+    [0.5, 0.16],
+    [1, 0],
+  ].map(([at, share]) => `rgba(${rgb},${(alpha * share).toFixed(3)}) calc(${r} + ${spread + at * blur}px)`)
+  return `radial-gradient(circle at 50% calc(${cy} - ${up}px), ${stops.join(', ')})`
+}
+
+/** Front to back: planet, lit rim, two glows, stars, sky light, and rays that fade out with distance. */
+function horizon(compact: boolean): string {
+  const r = compact ? '130vw' : '110vw'
+  const cy = `${compact ? 78 : 72}% + ${r}`
+  const raysAt = compact ? '50% 100%' : '50% calc(100% - 6vmax)'
+  return [
+    `radial-gradient(circle at 50% calc(${cy}), #171721 calc(${r} - 0.5px), transparent calc(${r} + 0.5px))`,
+    `radial-gradient(circle at 50% calc(${cy} - 1px), rgba(222,226,255,0.55) calc(${r} - 0.5px), transparent calc(${r} + 0.5px))`,
+    glow(cy, r, 24, 80, 4, '110,124,255', 0.35),
+    glow(cy, r, 80, 200, 40, '82,102,235', 0.18),
+    ...STARS.map(([x, y, o]) => `radial-gradient(1px 1px at ${x}% ${y}%, rgba(237,237,243,${o}), transparent)`),
+    'radial-gradient(70% 55% at 50% 100%, rgba(82,102,235,0.38), transparent 70%)',
+    'radial-gradient(35% 30% at 74% 92%, rgba(255,178,128,0.14), transparent 70%)',
+    'radial-gradient(30% 25% at 24% 96%, rgba(140,120,255,0.16), transparent 70%)',
+    `radial-gradient(circle at ${raysAt}, rgba(23,23,33,0) 13vmax, #171721 77vmax)`,
+    `repeating-conic-gradient(from 0deg at ${raysAt}, rgba(196,203,255,0.06) 0deg 0.9deg, transparent 0.9deg 6.5deg)`,
+  ].join(', ')
+}
 
 /**
- * Obsidian sky with a planet horizon, light rays and film grain. Pure CSS and inline SVG: nothing is
- * fetched, so it renders offline. Deliberately still: these layers are larger than the screen, and
- * animating them repainted the whole viewport on every frame. `compact` is the shorter variant for inner pages.
+ * Obsidian sky with a planet horizon and light rays, drawn as the background of one element the size of
+ * the hero. No masks, blurs, blends or layers larger than the screen, so scrolling only moves a finished
+ * picture. `compact` is the shorter variant for inner pages.
  */
 export function HorizonBackdrop({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden bg-obsidian" aria-hidden>
-      {/* Star dust, only in the upper sky. */}
-      <div
-        className="absolute inset-0 opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent_55%)]"
-        style={{
-          backgroundImage:
-            'radial-gradient(1px 1px at 12% 18%, rgba(237,237,243,.7), transparent), radial-gradient(1px 1px at 78% 12%, rgba(237,237,243,.55), transparent), radial-gradient(1px 1px at 38% 32%, rgba(237,237,243,.4), transparent), radial-gradient(1px 1px at 88% 38%, rgba(237,237,243,.35), transparent), radial-gradient(1px 1px at 58% 8%, rgba(237,237,243,.5), transparent), radial-gradient(1px 1px at 24% 44%, rgba(237,237,243,.3), transparent)',
-        }}
-      />
-
-      {/* Sky glow: cool indigo at the horizon with a faint warm dawn to one side. */}
-      <div
-        className="absolute inset-0 opacity-90"
-        style={{
-          background:
-            'radial-gradient(70% 55% at 50% 100%, rgba(82,102,235,0.42), transparent 70%), radial-gradient(35% 30% at 74% 92%, rgba(255,178,128,0.16), transparent 70%), radial-gradient(30% 25% at 24% 96%, rgba(140,120,255,0.18), transparent 70%)',
-        }}
-      />
-
-      {/* Light rays fanning up from the horizon. */}
-      <div
-        className="absolute left-1/2 aspect-square w-[220vmax] -translate-x-1/2 opacity-80 [mask-image:radial-gradient(closest-side,black_12%,transparent_70%)]"
-        style={{
-          bottom: compact ? '-110vmax' : '-104vmax',
-          background: 'repeating-conic-gradient(from 0deg at 50% 50%, rgba(196,203,255,0.075) 0deg 0.9deg, transparent 0.9deg 6.5deg)',
-        }}
-      />
-
-      {/* The planet: a vast dark disc whose rim catches the light. */}
-      <div
-        className="absolute left-1/2 aspect-square -translate-x-1/2 rounded-full"
-        style={{
-          width: compact ? '260vw' : '220vw',
-          top: compact ? '78%' : '72%',
-          background: 'radial-gradient(closest-side at 50% 0%, #2b2d4a 0%, #1b1b28 22%, #171721 45%)',
-          boxShadow: '0 -1px 0 rgba(222,226,255,0.55), 0 -24px 80px 4px rgba(110,124,255,0.35), 0 -80px 200px 40px rgba(82,102,235,0.18)',
-        }}
-      />
-
-      <div className="grain absolute inset-0 opacity-[0.07] mix-blend-soft-light" />
-    </div>
-  )
-}
-
-const reveal = {
-  hidden: { opacity: 0, y: 16 },
-  visible: (i = 0) => ({ opacity: 1, y: 0, transition: { delay: 0.08 * i, duration: 0.8, ease: EASE_OUT } }),
-}
-
-/** Fade-up on first view. `now` marks above-the-fold content, which is simply there: fading it in blanks every page change. */
-export function Reveal({ children, i = 0, className, now = false }: { children: ReactNode; i?: number; className?: string; now?: boolean }) {
-  if (now) return <div className={className}>{children}</div>
-  return (
-    <motion.div
-      className={className}
-      variants={reveal}
-      custom={i}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: '-80px' }}
-    >
-      {children}
-    </motion.div>
-  )
+  return <div className="pointer-events-none absolute inset-0 bg-obsidian" style={{ backgroundImage: horizon(compact) }} aria-hidden />
 }
 
 /** Dark page hero for inner pages: eyebrow, medium-weight display headline and sub-copy. */
@@ -82,21 +56,21 @@ export function PageHero({ eyebrow, title, children, actions }: { eyebrow: strin
     <section data-nav-theme="dark" className="relative isolate overflow-hidden text-mist">
       <HorizonBackdrop compact />
       <div className="relative mx-auto max-w-[1320px] px-5 pt-40 pb-28 sm:px-8 sm:pt-48 sm:pb-36">
-        <Reveal now>
+        <div>
           <p className="eyebrow text-mist-3">{eyebrow}</p>
-        </Reveal>
-        <Reveal now i={1}>
+        </div>
+        <div>
           <h1 className="display mt-5 max-w-4xl text-[2.25rem] leading-[1.1] text-mist sm:leading-[1.04] sm:text-6xl lg:text-[4.25rem]">{title}</h1>
-        </Reveal>
+        </div>
         {children && (
-          <Reveal now i={2}>
+          <div>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-mist-2 sm:text-xl">{children}</p>
-          </Reveal>
+          </div>
         )}
         {actions && (
-          <Reveal now i={3}>
+          <div>
             <div className="mt-9 flex flex-wrap gap-3">{actions}</div>
-          </Reveal>
+          </div>
         )}
       </div>
     </section>
@@ -106,11 +80,11 @@ export function PageHero({ eyebrow, title, children, actions }: { eyebrow: strin
 /** Section heading in the editorial cadence: small muted eyebrow, medium display title, sub-copy. */
 export function SectionHead({ eyebrow, title, children, dark = false, className }: { eyebrow?: string; title: ReactNode; children?: ReactNode; dark?: boolean; className?: string }) {
   return (
-    <Reveal className={cn('max-w-3xl', className)}>
+    <div className={cn('max-w-3xl', className)}>
       {eyebrow && <p className={cn('eyebrow', dark ? 'text-mist-3' : 'text-ink-2')}>{eyebrow}</p>}
       <h2 className={cn('display mt-4 text-[2rem] sm:text-[2.75rem]', dark ? 'text-mist' : 'text-ink')}>{title}</h2>
       {children && <p className={cn('mt-5 text-lg leading-relaxed', dark ? 'text-mist-2' : 'text-ink-2')}>{children}</p>}
-    </Reveal>
+    </div>
   )
 }
 

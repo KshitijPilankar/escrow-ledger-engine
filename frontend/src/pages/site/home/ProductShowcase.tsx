@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, LayoutGroup, motion, useInView, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, CircleDot, FileCheck2, Gavel, Lock, Scale, Timer } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
@@ -8,7 +8,7 @@ import { GLIDE } from '@/lib/motion'
 import { useMedia } from '@/lib/use-media'
 import { EASE_OUT } from '../site-config'
 import { MoneyRows, type MoneyRow } from '../MoneyRows'
-import { DarkBand, Reveal } from '../parts'
+import { DarkBand } from '../parts'
 
 const ITEMS = [
   {
@@ -166,7 +166,10 @@ export function ProductShowcase() {
   const wide = useMedia('(min-width: 1024px)')
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
-  const playing = wide && !paused && !reduce
+  // Plays only while it is on screen: changing steps off screen would cost layout work during every scroll.
+  const stage = useRef<HTMLDivElement>(null)
+  const inView = useInView(stage, { amount: 0.3 })
+  const playing = wide && inView && !paused && !reduce
 
   useEffect(() => {
     if (!playing) return
@@ -178,15 +181,15 @@ export function ProductShowcase() {
 
   return (
     <DarkBand id="product">
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
+      <div ref={stage} className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
         <div>
-          <Reveal>
+          <div>
             <h2 className="display text-[2rem] text-mist sm:text-[2.75rem]">
               Every rupee has a place.
               <br />
               <span className="text-mist-3">From lock to release.</span>
             </h2>
-          </Reveal>
+          </div>
           <LayoutGroup id="showcase">
           <ul className="mt-12 border-t border-white/15" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
             {ITEMS.map((item, i) => {
@@ -238,7 +241,7 @@ export function ProductShowcase() {
                     )}
                   </AnimatePresence>
                   {open && playing && (
-                    <motion.span key={active} className="absolute bottom-[-1px] left-0 h-px bg-mist/70" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: AUTO_MS / 1000, ease: 'linear' }} aria-hidden />
+                    <motion.span key={active} className="absolute bottom-[-1px] left-0 h-px w-full origin-left bg-mist/70" initial={{ transform: 'scaleX(0)' }} animate={{ transform: 'scaleX(1)' }} transition={{ duration: AUTO_MS / 1000, ease: 'linear' }} aria-hidden />
                   )}
                 </li>
               )
@@ -251,8 +254,8 @@ export function ProductShowcase() {
         </div>
 
         {wide && (
-        <Reveal i={1} className="relative">
-          <div className="absolute -inset-10 -z-0 rounded-[48px] bg-[radial-gradient(60%_60%_at_60%_40%,rgba(82,102,235,0.22),transparent_70%)] blur-2xl" aria-hidden />
+        <div className="relative">
+          <div className="absolute -inset-10 bg-[radial-gradient(closest-side_at_55%_45%,rgba(82,102,235,0.2),transparent)]" aria-hidden />
           <Glass className="relative p-8">
             <div className="mb-6 flex items-center justify-between text-xs text-mist-3">
               <span>Brand identity · Aarav → Priya</span>
@@ -279,7 +282,7 @@ export function ProductShowcase() {
             </AnimatePresence>
             </div>
           </Glass>
-        </Reveal>
+        </div>
         )}
       </div>
     </DarkBand>

@@ -65,10 +65,9 @@ function SiteHeader() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 transition-[background-color,box-shadow] duration-300',
+        'sticky top-0 z-40 transition-[background-color,box-shadow] duration-200',
         dark ? 'text-mist' : 'text-ink',
-        scrolled && (dark ? 'bg-obsidian/70 shadow-[0_1px_0_rgba(237,237,243,0.06)]' : 'bg-alabaster/75 shadow-[0_1px_0_rgba(42,41,36,0.08)]'),
-        scrolled && 'backdrop-blur-xl backdrop-saturate-150',
+        scrolled && (dark ? 'bg-[#0B0B0F]/95 shadow-[0_1px_0_rgba(237,237,243,0.06)]' : 'bg-alabaster/95 shadow-[0_1px_0_rgba(42,41,36,0.08)]'),
       )}
       style={{ height: HEADER_H }}
     >
@@ -81,7 +80,7 @@ function SiteHeader() {
               to={n.to}
               className={({ isActive }) =>
                 cn(
-                  'relative rounded-full px-4 py-2 text-[14px] font-[420] transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'relative rounded-full px-4 py-2 text-[14px] font-[420] transition-[background-color,opacity] outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                   dark ? 'hover:bg-white/8' : 'hover:bg-ink/5',
                   isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100',
                 )
@@ -109,7 +108,7 @@ function SiteHeader() {
               <Link
                 to="/login"
                 className={cn(
-                  'hidden h-8 items-center rounded-full px-4 text-[14px] font-[420] transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline-flex',
+                  'hidden h-8 items-center rounded-full px-4 text-[14px] font-[420] transition-[background-color] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline-flex',
                   dark ? 'hover:bg-white/8' : 'hover:bg-ink/5',
                 )}
               >
@@ -187,7 +186,7 @@ export function PillLink({
     'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-[440] whitespace-nowrap transition-[background-color,border-color,transform,box-shadow] duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-[0.98]',
     size === 'sm' ? 'h-8 px-4 text-[14px]' : 'h-11 px-6 text-[15px] sm:h-12 sm:text-base',
     tone === 'primary' && 'bg-primary text-white shadow-[0_8px_24px_-12px_rgba(82,102,235,0.8)] hover:bg-[#4458e0]',
-    tone === 'glass' && 'border border-[rgba(175,178,206,0.36)] bg-[rgba(175,178,206,0.2)] text-mist backdrop-blur hover:bg-[rgba(175,178,206,0.3)]',
+    tone === 'glass' && 'border border-[rgba(175,178,206,0.36)] bg-[rgba(175,178,206,0.2)] text-mist hover:bg-[rgba(175,178,206,0.3)]',
     tone === 'ink' && 'bg-ink text-alabaster hover:bg-black',
     tone === 'outline' && 'border border-ink/15 bg-white/60 text-ink hover:border-ink/30 hover:bg-white',
     className,

@@ -224,7 +224,7 @@ function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpen
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   return (
-    <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
+    <header className="sticky top-0 z-20 border-b bg-background/95">
       <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-4 sm:px-6 lg:px-8">
         <Button variant="ghost" size="icon" className="-ml-2 size-9 lg:hidden" onClick={onOpenMenu} aria-label="Open menu">
           <Menu aria-hidden />

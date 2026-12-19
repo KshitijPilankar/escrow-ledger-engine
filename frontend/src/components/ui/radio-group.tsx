@@ -16,7 +16,7 @@ function RadioCard({
     <RadioGroupPrimitive.Item
       data-slot="radio-card"
       className={cn(
-        "group relative flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left outline-none transition-all hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:bg-accent/60 data-[state=checked]:ring-1 data-[state=checked]:ring-primary",
+        "group relative flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left outline-none transition-[color,background-color,border-color,box-shadow,opacity] hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:bg-accent/60 data-[state=checked]:ring-1 data-[state=checked]:ring-primary",
         className,
       )}
       {...props}

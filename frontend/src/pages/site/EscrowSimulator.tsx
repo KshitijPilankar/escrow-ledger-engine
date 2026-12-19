@@ -128,8 +128,8 @@ export function EscrowSimulator() {
 
   return (
     <div className="relative">
-      <div className="absolute -inset-4 -z-10 rounded-[28px] bg-gradient-to-br from-primary/15 via-sky-200/20 to-emerald-200/20 blur-2xl" aria-hidden />
-      <div className="rounded-3xl border bg-white/90 p-5 shadow-[0_24px_60px_-20px_rgba(30,50,120,0.25)] backdrop-blur sm:p-6">
+      <div className="absolute -inset-10 -z-10 bg-[radial-gradient(closest-side,rgba(82,102,235,0.14),transparent)]" aria-hidden />
+      <div className="rounded-3xl border bg-white p-5 shadow-[0_24px_60px_-20px_rgba(30,50,120,0.25)] sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="font-heading text-sm font-medium">Live escrow simulator</p>

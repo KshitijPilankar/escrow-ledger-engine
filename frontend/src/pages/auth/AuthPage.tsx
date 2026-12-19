@@ -135,8 +135,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     <div className="flex min-h-svh flex-col bg-background text-foreground">
       <div className="grid flex-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <aside className="relative hidden overflow-hidden bg-navy p-10 text-mist-2 lg:flex lg:flex-col">
-          <div className="absolute -top-24 -left-24 size-96 rounded-full bg-primary/30 blur-3xl" aria-hidden />
-          <div className="absolute right-0 bottom-0 size-80 rounded-full bg-emerald-500/10 blur-3xl" aria-hidden />
+          <div className="absolute -top-40 -left-40 size-[32rem] bg-[radial-gradient(closest-side,rgba(82,102,235,0.32),transparent)]" aria-hidden />
+          <div className="absolute -right-16 -bottom-16 size-[28rem] bg-[radial-gradient(closest-side,rgba(16,185,129,0.12),transparent)]" aria-hidden />
           <Brand inverted className="relative" />
           <div className="relative my-auto max-w-md">
             <h2 className="font-heading text-3xl leading-tight font-medium text-white">
