@@ -2,18 +2,43 @@ import { lazy, Suspense, useState } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { ArrowRight, Play } from 'lucide-react'
 import { cn } from 'cn'
+import { HorizonRaysCanvas } from '@/components/HorizonRaysCanvas'
 import { formatInr } from '@/lib/api'
+import { useMedia } from '@/lib/use-media'
 import { Bento } from './home/Bento'
 import { ClosingCta } from './home/ClosingCta'
 import { ProductShowcase } from './home/ProductShowcase'
 import { SecurityBand } from './home/SecurityBand'
-import { HorizonBackdrop, Reveal } from './parts'
+import { Reveal } from './parts'
 import { EASE_OUT } from './site-config'
 import { PillLink } from './SiteLayout'
 
 // The film's code loads when someone reaches for it, not with the landing page.
 const loadFilm = () => import('./FilmModal')
 const FilmModal = lazy(loadFilm)
+
+/**
+ * The sky behind the hero: the WebGL horizon, a soft dark pool that keeps the headline crisp, and a fade
+ * into #0B0B0F, the colour the next section starts from. The whole sky fades in over the page's own ground.
+ */
+function HeroSky() {
+  const reduce = useReducedMotion()
+  // The product window is taller on phones, where its two cards stack; the crown stays just above it.
+  const wide = useMedia('(min-width: 640px)')
+  return (
+    <motion.div
+      className="pointer-events-none absolute inset-0 z-0"
+      initial={{ opacity: reduce ? 1 : 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.7, ease: EASE_OUT }}
+      aria-hidden
+    >
+      <HorizonRaysCanvas apex={wide ? 250 : 360} />
+      <div className="absolute inset-0 bg-[radial-gradient(44rem_20rem_at_50%_22rem,rgba(11,11,15,0.6),rgba(11,11,15,0.34)_45%,transparent)]" />
+      <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent to-[#0B0B0F]" />
+    </motion.div>
+  )
+}
 
 /** A slim, frosted window of the workspace that rises out of the horizon. */
 function HeroWindow() {
@@ -23,7 +48,7 @@ function HeroWindow() {
     { t: 'Brand guidelines', s: 'Locked', c: 'bg-mist-2' },
   ]
   return (
-    <div className="mx-auto w-full max-w-3xl rounded-t-2xl border border-b-0 border-white/12 bg-[rgba(30,30,42,0.72)] p-4 shadow-[0_-30px_80px_-30px_rgba(82,102,235,0.5)] backdrop-blur-xl sm:p-6">
+    <div className="mx-auto w-full max-w-3xl rounded-t-2xl border border-b-0 border-white/12 bg-[rgba(22,22,30,0.94)] p-4 shadow-[0_-30px_80px_-30px_rgba(82,102,235,0.28)] sm:p-6">
       <div className="flex items-center gap-1.5 pb-4">
         <span className="size-2.5 rounded-full bg-white/15" />
         <span className="size-2.5 rounded-full bg-white/15" />
@@ -58,7 +83,7 @@ function FilmButton({ onClick, className }: { onClick: () => void; className?: s
       onPointerEnter={() => void loadFilm()}
       onFocus={() => void loadFilm()}
       className={cn(
-        'group inline-flex h-11 items-center gap-2.5 rounded-full border border-white/15 bg-[rgba(23,23,33,0.55)] py-1 pr-5 pl-1.5 text-[14px] text-mist backdrop-blur-xl transition-colors outline-none hover:bg-[rgba(23,23,33,0.75)] focus-visible:ring-3 focus-visible:ring-ring/60',
+        'group inline-flex h-11 items-center gap-2.5 rounded-full border border-white/15 bg-[rgba(23,23,33,0.8)] py-1 pr-5 pl-1.5 text-[14px] text-mist transition-colors outline-none hover:bg-[rgba(34,34,46,0.9)] focus-visible:ring-3 focus-visible:ring-ring/60',
         className,
       )}
     >
@@ -82,8 +107,8 @@ function Hero({ onFilm }: { onFilm: () => void }) {
 
   return (
     <section data-nav-theme="dark" className="relative isolate flex min-h-[max(100svh,720px)] flex-col overflow-hidden text-mist">
-      <HorizonBackdrop />
-      <motion.div style={{ y: lift, opacity: fade }} className="relative mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center px-5 pt-36 text-center sm:px-8 sm:pt-44">
+      <HeroSky />
+      <motion.div style={{ y: lift, opacity: fade }} className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center px-5 pt-36 text-center sm:px-8 sm:pt-44">
         <Reveal now>
           <p className="flex items-center justify-center gap-4 text-xs font-medium tracking-[0.16em] text-mist-2 uppercase">
             <span className="hidden h-px w-10 bg-gradient-to-r from-transparent to-white/25 sm:block" aria-hidden />
@@ -105,7 +130,8 @@ function Hero({ onFilm }: { onFilm: () => void }) {
             <PillLink to="/register" size="lg">
               Start a protected payment <ArrowRight className="size-4" aria-hidden />
             </PillLink>
-            <PillLink to="/how-it-works#simulator" tone="glass" size="lg">
+            {/* No backdrop blur over the live canvas: it would be filtered again on every frame. */}
+            <PillLink to="/how-it-works#simulator" tone="glass" size="lg" className="backdrop-blur-none">
               Try live demo
             </PillLink>
           </div>
@@ -115,7 +141,7 @@ function Hero({ onFilm }: { onFilm: () => void }) {
       </motion.div>
 
       <motion.div
-        className="relative mt-16 px-5 sm:px-8"
+        className="relative z-10 mt-16 px-5 sm:px-8"
         initial={{ opacity: 0, y: reduce ? 0 : 60 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5, duration: 1.4, ease: EASE_OUT }}

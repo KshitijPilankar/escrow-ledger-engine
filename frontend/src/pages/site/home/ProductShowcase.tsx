@@ -180,7 +180,8 @@ export function ProductShowcase() {
   const Preview = PREVIEWS[active]
 
   return (
-    <DarkBand id="product">
+    // Starts on the colour the hero fades into, so no line shows between the two.
+    <DarkBand id="product" className="bg-[linear-gradient(to_bottom,#0B0B0F,transparent_22rem)]">
       <div ref={stage} className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
         <div>
           <Reveal>
