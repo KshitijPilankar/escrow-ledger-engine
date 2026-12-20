@@ -16,6 +16,7 @@ import {
   usePagePreload,
 } from '@/lib/pages'
 import AuthPage from '@/pages/auth/AuthPage'
+import DemoAccessPage from '@/pages/auth/DemoAccessPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import Home from '@/pages/site/Home'
 import SiteLayout from '@/pages/site/SiteLayout'
@@ -36,6 +37,7 @@ export default function App() {
           </Route>
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
+          <Route path="/demo" element={<DemoAccessPage />} />
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<Overview />} />
             <Route path="/contracts" element={<ContractsPage />} />

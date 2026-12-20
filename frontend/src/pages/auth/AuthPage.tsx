@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { AuthLayout, type AuthLayoutProps, type AuthMode, type AuthValues } from '@/components/auth/AuthLayout'
 import { WorkspaceSkeleton } from '@/components/page-skeleton'
 import { api, isApiError, wasSignedIn } from '@/lib/api'
-import { DEV_ACCOUNTS, useDevMode, type DevAccount } from '@/lib/dev'
+import { useDevMode } from '@/lib/dev'
 import { lastAuthWasGoogle, leaveForGoogle, rememberAuthMethod } from '@/lib/google-auth'
 import { useSession } from '@/lib/session-context'
 import { useWorkspaceTheme } from '@/lib/theme'
@@ -27,9 +27,8 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState(params.get('error') === 'oauth' ? 'Google sign-in didn’t finish. Try again.' : '')
   const [googleLastUsed] = useState(lastAuthWasGoogle)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  // One-click demo sign-in renders only while the server runs the dev profile.
+  // The demo accounts exist only while the server runs the dev profile.
   const dev = useDevMode({ probe: true })
-  const [demoBusy, setDemoBusy] = useState<string | null>(null)
 
   if (status === 'ready' && user) return <Navigate to={from} replace />
   // Probably signed in already: don't flash the form before the redirect.
@@ -72,19 +71,6 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
     }
   }
 
-  /** The page moves on by itself once the session changes. */
-  async function signInDemo(account: DevAccount) {
-    setDemoBusy(account.email)
-    try {
-      const me = await api.auth.login(account.email, account.password)
-      toast.success(`Signed in as ${me.fullName}`)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not sign in. Try again.', { duration: 6000 })
-    } finally {
-      setDemoBusy(null)
-    }
-  }
-
   function switchMode(next: AuthMode) {
     setError('')
     setFieldErrors({})
@@ -102,7 +88,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       error={error}
       fieldErrors={fieldErrors}
       google={{ lastUsed: googleLastUsed, onLeave: () => leaveForGoogle(from) }}
-      demo={{ accounts: dev ? DEV_ACCOUNTS : [], busy: demoBusy, onSignIn: (a) => void signInDemo(a) }}
+      demoAvailable={dev}
     />
   )
 }

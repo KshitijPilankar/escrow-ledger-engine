@@ -10,13 +10,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { roleLabel, type UserRole } from '@/lib/api'
-import type { DevAccount } from '@/lib/dev'
+import type { UserRole } from '@/lib/api'
 import { GOOGLE_SIGN_IN_URL } from '@/lib/google-auth'
-import { initials } from '@/lib/domain'
 
 // The sign-in and create-account screen. One milestone's money, followed from funding to payout, fills the left
-// panel. On the right the form stands alone, with the demo accounts grouped under it.
+// panel. On the right the form stands alone. The demo accounts have their own page, /demo.
 
 export type AuthMode = 'login' | 'register'
 
@@ -43,13 +41,8 @@ export interface AuthLayoutProps {
     /** Runs on click, just before the browser leaves for Google. */
     onLeave: () => void
   }
-  demo: {
-    /** Empty unless the server runs the dev profile. */
-    accounts: readonly DevAccount[]
-    /** Email of the account being signed in, if any. */
-    busy: string | null
-    onSignIn: (account: DevAccount) => void
-  }
+  /** Links to /demo. False unless the server runs the dev profile. */
+  demoAvailable: boolean
 }
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 36 } as const
@@ -62,13 +55,6 @@ const GUARANTEES: readonly [LucideIcon, string][] = [
   [Clock, '72h auto-release'],
   [ReceiptText, 'Every rupee traced'],
 ]
-
-const ROLE_BADGE: Record<DevAccount['role'], string> = {
-  CLIENT: 'border-[#818CF8]/35 bg-[#6366F1]/15 text-[#A5B4FC]',
-  FREELANCER: 'border-[#34D399]/30 bg-[#34D399]/10 text-[#6EE7B7]',
-  ARBITRATOR: 'border-[#FBBF24]/30 bg-[#FBBF24]/10 text-[#FCD34D]',
-  ADMIN: 'border-[#94A3B8]/35 bg-[#94A3B8]/10 text-[#CBD5E1]',
-}
 
 /** Hands the pointer position to <Spotlight> as CSS variables, without re-rendering. */
 export function trackPointer(e: PointerEvent<HTMLElement>) {
@@ -334,48 +320,6 @@ function StoryPanel() {
   )
 }
 
-function DemoAccounts({ accounts, busy, onSignIn }: AuthLayoutProps['demo']) {
-  return (
-    <motion.section
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.25 }}
-      aria-labelledby="demo-accounts-title"
-      className="mt-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101015]"
-    >
-      <div className="flex h-9 items-center justify-between border-b border-white/[0.06] px-3">
-        <h2 id="demo-accounts-title" className="font-sans text-xs font-medium text-zinc-300">
-          Quick demo access
-        </h2>
-        <span className="text-[11px] text-zinc-400 tabular-nums">{accounts.length} roles</span>
-      </div>
-      <div className="grid grid-cols-2">
-        {accounts.map((a) => (
-          <button
-            key={a.email}
-            type="button"
-            disabled={busy !== null}
-            onClick={() => onSignIn(a)}
-            className="group flex min-h-13 items-center gap-2 border-t border-white/[0.06] px-2.5 py-2 text-left transition-colors outline-none odd:border-r nth-[-n+2]:border-t-0 hover:bg-white/[0.035] focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset active:bg-white/[0.05] disabled:opacity-60 sm:gap-2.5 sm:px-3"
-          >
-            <span aria-hidden className={cn('grid size-7 shrink-0 place-items-center rounded-lg border text-[10px] font-semibold', ROLE_BADGE[a.role])}>
-              {busy === a.email ? <Loader2 className="size-3.5 animate-spin" /> : initials(a.name)}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs leading-4 font-medium text-zinc-100">{a.name}</span>
-              <span className="block text-[11px] leading-4 text-zinc-400">{roleLabel(a.role)}</span>
-            </span>
-            <ArrowRight
-              aria-hidden
-              className="size-3.5 shrink-0 text-zinc-500 transition-[translate,color] group-focus-visible:translate-x-0.5 group-focus-visible:text-zinc-100 group-enabled:group-hover:translate-x-0.5 group-enabled:group-hover:text-zinc-100"
-            />
-          </button>
-        ))}
-      </div>
-    </motion.section>
-  )
-}
-
 /** A faint 44px ledger that fades out before the edges. Sits behind a `relative` parent's content. */
 export function LedgerGrid() {
   return (
@@ -386,7 +330,7 @@ export function LedgerGrid() {
   )
 }
 
-export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, demo }: AuthLayoutProps) {
+export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, demoAvailable }: AuthLayoutProps) {
   return (
     <MotionConfig reducedMotion="user">
       {/* Always dark, whatever the workspace preference: both halves share one obsidian base. */}
@@ -521,13 +465,22 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
               </motion.div>
             </motion.div>
 
-            {mode === 'login' && demo.accounts.length > 0 && <DemoAccounts {...demo} />}
-
-            <p className="mt-3 text-center text-xs text-zinc-400">
-              <Link to="/" className="group inline-block rounded-md px-3 py-2 transition-colors outline-none hover:text-zinc-200 focus-visible:ring-3 focus-visible:ring-ring/50">
+            <nav aria-label="Other ways in" className="mt-4 flex items-center justify-center gap-3 text-xs text-zinc-400">
+              <Link to="/" className="group rounded-md py-2 transition-colors outline-none hover:text-zinc-200 focus-visible:ring-3 focus-visible:ring-ring/50">
                 <span aria-hidden className="inline-block transition-[translate] group-hover:-translate-x-0.5">←</span> Back to home
               </Link>
-            </p>
+              {demoAvailable && (
+                <>
+                  <span aria-hidden>·</span>
+                  <Link
+                    to="/demo"
+                    className="rounded-md py-2 text-zinc-300 underline decoration-white/20 underline-offset-4 transition-colors outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    Try live demo <span aria-hidden>→</span>
+                  </Link>
+                </>
+              )}
+            </nav>
           </div>
         </main>
       </div>

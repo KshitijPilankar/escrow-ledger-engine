@@ -19,7 +19,28 @@ export const DEV_ACCOUNTS: readonly DevAccount[] = [
   { role: 'ADMIN', name: 'Platform Admin', email: 'admin@escrow.test', password: 'Admin@1234' },
 ]
 
+const REMEMBERED_KEY = 'escrow.demo-tools'
+
+function remembered(): boolean {
+  try {
+    return localStorage.getItem(REMEMBERED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function remember(dev: boolean) {
+  try {
+    if (dev) localStorage.setItem(REMEMBERED_KEY, '1')
+    else localStorage.removeItem(REMEMBERED_KEY)
+  } catch {
+    /* storage can be blocked */
+  }
+}
+
 let probe: Promise<boolean> | null = null
+/** The server's answer once it has arrived, so a later page doesn't wait for it again. */
+let known: boolean | null = import.meta.env.DEV ? true : null
 
 /**
  * True when the backend runs the dev profile. The SPA is static, so it asks a dev-only route:
@@ -31,17 +52,12 @@ export function detectDevProfile(): Promise<boolean> {
   probe ??= fetch('/dev/ui-kit', { method: 'HEAD', credentials: 'same-origin' })
     .then((res) => res.ok)
     .catch(() => false)
+    .then((dev) => {
+      known = dev
+      remember(dev)
+      return dev
+    })
   return probe
-}
-
-const REMEMBERED_KEY = 'escrow.demo-tools'
-
-function remembered(): boolean {
-  try {
-    return localStorage.getItem(REMEMBERED_KEY) === '1'
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -49,17 +65,11 @@ function remembered(): boolean {
  * the dev profile, so outside it nobody's console fills with 404s.
  */
 export function useDevMode({ probe: ask }: { probe: boolean }): boolean {
-  const [dev, setDev] = useState(import.meta.env.DEV)
+  const [dev, setDev] = useState(() => known ?? remembered())
   useEffect(() => {
     if (!ask && !remembered()) return
     let alive = true
     void detectDevProfile().then((value) => {
-      try {
-        if (value) localStorage.setItem(REMEMBERED_KEY, '1')
-        else localStorage.removeItem(REMEMBERED_KEY)
-      } catch {
-        /* storage can be blocked */
-      }
       if (alive) setDev(value)
     })
     return () => {
@@ -67,4 +77,19 @@ export function useDevMode({ probe: ask }: { probe: boolean }): boolean {
     }
   }, [ask])
   return dev
+}
+
+/** For the demo page itself: null until the server has answered, so it never redirects on a guess. */
+export function useDemoAvailable(): boolean | null {
+  const [available, setAvailable] = useState(known)
+  useEffect(() => {
+    let alive = true
+    void detectDevProfile().then((value) => {
+      if (alive) setAvailable(value)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  return available
 }

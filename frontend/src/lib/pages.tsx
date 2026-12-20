@@ -65,7 +65,7 @@ const WORKSPACE_PAGES: Record<string, Preloadable> = {
 const normal = (path: string) => path.toLowerCase().replace(/\/+$/, '') || '/'
 
 /** Only sign-in and the workspace need to know who is signed in; marketing pages and dead links don't. */
-export const needsSession = (path: string) => ['/login', '/register', ...Object.keys(WORKSPACE_PAGES)].includes(normal(path))
+export const needsSession = (path: string) => ['/login', '/register', '/demo', ...Object.keys(WORKSPACE_PAGES)].includes(normal(path))
 
 function preloadPath(raw: string) {
   const path = normal(raw)

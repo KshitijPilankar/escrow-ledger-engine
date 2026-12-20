@@ -6,7 +6,7 @@
  *
  * Output: frontend/recordings/latest-walkthrough.webm, plus .mp4 when ffmpeg is in PATH.
  *
- * The server must run the dev profile: sign-in goes through the demo accounts on /app/login, so no
+ * The server must run the dev profile: sign-in goes through the demo accounts on /app/demo, so no
  * password is kept here. The tour only reads (it creates, funds and approves nothing), so it can run repeatedly.
  * Each scene holds until a fixed mark on the clock, which keeps the length steady on slow machines.
  */
@@ -186,10 +186,11 @@ async function tour(page) {
   // Sign in from the header with a demo account
   await click(page.getByRole('banner').getByRole('link', { name: 'Sign in' }))
   await page.waitForURL('**/app/login')
-  const demo = page.getByRole('region', { name: 'Explore with a demo account' })
-  await demo.waitFor()
-  await sleep(900)
-  await click(demo.getByRole('button', { name: /Aarav Mehta/ }))
+  await click(page.getByRole('link', { name: 'Try live demo' }))
+  await page.waitForURL('**/app/demo')
+  await sleep(700)
+  await click(page.getByRole('radio', { name: /Aarav Mehta/ }))
+  await click(page.getByRole('button', { name: 'Open Client demo' }))
   await page.waitForURL('**/app/dashboard')
   await main.getByRole('heading', { level: 1, name: /Aarav/ }).waitFor()
   await holdUntil(21.5, 'Sign in with a demo account, Overview KPIs')
