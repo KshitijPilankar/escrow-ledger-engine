@@ -57,6 +57,8 @@ const WORKSPACE_PAGES: Record<string, Preloadable> = {
   '/disputes': DisputesPage,
   '/inspector': Inspector,
   '/settings': SettingsPage,
+  // The role picker ships with AppShell; the dashboard is what opens right after it.
+  '/onboarding': Overview,
 }
 
 /** The router ignores case and a trailing slash, so these lookups do too. */

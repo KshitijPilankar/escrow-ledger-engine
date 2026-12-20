@@ -42,6 +42,14 @@ export function WorkspacePageSkeleton({ path }: { path: string }) {
 export function WorkspaceSkeleton({ path }: { path: string }) {
   // Also shown before AppShell's code arrives, when nothing else has applied the theme yet.
   useWorkspaceTheme()
+  // The role picker has no sidebar: hold its empty canvas instead.
+  if (/^\/onboarding\/*$/i.test(path)) {
+    return (
+      <div className="min-h-svh bg-[#0B0B0F]" aria-busy role="status">
+        <span className="sr-only">Loading</span>
+      </div>
+    )
+  }
   return (
     <div className="min-h-svh bg-background">
       <div className="fixed inset-y-0 left-0 hidden w-60 space-y-2 border-r border-sidebar-border bg-sidebar p-3 lg:block" aria-hidden>

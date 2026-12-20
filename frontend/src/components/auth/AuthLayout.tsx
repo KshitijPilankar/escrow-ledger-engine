@@ -71,7 +71,7 @@ const ROLE_BADGE: Record<DevAccount['role'], string> = {
 }
 
 /** Hands the pointer position to <Spotlight> as CSS variables, without re-rendering. */
-function trackPointer(e: PointerEvent<HTMLElement>) {
+export function trackPointer(e: PointerEvent<HTMLElement>) {
   if (e.pointerType !== 'mouse') return
   const box = e.currentTarget.getBoundingClientRect()
   e.currentTarget.style.setProperty('--mx', `${e.clientX - box.left - e.currentTarget.clientLeft}px`)
@@ -82,7 +82,7 @@ function trackPointer(e: PointerEvent<HTMLElement>) {
  * Pointer light for a 1px-bordered `relative group/spot` parent that calls `trackPointer`: a faint sheen on the
  * surface and a brighter one on the border. Plain gradients that only fade in and out, invisible at rest.
  */
-function Spotlight() {
+export function Spotlight() {
   const fade = 'pointer-events-none absolute rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100 motion-reduce:hidden'
   return (
     <>

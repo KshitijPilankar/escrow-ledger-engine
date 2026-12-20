@@ -16,7 +16,7 @@
     </style>
     <script>
       ;(function () {
-        if (!/^\/app\/(login|register|dashboard|contracts|payments|disputes|inspector|settings)\/*$/i.test(location.pathname)) return
+        if (!/^\/app\/(login|register|dashboard|contracts|payments|disputes|inspector|settings|onboarding)\/*$/i.test(location.pathname)) return
         var theme = 'dark'
         try {
           if (localStorage.getItem('escrow.theme') === 'light') theme = 'light'

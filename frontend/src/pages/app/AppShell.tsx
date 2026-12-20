@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
   ArrowUpLeft,
@@ -49,6 +49,7 @@ import { ActionsProvider, useActions } from './workspace/actions'
 export default function AppShell() {
   const { user, status, recheck } = useSession()
   const location = useLocation()
+  const onboarding = useMatch('/onboarding') !== null
   useWorkspaceTheme()
 
   if (status === 'loading') return <WorkspaceSkeleton path={location.pathname} />
@@ -67,7 +68,9 @@ export default function AppShell() {
     )
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  if (user.needsRoleSelection) return <RolePicker user={user} />
+  // A new Google account picks its role before anything else opens. Once it has, this also moves it on.
+  if (user.needsRoleSelection) return onboarding ? <RolePicker user={user} /> : <Navigate to="/onboarding" replace />
+  if (onboarding) return <Navigate to="/dashboard" replace />
 
   return (
     <WorkspaceProvider key={user.id} user={user}>

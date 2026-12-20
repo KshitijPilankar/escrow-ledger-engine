@@ -43,6 +43,8 @@ export default function App() {
             <Route path="/disputes" element={<DisputesPage />} />
             <Route path="/inspector" element={<Inspector />} />
             <Route path="/settings" element={<SettingsPage />} />
+            {/* AppShell shows the role picker here, or sends the user on if they already have a role. */}
+            <Route path="/onboarding" element={null} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
