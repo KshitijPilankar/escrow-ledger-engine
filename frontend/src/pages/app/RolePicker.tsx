@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { AlertCircle, ArrowRight, BriefcaseBusiness, Check, Laptop, Loader2, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ArrowRight, Briefcase, Check, Laptop, Loader2, type LucideIcon } from 'lucide-react'
 import { RadioGroup } from 'radix-ui'
 import { cn } from 'cn'
 import { LedgerGrid, Spotlight, trackPointer } from '@/components/auth/AuthLayout'
@@ -16,9 +16,9 @@ const OPTIONS: readonly { role: Role; label: string; title: string; body: string
     label: 'Client',
     title: 'Hire & fund milestones',
     body: 'Create contracts, lock funds in escrow, and approve deliveries.',
-    icon: BriefcaseBusiness,
+    icon: Briefcase,
     card: 'data-[state=checked]:border-indigo-400/70 data-[state=checked]:bg-indigo-500/[0.06]',
-    tint: 'in-data-[state=checked]:border-indigo-400/35 in-data-[state=checked]:bg-indigo-500/15 in-data-[state=checked]:text-[#A5B4FC]',
+    tint: 'in-data-[state=checked]:text-indigo-400',
     dot: 'bg-indigo-400',
   },
   {
@@ -28,7 +28,7 @@ const OPTIONS: readonly { role: Role; label: string; title: string; body: string
     body: 'Accept contracts, submit work, and receive guaranteed payouts.',
     icon: Laptop,
     card: 'data-[state=checked]:border-emerald-400/70 data-[state=checked]:bg-emerald-500/[0.06]',
-    tint: 'in-data-[state=checked]:border-emerald-400/30 in-data-[state=checked]:bg-emerald-500/12 in-data-[state=checked]:text-[#6EE7B7]',
+    tint: 'in-data-[state=checked]:text-emerald-400',
     dot: 'bg-emerald-400',
   },
 ]
@@ -86,16 +86,15 @@ export function RolePicker({ user }: { user: SessionUser }) {
         onSubmit={submit}
         onKeyDown={onCardKey}
         onPointerMove={trackPointer}
-        className="group/spot relative w-full max-w-[580px] rounded-2xl border border-white/[0.08] bg-[#111116] p-7 sm:p-8"
+        className="group/spot relative w-full max-w-[640px] rounded-2xl border border-white/[0.08] bg-[#111116] p-7"
       >
         <Spotlight />
         <span aria-hidden className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-white/15 to-transparent" />
         <div className="relative">
-          <p className="text-[11px] leading-4 font-medium tracking-[0.14em] text-zinc-400 uppercase">Account setup</p>
-          <h1 id="role-title" className="mt-2 font-heading text-2xl font-medium text-balance">
+          <h1 id="role-title" className="font-heading text-2xl font-medium text-balance">
             How will you use Milestone Escrow?
           </h1>
-          <p id="role-hint" className="mt-1.5 text-sm text-balance text-muted-foreground">
+          <p id="role-hint" className="mt-1.5 text-sm text-balance text-zinc-400">
             Choose your workspace role. This sets up your dashboard and can't be changed later.
           </p>
 
@@ -118,18 +117,18 @@ export function RolePicker({ user }: { user: SessionUser }) {
                   card,
                 )}
               >
-                <span className="flex items-center gap-2.5">
-                  <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-300 transition-colors', tint)}>
-                    <Icon className="size-[18px]" strokeWidth={1.7} aria-hidden />
+                <span className="mb-4 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-xs font-medium text-zinc-400 transition-colors in-data-[state=checked]:text-zinc-200">
+                    <Icon className={cn('size-4 shrink-0 text-zinc-400 transition-colors', tint)} strokeWidth={1.75} aria-hidden />
+                    {label}
                   </span>
-                  <span className={cn('rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] leading-4 font-medium text-zinc-300 transition-colors', tint)}>{label}</span>
-                  <span className="relative ml-auto h-4 w-4 shrink-0 self-start rounded-full border border-white/25">
+                  <span className="relative h-4 w-4 shrink-0 rounded-full border border-white/25">
                     <RadioGroup.Indicator className={cn('absolute -inset-px grid place-items-center rounded-full text-[#0B0B0F]', dot)}>
                       <Check className="size-2.5" strokeWidth={3.5} aria-hidden />
                     </RadioGroup.Indicator>
                   </span>
                 </span>
-                <span className="mt-4 block text-[15px] leading-5 font-semibold text-zinc-100">{title}</span>
+                <span className="block text-[15px] leading-5 font-semibold text-zinc-100">{title}</span>
                 <span id={`role-${value}`} className="mt-1.5 block text-[13px] leading-5 text-balance text-zinc-400">
                   {body}
                 </span>
@@ -148,8 +147,8 @@ export function RolePicker({ user }: { user: SessionUser }) {
             type="submit"
             disabled={!role || busy}
             className={cn(
-              'mt-6 h-11 w-full rounded-xl text-[15px] disabled:pointer-events-auto disabled:cursor-not-allowed',
-              role ? 'bg-indigo-500 text-white hover:bg-indigo-400 disabled:hover:bg-indigo-500' : 'border-white/[0.08] bg-white/[0.04] text-zinc-500 hover:bg-white/[0.04] disabled:opacity-100',
+              'mt-5 h-11 w-full rounded-xl text-[15px] disabled:pointer-events-auto disabled:cursor-not-allowed',
+              role ? 'bg-indigo-500 text-white hover:bg-indigo-400 disabled:hover:bg-indigo-500' : 'border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:bg-white/[0.04] disabled:opacity-100',
             )}
           >
             {busy && <Loader2 className="animate-spin" aria-hidden />}
