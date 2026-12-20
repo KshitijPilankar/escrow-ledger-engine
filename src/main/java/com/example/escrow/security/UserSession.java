@@ -3,14 +3,25 @@ package com.example.escrow.security;
 import com.example.escrow.domain.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSessionBindingEvent;
+import jakarta.servlet.http.HttpSessionBindingListener;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Starts the app's signed-in session. Password and Google sign-in both go through here. */
 public final class UserSession {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    private static final String TRACKER = "ESCROW_SESSION_TRACKER";
+
+    /** Live sessions by user id. Sessions are in this server's memory, so this is too. */
+    private static final Map<Long, Set<HttpSession>> LIVE = new ConcurrentHashMap<>();
 
     private UserSession() {
     }
@@ -29,7 +40,41 @@ public final class UserSession {
         session.setAttribute(SessionConstants.USER_ROLE, user.getRole().name());
         session.setAttribute(SessionConstants.USER_NAME, user.getFullName());
         session.setAttribute(SessionConstants.CSRF_TOKEN, csrfToken);
+        session.setAttribute(TRACKER, new Tracker(user.getId()));
         return csrfToken;
+    }
+
+    /** Signs the user out everywhere. */
+    public static void endAll(Long userId) {
+        for (HttpSession session : List.copyOf(LIVE.getOrDefault(userId, Set.of()))) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException alreadyEnded) {
+                // It expired or was signed out in the meantime
+            }
+        }
+    }
+
+    /** The container calls this when its session starts, and when it ends by sign-out, expiry or endAll. */
+    private record Tracker(Long userId) implements HttpSessionBindingListener {
+
+        @Override
+        public void valueBound(HttpSessionBindingEvent event) {
+            LIVE.compute(userId, (id, sessions) -> {
+                Set<HttpSession> live = sessions == null ? ConcurrentHashMap.newKeySet() : sessions;
+                live.add(event.getSession());
+                return live;
+            });
+        }
+
+        @Override
+        public void valueUnbound(HttpSessionBindingEvent event) {
+            String endedId = event.getSession().getId();
+            LIVE.computeIfPresent(userId, (id, sessions) -> {
+                sessions.removeIf(s -> s.getId().equals(endedId));
+                return sessions.isEmpty() ? null : sessions;
+            });
+        }
     }
 
     private static String generateCsrfToken() {

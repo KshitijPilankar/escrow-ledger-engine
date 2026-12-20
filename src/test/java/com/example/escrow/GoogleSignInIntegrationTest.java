@@ -17,7 +17,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockFilterChain;
@@ -137,18 +141,36 @@ class GoogleSignInIntegrationTest {
     }
 
     @Test
-    void existingUserKeepsRoleNameAndPassword() throws Exception {
+    void existingUserKeepsRoleAndNameButOldPasswordAndSessionsStopWorking() throws Exception {
         String email = uniqueEmail("existing");
         restTemplate.postForEntity("/api/auth/register", Map.of(
                 "email", email, "password", "Secret@123", "fullName", "Bob Freelancer", "role", "FREELANCER"), String.class);
+        String oldCookie = passwordLogin(email).getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0];
+        assertThat(statusOfMe(oldCookie)).isEqualTo(HttpStatus.OK);
 
         assertThat(finishSignIn(email, true, "Other Name")).isEqualTo("/app/");
 
         assertThat(sessionValue(SessionConstants.USER_ROLE)).isEqualTo("FREELANCER");
         assertThat(sessionValue(SessionConstants.USER_NAME)).isEqualTo("Bob Freelancer");
-        ResponseEntity<String> login = restTemplate.postForEntity(
+        assertThat(passwordLogin(email).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(statusOfMe(oldCookie)).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // Later Google sign-ins leave the user's other devices signed in
+        MockHttpSession firstDevice = (MockHttpSession) request.getSession();
+        request.setSession(new MockHttpSession());
+        assertThat(finishSignIn(email, true, "Other Name")).isEqualTo("/app/");
+        assertThat(firstDevice.isInvalid()).isFalse();
+    }
+
+    private ResponseEntity<String> passwordLogin(String email) {
+        return restTemplate.postForEntity(
                 "/api/auth/login", Map.of("email", email, "password", "Secret@123"), String.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    private HttpStatusCode statusOfMe(String cookie) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add(HttpHeaders.COOKIE, cookie);
+        return restTemplate.exchange("/api/auth/me", HttpMethod.GET, new HttpEntity<>(headers), String.class).getStatusCode();
     }
 
     @Test

@@ -54,13 +54,17 @@ public class AuthService {
         return user;
     }
 
+    /** {@code firstTime}: this sign-in linked Google, so sessions opened with the old password must end. */
+    public record GoogleSignIn(User user, boolean firstTime) {
+    }
+
     /**
-     * Signs in a Google user, creating a CLIENT account on first use. The caller must already have checked
-     * that Google verified the email. New accounts get a random password nobody knows, so password sign-in
-     * simply fails for them.
+     * Signs in a Google user, creating a CLIENT account if there is none. The caller must already have checked
+     * that Google verified the email. Registration does not verify emails, so an existing password may belong
+     * to someone else: the first Google sign-in replaces it with a random one nobody knows.
      */
     @Transactional
-    public User findOrCreateGoogleUser(String verifiedEmail, String googleName) {
+    public GoogleSignIn signInWithGoogle(String verifiedEmail, String googleName) {
         String normalizedEmail = normalizeEmail(verifiedEmail);
         User user = userRepository.findByEmail(normalizedEmail)
                 .orElseGet(() -> createUserWithWallet(
@@ -68,7 +72,11 @@ public class AuthService {
         if (!user.isActive()) {
             throw ApiException.unauthorized("ACCOUNT_INACTIVE", "This account is not active");
         }
-        return user;
+        boolean firstTime = !user.isGoogleLinked();
+        if (firstTime) {
+            user.linkGoogle(passwordEncoder.encode(randomPassword()));
+        }
+        return new GoogleSignIn(user, firstTime);
     }
 
     @Transactional

@@ -39,6 +39,9 @@ public class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "google_linked_at")
+    private Instant googleLinkedAt;
+
     protected User() {
     }
 
@@ -55,6 +58,16 @@ public class User {
         if (this.createdAt == null) {
             this.createdAt = Instant.now();
         }
+    }
+
+    public boolean isGoogleLinked() {
+        return googleLinkedAt != null;
+    }
+
+    /** The old password goes: whoever set it may not own this email. */
+    public void linkGoogle(String unusablePasswordHash) {
+        this.passwordHash = unusablePasswordHash;
+        this.googleLinkedAt = Instant.now();
     }
 
     public Long getId() {

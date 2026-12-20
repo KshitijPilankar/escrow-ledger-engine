@@ -1,6 +1,5 @@
 package com.example.escrow.security;
 
-import com.example.escrow.domain.User;
 import com.example.escrow.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -41,15 +40,18 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
             return;
         }
 
-        User user;
+        AuthService.GoogleSignIn signIn;
         try {
-            user = authService.findOrCreateGoogleUser(email, google.getAttribute("name"));
+            signIn = authService.signInWithGoogle(email, google.getAttribute("name"));
         } catch (RuntimeException ex) {
             log.warn("Google sign-in failed while loading the account", ex);
             response.sendRedirect(request.getContextPath() + FAILURE_URL);
             return;
         }
-        UserSession.start(request, user);
+        if (signIn.firstTime()) {
+            UserSession.endAll(signIn.user().getId());
+        }
+        UserSession.start(request, signIn.user());
         response.sendRedirect(request.getContextPath() + SUCCESS_URL);
     }
 }
