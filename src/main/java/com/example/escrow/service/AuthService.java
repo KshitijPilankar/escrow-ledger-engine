@@ -4,6 +4,7 @@ import com.example.escrow.domain.User;
 import com.example.escrow.domain.UserRepository;
 import com.example.escrow.domain.UserRole;
 import com.example.escrow.web.ApiException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -67,8 +68,13 @@ public class AuthService {
     public GoogleSignIn signInWithGoogle(String verifiedEmail, String googleName) {
         String normalizedEmail = normalizeEmail(verifiedEmail);
         User user = userRepository.findByEmail(normalizedEmail)
-                .orElseGet(() -> createUserWithWallet(
-                        normalizedEmail, randomPassword(), displayName(googleName, normalizedEmail), UserRole.CLIENT));
+                .orElseGet(() -> {
+                    User created = createUserWithWallet(
+                            normalizedEmail, randomPassword(), displayName(googleName, normalizedEmail), UserRole.CLIENT);
+                    // CLIENT is only a placeholder until they pick a role
+                    created.requireRoleSelection();
+                    return created;
+                });
         if (!user.isActive()) {
             throw ApiException.unauthorized("ACCOUNT_INACTIVE", "This account is not active");
         }
@@ -77,6 +83,20 @@ public class AuthService {
             user.linkGoogle(passwordEncoder.encode(randomPassword()));
         }
         return new GoogleSignIn(user, firstTime);
+    }
+
+    /** The one-time Client or Freelancer choice of a new Google account. */
+    @Transactional
+    public User chooseRole(Long userId, String requestedRole) {
+        UserRole role = switch (requestedRole == null ? "" : requestedRole) {
+            case "CLIENT" -> UserRole.CLIENT;
+            case "FREELANCER" -> UserRole.FREELANCER;
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ROLE", "Role must be CLIENT or FREELANCER");
+        };
+        if (userRepository.chooseRole(userId, role) == 0) {
+            throw ApiException.conflict("ROLE_ALREADY_SELECTED", "The role for this account is already set");
+        }
+        return userRepository.findById(userId).orElseThrow();
     }
 
     @Transactional

@@ -42,6 +42,9 @@ public class User {
     @Column(name = "google_linked_at")
     private Instant googleLinkedAt;
 
+    @Column(name = "needs_role_selection", nullable = false)
+    private boolean needsRoleSelection;
+
     protected User() {
     }
 
@@ -68,6 +71,15 @@ public class User {
     public void linkGoogle(String unusablePasswordHash) {
         this.passwordHash = unusablePasswordHash;
         this.googleLinkedAt = Instant.now();
+    }
+
+    public boolean isNeedsRoleSelection() {
+        return needsRoleSelection;
+    }
+
+    /** Holds the account at the role picker until its owner chooses. */
+    public void requireRoleSelection() {
+        this.needsRoleSelection = true;
     }
 
     public Long getId() {

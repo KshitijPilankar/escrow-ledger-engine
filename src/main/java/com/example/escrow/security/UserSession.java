@@ -37,11 +37,27 @@ public final class UserSession {
         String csrfToken = generateCsrfToken();
         session.setAttribute(SessionConstants.USER_ID, user.getId());
         session.setAttribute(SessionConstants.USER_EMAIL, user.getEmail());
-        session.setAttribute(SessionConstants.USER_ROLE, user.getRole().name());
+        setRole(session, user);
         session.setAttribute(SessionConstants.USER_NAME, user.getFullName());
         session.setAttribute(SessionConstants.CSRF_TOKEN, csrfToken);
         session.setAttribute(TRACKER, new Tracker(user.getId()));
         return csrfToken;
+    }
+
+    /** Applies a role change to every device the user is signed in on. */
+    public static void refreshRole(User user) {
+        for (HttpSession session : List.copyOf(LIVE.getOrDefault(user.getId(), Set.of()))) {
+            try {
+                setRole(session, user);
+            } catch (IllegalStateException alreadyEnded) {
+                // Nothing left to update
+            }
+        }
+    }
+
+    private static void setRole(HttpSession session, User user) {
+        session.setAttribute(SessionConstants.USER_ROLE, user.getRole().name());
+        session.setAttribute(SessionConstants.NEEDS_ROLE_SELECTION, user.isNeedsRoleSelection());
     }
 
     /** Signs the user out everywhere. */

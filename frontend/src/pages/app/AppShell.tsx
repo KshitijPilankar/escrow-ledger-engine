@@ -41,6 +41,7 @@ import { useSession } from '@/lib/session-context'
 import { useTheme, useWorkspaceTheme } from '@/lib/theme'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { attentionItems } from './attention'
+import { RolePicker } from './RolePicker'
 import { ActionsProvider, useActions } from './workspace/actions'
 
 /* ================================================================ guard */
@@ -66,6 +67,7 @@ export default function AppShell() {
     )
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (user.needsRoleSelection) return <RolePicker user={user} />
 
   return (
     <WorkspaceProvider key={user.id} user={user}>

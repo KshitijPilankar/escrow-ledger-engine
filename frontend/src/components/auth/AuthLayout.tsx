@@ -376,6 +376,16 @@ function DemoAccounts({ accounts, busy, onSignIn }: AuthLayoutProps['demo']) {
   )
 }
 
+/** A faint 44px ledger that fades out before the edges. Sits behind a `relative` parent's content. */
+export function LedgerGrid() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-size-[44px_44px] [mask-image:radial-gradient(ellipse_70%_65%_at_50%_45%,#000_25%,transparent_100%)]"
+    />
+  )
+}
+
 export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, demo }: AuthLayoutProps) {
   return (
     <MotionConfig reducedMotion="user">
@@ -384,11 +394,7 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
         <StoryPanel />
 
         <main className="relative flex min-w-0 flex-col items-center justify-center px-4 py-8 sm:px-8 sm:py-10 lg:border-l lg:py-5 lg:border-white/[0.06]">
-          {/* A faint 44px ledger that fades out before the edges. */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-size-[44px_44px] [mask-image:radial-gradient(ellipse_70%_65%_at_50%_45%,#000_25%,transparent_100%)]"
-          />
+          <LedgerGrid />
           <Brand className="relative mb-8 lg:hidden" />
 
           <div className="relative w-full max-w-md">

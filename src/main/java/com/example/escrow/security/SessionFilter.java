@@ -68,6 +68,13 @@ public class SessionFilter extends OncePerRequestFilter {
             return;
         }
 
+        // Otherwise someone could create contracts as the placeholder CLIENT and then become a FREELANCER
+        if (!path.startsWith("/api/auth/")
+                && Boolean.TRUE.equals(session.getAttribute(SessionConstants.NEEDS_ROLE_SELECTION))) {
+            writeError(response, HttpStatus.FORBIDDEN, "ROLE_SELECTION_REQUIRED", "Choose Client or Freelancer first");
+            return;
+        }
+
         filterChain.doFilter(request, response);
     }
 

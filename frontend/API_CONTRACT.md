@@ -137,11 +137,12 @@ Type names refer to §5.9. "Role" lists who the service allows; others get `403 
 | `POST /register` | `{ email, password (8–72), fullName (≤120), role: UserRole }` | `201 UserSummary` | Does **not** log in. `409 EMAIL_EXISTS`. |
 | `POST /login` | `{ email, password }` | `200 LoginResponse` + `Set-Cookie: ESCROW_SESSION` + header `X-CSRF-Token` | `401 INVALID_CREDENTIALS`. Rotates session. |
 | `POST /logout` | none | `200 { "status": "logged_out" }` | Needs CSRF if signed in. Idempotent. |
+| `POST /onboarding/role` | `{ role: "CLIENT" \| "FREELANCER" }` | `200 LoginResponse` | New Google accounts only, once. `400 INVALID_ROLE`, `409 ROLE_ALREADY_SELECTED`. Until then every non-auth endpoint answers `403 ROLE_SELECTION_REQUIRED`. |
 | `GET /me` | – | `200 LoginResponse` (includes current `csrfToken`) | `401` when signed out. Use on app boot. |
 
 ```ts
 UserSummary   = { id: number; email: string; fullName: string; role: UserRole }
-LoginResponse = UserSummary & { csrfToken: string }
+LoginResponse = UserSummary & { csrfToken: string, needsRoleSelection: boolean }
 ```
 
 ### 5.2 Contracts: `/api/contracts`

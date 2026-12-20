@@ -51,7 +51,15 @@ public class AuthController {
         }
     }
 
-    public record LoginResponse(Long id, String email, String fullName, UserRole role, String csrfToken) {
+    public record LoginResponse(Long id, String email, String fullName, UserRole role, String csrfToken,
+                                boolean needsRoleSelection) {
+        static LoginResponse from(User user, String csrfToken) {
+            return new LoginResponse(user.getId(), user.getEmail(), user.getFullName(), user.getRole(), csrfToken,
+                    user.isNeedsRoleSelection());
+        }
+    }
+
+    public record RoleRequest(String role) {
     }
 
     @PostMapping("/register")
@@ -69,8 +77,17 @@ public class AuthController {
         String csrfToken = UserSession.start(request, user);
         response.setHeader(SessionConstants.CSRF_HEADER, csrfToken);
 
-        return ResponseEntity.ok(new LoginResponse(
-                user.getId(), user.getEmail(), user.getFullName(), user.getRole(), csrfToken));
+        return ResponseEntity.ok(LoginResponse.from(user, csrfToken));
+    }
+
+    /** Works once, for a new Google account. {@code SessionFilter} has already checked the session and CSRF token. */
+    @PostMapping("/onboarding/role")
+    public ResponseEntity<LoginResponse> chooseRole(@RequestBody RoleRequest req, HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        User user = authService.chooseRole((Long) session.getAttribute(SessionConstants.USER_ID), req.role());
+        UserSession.refreshRole(user);
+        return ResponseEntity.ok(LoginResponse.from(
+                user, (String) session.getAttribute(SessionConstants.CSRF_TOKEN)));
     }
 
     @PostMapping("/logout")
@@ -93,6 +110,7 @@ public class AuthController {
                 (String) session.getAttribute(SessionConstants.USER_EMAIL),
                 (String) session.getAttribute(SessionConstants.USER_NAME),
                 UserRole.valueOf((String) session.getAttribute(SessionConstants.USER_ROLE)),
-                (String) session.getAttribute(SessionConstants.CSRF_TOKEN)));
+                (String) session.getAttribute(SessionConstants.CSRF_TOKEN),
+                Boolean.TRUE.equals(session.getAttribute(SessionConstants.NEEDS_ROLE_SELECTION))));
     }
 }

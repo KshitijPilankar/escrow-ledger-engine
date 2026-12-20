@@ -36,6 +36,8 @@ export interface UserSummary {
 
 export interface SessionUser extends UserSummary {
   csrfToken: string
+  /** True for a new Google account until its owner picks Client or Freelancer. */
+  needsRoleSelection: boolean
 }
 
 export interface ContractSummary {
@@ -333,7 +335,11 @@ function setSessionUser(user: SessionUser | null): void {
   } catch {
     /* storage can be blocked */
   }
-  const changed = currentUser?.id !== user?.id || currentUser?.csrfToken !== user?.csrfToken
+  const changed =
+    currentUser?.id !== user?.id ||
+    currentUser?.csrfToken !== user?.csrfToken ||
+    currentUser?.role !== user?.role ||
+    currentUser?.needsRoleSelection !== user?.needsRoleSelection
   currentUser = user
   if (user) nameBook.setSelf(user.id, user.fullName)
   else nameBook.clear()
@@ -524,6 +530,12 @@ export const api = {
       session.publish(null)
     },
     me: refreshSession,
+    /** One time only, for a new Google account. */
+    async chooseRole(role: 'CLIENT' | 'FREELANCER'): Promise<SessionUser> {
+      const user = await request<SessionUser>('/api/auth/onboarding/role', { method: 'POST', body: { role }, idempotent: false })
+      setSessionUser(user)
+      return user
+    },
   },
 
   contracts: {
