@@ -12,6 +12,7 @@ import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { roleLabel, type UserRole } from '@/lib/api'
 import type { DevAccount } from '@/lib/dev'
+import { GOOGLE_SIGN_IN_URL } from '@/lib/google-auth'
 import { initials } from '@/lib/domain'
 
 // The sign-in and create-account screen. One milestone's money, followed from funding to payout, fills the left
@@ -36,6 +37,12 @@ export interface AuthLayoutProps {
   busy: boolean
   error: string
   fieldErrors: Partial<Record<keyof AuthValues, string>>
+  google: {
+    /** Google was the last sign-in method used in this browser. */
+    lastUsed: boolean
+    /** Runs on click, just before the browser leaves for Google. */
+    onLeave: () => void
+  }
   demo: {
     /** Empty unless the server runs the dev profile. */
     accounts: readonly DevAccount[]
@@ -129,6 +136,42 @@ function PasswordField({ value, onChange, mode, invalid }: { value: string; onCh
         </AnimatePresence>
       </button>
     </div>
+  )
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden>
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z" />
+      <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84Z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.96 10.96 0 0 0 12 1 11 11 0 0 0 2.18 7.06L5.84 9.9C6.71 7.31 9.14 5.38 12 5.38Z" />
+    </svg>
+  )
+}
+
+function GoogleSignIn({ lastUsed, onLeave }: AuthLayoutProps['google']) {
+  return (
+    <>
+      <a
+        href={GOOGLE_SIGN_IN_URL}
+        onClick={onLeave}
+        className="relative mt-4 flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-white/[0.1] bg-white/[0.04] text-sm font-medium text-zinc-100 transition-colors outline-none hover:bg-white/[0.08] focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <GoogleMark />
+        Continue with Google
+        {lastUsed && (
+          <span className="absolute right-2.5 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 text-[10px] leading-4 font-medium tracking-wide text-zinc-400 uppercase">
+            Last used
+          </span>
+        )}
+      </a>
+      <div className="mt-4 flex items-center gap-3 text-xs text-zinc-400">
+        <span aria-hidden className="h-px flex-1 bg-white/[0.08]" />
+        or
+        <span aria-hidden className="h-px flex-1 bg-white/[0.08]" />
+      </div>
+    </>
   )
 }
 
@@ -298,7 +341,7 @@ function DemoAccounts({ accounts, busy, onSignIn }: AuthLayoutProps['demo']) {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.25 }}
       aria-labelledby="demo-accounts-title"
-      className="mt-4 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101015]"
+      className="mt-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101015]"
     >
       <div className="flex h-9 items-center justify-between border-b border-white/[0.06] px-3">
         <h2 id="demo-accounts-title" className="font-sans text-xs font-medium text-zinc-300">
@@ -333,14 +376,14 @@ function DemoAccounts({ accounts, busy, onSignIn }: AuthLayoutProps['demo']) {
   )
 }
 
-export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, demo }: AuthLayoutProps) {
+export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, demo }: AuthLayoutProps) {
   return (
     <MotionConfig reducedMotion="user">
       {/* Always dark, whatever the workspace preference: both halves share one obsidian base. */}
       <div className="dark grid min-h-svh bg-[#0B0B0F] text-foreground [color-scheme:dark] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <StoryPanel />
 
-        <main className="relative flex min-w-0 flex-col items-center justify-center px-4 py-8 sm:px-8 sm:py-10 lg:border-l lg:border-white/[0.06]">
+        <main className="relative flex min-w-0 flex-col items-center justify-center px-4 py-8 sm:px-8 sm:py-10 lg:border-l lg:py-5 lg:border-white/[0.06]">
           {/* A faint 44px ledger that fades out before the edges. */}
           <div
             aria-hidden
@@ -356,7 +399,7 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
               transition={SPRING}
               style={{ borderRadius: 16 }}
               onPointerMove={trackPointer}
-              className="group/spot relative border border-white/[0.08] bg-[#111116] p-6 sm:p-8"
+              className="group/spot relative border border-white/[0.08] bg-[#111116] p-6 sm:px-8 sm:py-7"
             >
               <Spotlight />
               <span aria-hidden className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-white/15 to-transparent" />
@@ -390,14 +433,16 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.18 }}
-                      className="mt-5 flex gap-2.5 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+                      className="mt-4 flex gap-2.5 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
                     >
                       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
                       <span>{error}</span>
                     </motion.div>
                   )}
 
-                  <form className="mt-6 space-y-4" onSubmit={onSubmit} noValidate>
+                  <GoogleSignIn {...google} />
+
+                  <form className="mt-3 space-y-3.5" onSubmit={onSubmit} noValidate>
                     {mode === 'register' && (
                       <div className="space-y-1.5">
                         <Label htmlFor="fullName">Full name</Label>
@@ -443,13 +488,17 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
                         <legend className="mb-2 text-sm font-medium">I want to</legend>
                         <RadioGroup value={values.role} onValueChange={(role) => onChange({ role: role as UserRole })} className="grid-cols-2">
                           <RadioCard value="CLIENT" aria-label="Client: hire and pay">
-                            <BriefcaseBusiness className="mb-2 size-5 text-primary" aria-hidden />
-                            <span className="block text-sm font-semibold">Hire &amp; pay</span>
+                            <span className="flex items-center gap-2 text-sm font-semibold">
+                              <BriefcaseBusiness className="size-4 text-primary" aria-hidden />
+                              Hire &amp; pay
+                            </span>
                             <span className="block text-xs text-muted-foreground">I’m a client</span>
                           </RadioCard>
                           <RadioCard value="FREELANCER" aria-label="Freelancer: do the work and get paid">
-                            <Laptop className="mb-2 size-5 text-primary" aria-hidden />
-                            <span className="block text-sm font-semibold">Get paid</span>
+                            <span className="flex items-center gap-2 text-sm font-semibold">
+                              <Laptop className="size-4 text-primary" aria-hidden />
+                              Get paid
+                            </span>
                             <span className="block text-xs text-muted-foreground">I’m a freelancer</span>
                           </RadioCard>
                         </RadioGroup>

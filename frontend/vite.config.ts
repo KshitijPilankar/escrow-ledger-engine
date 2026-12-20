@@ -26,6 +26,10 @@ export default defineConfig({
         target: BACKEND,
         changeOrigin: false,
       },
+      // Google sign-in: the start URL and the callback are Spring Security's. The host is kept, so register
+      // http://localhost:5173/login/oauth2/code/google with Google to use it through Vite.
+      '/oauth2': { target: BACKEND, changeOrigin: false },
+      '/login/oauth2': { target: BACKEND, changeOrigin: false },
     },
   },
   build: {

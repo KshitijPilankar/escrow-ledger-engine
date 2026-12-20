@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AuthLayout, type AuthLayoutProps, type AuthMode, type AuthValues } from '@/components/auth/AuthLayout'
 import { WorkspaceSkeleton } from '@/components/page-skeleton'
 import { api, isApiError, wasSignedIn } from '@/lib/api'
 import { DEV_ACCOUNTS, useDevMode, type DevAccount } from '@/lib/dev'
+import { lastAuthWasGoogle, leaveForGoogle, rememberAuthMethod } from '@/lib/google-auth'
 import { useSession } from '@/lib/session-context'
 import { useWorkspaceTheme } from '@/lib/theme'
 
@@ -21,7 +22,10 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
 
   const [values, setValues] = useState<AuthValues>({ fullName: '', email: '', password: '', role: 'CLIENT' })
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [params] = useSearchParams()
+  // The server sends a failed or cancelled Google sign-in back here with ?error=oauth.
+  const [error, setError] = useState(params.get('error') === 'oauth' ? 'Google sign-in didn’t finish. Try again.' : '')
+  const [googleLastUsed] = useState(lastAuthWasGoogle)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   // One-click demo sign-in renders only while the server runs the dev profile.
   const dev = useDevMode({ probe: true })
@@ -57,6 +61,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
     try {
       if (mode === 'register') await api.auth.register({ email, password, fullName, role })
       const me = await api.auth.login(email, password)
+      rememberAuthMethod('email')
       toast.success(mode === 'register' ? `Welcome, ${me.fullName.split(' ')[0]}. Your account is ready.` : `Welcome back, ${me.fullName.split(' ')[0]}.`)
       navigate(from, { replace: true })
     } catch (err) {
@@ -96,6 +101,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       busy={busy}
       error={error}
       fieldErrors={fieldErrors}
+      google={{ lastUsed: googleLastUsed, onLeave: () => leaveForGoogle(from) }}
       demo={{ accounts: dev ? DEV_ACCOUNTS : [], busy: demoBusy, onSignIn: (a) => void signInDemo(a) }}
     />
   )

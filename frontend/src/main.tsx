@@ -5,11 +5,13 @@ import { MotionConfig } from 'framer-motion'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { session } from '@/lib/api'
+import { resumeAfterGoogle } from '@/lib/google-auth'
 import { preloadCurrentPage } from '@/lib/pages'
 import { SessionProvider } from '@/lib/session-context'
 import App from './App'
 import './index.css'
 
+resumeAfterGoogle(import.meta.env.BASE_URL)
 session.start()
 preloadCurrentPage()
 

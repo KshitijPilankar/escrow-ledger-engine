@@ -3,6 +3,7 @@ package com.example.escrow.web;
 import com.example.escrow.domain.User;
 import com.example.escrow.domain.UserRole;
 import com.example.escrow.security.SessionConstants;
+import com.example.escrow.security.UserSession;
 import com.example.escrow.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,15 +21,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
-
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final AuthService authService;
 
@@ -69,20 +66,7 @@ public class AuthController {
                                                HttpServletResponse response) {
         User user = authService.authenticate(req.email(), req.password());
 
-        // Rotate session ID on login to prevent session fixation
-        HttpSession existing = request.getSession(false);
-        if (existing != null) {
-            existing.invalidate();
-        }
-        HttpSession session = request.getSession(true);
-
-        String csrfToken = generateCsrfToken();
-        session.setAttribute(SessionConstants.USER_ID, user.getId());
-        session.setAttribute(SessionConstants.USER_EMAIL, user.getEmail());
-        session.setAttribute(SessionConstants.USER_ROLE, user.getRole().name());
-        session.setAttribute(SessionConstants.USER_NAME, user.getFullName());
-        session.setAttribute(SessionConstants.CSRF_TOKEN, csrfToken);
-
+        String csrfToken = UserSession.start(request, user);
         response.setHeader(SessionConstants.CSRF_HEADER, csrfToken);
 
         return ResponseEntity.ok(new LoginResponse(
@@ -110,11 +94,5 @@ public class AuthController {
                 (String) session.getAttribute(SessionConstants.USER_NAME),
                 UserRole.valueOf((String) session.getAttribute(SessionConstants.USER_ROLE)),
                 (String) session.getAttribute(SessionConstants.CSRF_TOKEN)));
-    }
-
-    private String generateCsrfToken() {
-        byte[] bytes = new byte[32];
-        SECURE_RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }
