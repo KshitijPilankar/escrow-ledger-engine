@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react'
+
 /**
  * Marketing-site settings.
  *
@@ -18,3 +20,17 @@ export const SITE_NAV = [
 
 /** Mercury-measured motion: long, soft ease-out with no overshoot. */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const
+
+/** Pages that sit on one #0B0B0F ground from header to footer. The header never changes theme there. */
+export const DEEP_PAGES: ReadonlySet<string> = new Set(['/calculator'])
+
+/** For links to a section of the same page: they scroll there and leave the address alone. */
+export const scrollOnClick = (id: string) => (e: MouseEvent) => {
+  e.preventDefault()
+  scrollToSection(id)
+}
+
+export function scrollToSection(id: string) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+}

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calculator explainer</title>
+<!-- Open film.html?t=6 in a browser to inspect any moment. -->
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../frontend/public/fonts/inter-var.woff2') format('woff2');
+    font-weight: 100 900;
+  }
+
+  /* The film plays at about 440px wide, so nothing on the stage is set below 22px. */
+  :root {
+    --stage: #0B0B10;
+    --card: #14141D;
+    --ink: #FFFFFF;
+    --ink-2: #D4D4D8;
+    --ink-3: #A1A1AA;
+    --line: rgba(255, 255, 255, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--stage); }
+
+  #stage {
+    position: relative;
+    width: 960px;
+    height: 1200px;
+    overflow: hidden;
+    background: var(--stage);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    font-size: 24px;
+    line-height: 32px;
+    letter-spacing: -0.012em;
+    white-space: nowrap;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Studio light: one indigo key from the top centre, with a faint neutral spill at its source. */
+  #light {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(560px 360px at 50% -40px, rgba(255, 255, 255, 0.03), transparent 100%),
+      radial-gradient(900px 1040px at 50% 0, rgba(99, 102, 241, 0.07), rgba(99, 102, 241, 0.042) 48%, transparent 100%);
+  }
+  /* Fixed-seed grain: keeps the dark gradients from banding once the video is compressed. */
+  #grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.035;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  #camera { position: absolute; inset: 0; transform-origin: 0 0; }
+
+  svg { display: block; flex: none; }
+  .abs { position: absolute; }
+  .center { position: absolute; left: 0; width: 820px; text-align: center; }
+  .muted { color: var(--ink-3); }
+  .num { font-variant-numeric: tabular-nums; }
+  .hero { font-weight: 600; letter-spacing: -0.035em; line-height: 96px; font-variant-numeric: tabular-nums; }
+
+  /* Status pill: 56px above the card. Pill and card are centred on the stage as one group. */
+  #pill {
+    position: absolute;
+    top: 242px;
+    height: 60px;
+    border-radius: 30px;
+    background: #1B1B27;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), 0 16px 32px -16px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+  }
+  #pill .dot { position: absolute; left: 26px; top: 24px; width: 12px; height: 12px; border-radius: 6px; }
+  #pill .label { position: absolute; left: 51px; top: 0; line-height: 60px; font-size: 24px; font-weight: 500; color: #E4E4E7; font-variant-numeric: tabular-nums; }
+
+  .card {
+    position: absolute;
+    left: 70px;
+    top: 358px;
+    width: 820px;
+    height: 600px;
+    border-radius: 28px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.022), transparent 45%), var(--card);
+    box-shadow: 0 70px 110px -50px rgba(0, 0, 0, 0.9), 0 24px 44px -24px rgba(0, 0, 0, 0.6);
+  }
+  /* 1px rim, brightest where the overhead light catches the top edge */
+  .card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background:
+      radial-gradient(420px 60px at 50% 0, rgba(255, 255, 255, 0.34), transparent 100%),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.055) 40px);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  .hairline { position: absolute; left: 52px; width: 716px; height: 1px; background: var(--line); }
+
+  /* hairline tile: milestone previews and the two balance nodes */
+  .tile { position: absolute; border-radius: 18px; background: rgba(255, 255, 255, 0.016); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+  .meter { position: absolute; left: 24px; right: 24px; bottom: 28px; height: 6px; border-radius: 3px; background: #272735; }
+  .meter i { display: block; height: 6px; border-radius: 3px; }
+
+  /* budget slider */
+  .track { position: absolute; left: 52px; width: 716px; height: 12px; border-radius: 6px; background: #272735; }
+  .fill { height: 12px; border-radius: 6px; background: #6366F1; }
+  .thumb { position: absolute; left: 0; top: 0; width: 44px; height: 44px; }
+  .thumb i { position: absolute; inset: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.4), 0 8px 18px rgba(0, 0, 0, 0.5); }
+  .thumb .glow { inset: -58px; background: radial-gradient(closest-side, rgba(99, 102, 241, 0.62), rgba(99, 102, 241, 0.2) 52%, transparent); box-shadow: none; }
+
+  /* split card */
+  .balanced { position: absolute; right: 52px; top: 60px; display: flex; align-items: center; gap: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .balanced i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 14px; background: #10B981; }
+  .bar { position: absolute; left: 52px; width: 716px; border-radius: 12px; overflow: hidden; }
+  .bar i { position: absolute; top: 0; bottom: 0; }
+  .handle { position: absolute; left: 0; width: 8px; height: 64px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 4px #15151E, 0 8px 16px rgba(0, 0, 0, 0.5); }
+  .handle i { position: absolute; inset: -44px -60px; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.2), rgba(165, 180, 252, 0.08) 55%, transparent); }
+
+  /* schedule rows, shared by the split and funding cards */
+  .line { position: absolute; left: 52px; width: 716px; }
+  .line > * { position: absolute; top: 0; line-height: inherit; }
+  .name { left: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+  .share { right: 238px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .sum { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+  /* funding card */
+  .beam { position: absolute; height: 80px; overflow: hidden; }
+  .wire { position: absolute; left: 0; top: 39px; width: 100%; height: 2px; background: rgba(255, 255, 255, 0.14); }
+  .wire.lit { background: #6366F1; }
+  .comet { position: absolute; left: 0; top: 10px; width: 100px; height: 60px; background: radial-gradient(30px 30px at 70px 30px, #fff 12%, #A5B4FC 24%, rgba(99, 102, 241, 0.5) 34%, transparent 100%), linear-gradient(to right, transparent, #818CF8) 0 27px / 70px 6px no-repeat; }
+  .spot { position: absolute; left: 28px; width: 764px; border-radius: 18px; background: rgba(99, 102, 241, 0.13); box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.28); }
+  .line > .action { right: 0; top: 31px; width: 148px; height: 52px; border-radius: 14px; line-height: 52px; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .action svg { position: absolute; left: 18px; top: 13px; overflow: visible; }
+  .action span { position: absolute; left: 50px; top: 0; }
+  .action.off { color: var(--ink-3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); opacity: 0.6; }
+
+  /* savings race */
+  .lane { left: 52px; width: 716px; height: 36px; border-radius: 10px; background: #1E1E29; }
+  .cut { border-radius: 0 10px 10px 0; background: repeating-linear-gradient(115deg, rgba(240, 166, 178, 0.42) 0 3px, rgba(168, 92, 108, 0.16) 3px 11px); }
+
+  /* cursor */
+  #cursor { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #cursor svg { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); overflow: visible; }
+  .ring { position: absolute; border-radius: 50%; border: 2px solid #fff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="camera"><div id="light"></div></div>
+  <div id="pill"><span class="dot"></span></div>
+  <div id="grain"></div>
+</div>
+<script src="../escrow-explainer/lib.js"></script>
+<script src="shots.js"></script>
+</body>
+</html>

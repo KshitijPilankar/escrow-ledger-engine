@@ -68,11 +68,12 @@ export function WorkspaceSkeleton({ path }: { path: string }) {
   )
 }
 
-/** Dark hero shape shared by the inner marketing pages. */
+/** Dark hero shape shared by the inner marketing pages. SiteLayout paints the ground behind it. */
 export function SitePageSkeleton() {
-  const bar = 'animate-pulse rounded-lg bg-white/8'
+  // Barely lighter than the ground and still: a page that arrives quickly must not flash.
+  const bar = 'rounded-lg border border-white/[0.05] bg-[#101015]'
   return (
-    <div className="min-h-svh bg-obsidian" data-nav-theme="dark" aria-busy role="status">
+    <div className="min-h-svh" data-nav-theme="dark" aria-busy role="status">
       <span className="sr-only">Loading</span>
       <div className="mx-auto max-w-[1320px] px-5 pt-40 sm:px-8" aria-hidden>
         <div className={cn(bar, 'h-4 w-32')} />

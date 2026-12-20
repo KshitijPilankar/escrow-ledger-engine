@@ -7,7 +7,7 @@ import { Brand } from '@/components/brand'
 import { SitePageSkeleton } from '@/components/page-skeleton'
 import { wasSignedIn } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
-import { SITE_NAV } from './site-config'
+import { DEEP_PAGES, SITE_NAV, scrollToSection } from './site-config'
 
 type NavTheme = 'dark' | 'light'
 
@@ -22,13 +22,15 @@ function useNavTheme(): { theme: NavTheme; scrolled: boolean } {
   const location = useLocation()
   const [state, setState] = useState<{ theme: NavTheme; scrolled: boolean }>({ theme: 'dark', scrolled: false })
 
+  const deep = DEEP_PAGES.has(location.pathname)
+
   useLayoutEffect(() => {
     let frame = 0
     const sample = () => {
       frame = 0
       const y = HEADER_H / 2
       let theme: NavTheme = 'dark'
-      for (const el of document.querySelectorAll<HTMLElement>('[data-nav-theme]')) {
+      if (!deep) for (const el of document.querySelectorAll<HTMLElement>('[data-nav-theme]')) {
         const r = el.getBoundingClientRect()
         if (r.top <= y && r.bottom > y) theme = (el.dataset.navTheme as NavTheme) ?? 'dark'
       }
@@ -46,7 +48,7 @@ function useNavTheme(): { theme: NavTheme; scrolled: boolean } {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
     }
-  }, [location.pathname])
+  }, [location.pathname, deep])
 
   return state
 }
@@ -67,7 +69,7 @@ function SiteHeader() {
       className={cn(
         'sticky top-0 z-40 transition-[background-color,box-shadow] duration-200',
         dark ? 'text-mist' : 'text-ink',
-        scrolled && (dark ? 'bg-[#0B0B0F]/95 shadow-[0_1px_0_rgba(237,237,243,0.06)]' : 'bg-alabaster/95 shadow-[0_1px_0_rgba(42,41,36,0.08)]'),
+        scrolled && (dark ? 'bg-[#0B0B0F] shadow-[0_1px_0_rgba(237,237,243,0.06)]' : 'bg-alabaster/95 shadow-[0_1px_0_rgba(42,41,36,0.08)]'),
       )}
       style={{ height: HEADER_H }}
     >
@@ -80,9 +82,9 @@ function SiteHeader() {
               to={n.to}
               className={({ isActive }) =>
                 cn(
-                  'relative rounded-full px-4 py-2 text-[14px] font-[420] transition-[background-color,opacity] outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'relative rounded-full px-4 py-2 text-[14px] transition-[background-color,opacity] outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                   dark ? 'hover:bg-white/8' : 'hover:bg-ink/5',
-                  isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100',
+                  isActive ? cn('font-medium', dark && 'text-white') : 'font-[420] opacity-80 hover:opacity-100',
                 )
               }
             >
@@ -249,9 +251,9 @@ const FOOTER_COLS: { title: string; links: { label: string; to: string }[] }[] =
   },
 ]
 
-function SiteFooter() {
+function SiteFooter({ deep }: { deep: boolean }) {
   return (
-    <footer data-nav-theme="dark" className="relative overflow-hidden bg-obsidian text-mist">
+    <footer data-nav-theme="dark" className={cn('relative overflow-hidden text-mist', deep ? 'border-t border-white/[0.07] bg-[#0B0B0F]' : 'bg-obsidian')}>
       <div className="mx-auto max-w-[1320px] px-5 pt-20 pb-10 sm:px-8">
         <div className="grid gap-10 lg:gap-12 lg:grid-cols-[1.3fr_repeat(4,1fr)]">
           <div>
@@ -291,8 +293,15 @@ function ScrollManager() {
   // Before paint: the new page must never show for a frame at the old page's scroll position.
   useLayoutEffect(() => {
     if (hash) {
-      const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
-      return () => window.clearTimeout(t)
+      const id = hash.slice(1)
+      // On a first load the page is still on its way: wait for the section, for up to 8 s.
+      let tries = 100
+      const t = window.setInterval(() => {
+        const found = document.getElementById(id) !== null
+        if (found) scrollToSection(id)
+        if (found || --tries === 0) window.clearInterval(t)
+      }, 80)
+      return () => window.clearInterval(t)
     }
     window.scrollTo({ top: 0 })
   }, [pathname, hash])
@@ -300,8 +309,9 @@ function ScrollManager() {
 }
 
 export default function SiteLayout() {
+  const deep = DEEP_PAGES.has(useLocation().pathname)
   return (
-    <div className="min-h-svh bg-obsidian">
+    <div className={cn('min-h-svh', deep ? 'bg-[#0B0B0F]' : 'bg-obsidian')}>
       <ScrollManager />
       <SiteHeader />
       {/* The header floats over each page's dark hero. */}
@@ -311,7 +321,7 @@ export default function SiteLayout() {
           <Outlet />
         </Suspense>
       </main>
-      <SiteFooter />
+      <SiteFooter deep={deep} />
     </div>
   )
 }
