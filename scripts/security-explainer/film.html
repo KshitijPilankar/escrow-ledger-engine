@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Security explainer</title>
+<!-- Open film.html?t=6 in a browser to inspect any moment. -->
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../frontend/public/fonts/inter-var.woff2') format('woff2');
+    font-weight: 100 900;
+  }
+
+  /* The film plays at about 540px wide, so nothing on the stage is set below 20px. */
+  :root {
+    --stage: #0B0B10;
+    --card: #14141D;
+    --ink: #FFFFFF;
+    --ink-2: #D4D4D8;
+    --ink-3: #A1A1AA;
+    --line: rgba(255, 255, 255, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--stage); }
+
+  #stage {
+    position: relative;
+    width: 960px;
+    height: 720px;
+    overflow: hidden;
+    background: var(--stage);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    font-size: 22px;
+    line-height: 30px;
+    letter-spacing: -0.012em;
+    white-space: nowrap;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Studio light: one 7% indigo key from the top centre, with a faint neutral spill at its source. */
+  #light {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(520px 260px at 50% -40px, rgba(255, 255, 255, 0.03), transparent 100%),
+      radial-gradient(820px 640px at 50% 0, rgba(99, 102, 241, 0.07), rgba(99, 102, 241, 0.04) 48%, transparent 100%);
+  }
+  /* Fixed-seed grain: keeps the dark gradients from banding once the video is compressed. */
+  #grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.035;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  #camera { position: absolute; inset: 0; transform-origin: 0 0; }
+
+  svg { display: block; flex: none; }
+  .abs { position: absolute; }
+  .center { position: absolute; left: 0; width: 840px; text-align: center; }
+  .muted { color: var(--ink-3); }
+  .soft { color: var(--ink-2); }
+  .num { font-variant-numeric: tabular-nums; }
+  .hero { font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+  .title { font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; }
+  .stat { font-size: 44px; line-height: 52px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row.end { justify-content: flex-end; }
+  .row.mid { justify-content: center; }
+
+  /* Status pill: 40px above the card. Pill and card are centred on the stage as one group. */
+  #pill {
+    position: absolute;
+    top: 64px;
+    height: 52px;
+    border-radius: 26px;
+    background: #1B1B27;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), 0 16px 32px -16px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+  }
+  #pill .dot { position: absolute; left: 22px; top: 21px; width: 10px; height: 10px; border-radius: 5px; }
+  #pill .label { position: absolute; left: 42px; top: 0; line-height: 52px; font-size: 22px; font-weight: 500; color: #E4E4E7; }
+
+  .card {
+    position: absolute;
+    left: 60px;
+    top: 156px;
+    width: 840px;
+    height: 500px;
+    border-radius: 24px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.022), transparent 45%), var(--card);
+    box-shadow: 0 60px 100px -46px rgba(0, 0, 0, 0.9), 0 22px 40px -22px rgba(0, 0, 0, 0.6);
+  }
+  /* 1px rim, brightest where the overhead light catches the top edge */
+  .card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background:
+      radial-gradient(420px 56px at 50% 0, rgba(255, 255, 255, 0.34), transparent 100%),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.055) 36px);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  .hairline { position: absolute; left: 48px; width: 744px; height: 1px; background: var(--line); }
+  .tile { position: absolute; border-radius: 18px; background: rgba(255, 255, 255, 0.016); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+
+  /* round check mark used by every resolved status */
+  .ok { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 12px; background: #10B981; }
+  .ring { position: absolute; border-radius: 50%; border: 2px solid; }
+
+  /* beat 1: requests racing a gate */
+  .track { position: absolute; height: 2px; background: rgba(255, 255, 255, 0.055); border-radius: 1px; }
+  .pkt { position: absolute; left: -30px; width: 30px; height: 8px; border-radius: 4px; transform-origin: 100% 50%;
+         background: linear-gradient(to right, rgba(129, 140, 248, 0), #818CF8 55%, #E0E7FF); }
+  .pkt.win { background: linear-gradient(to right, rgba(52, 211, 153, 0), #34D399 55%, #ECFDF5); }
+  .spark { position: absolute; width: 3px; height: 20px; border-radius: 2px; background: #F0A6B2; }
+  .gate { position: absolute; width: 6px; border-radius: 3px; }
+  .gglow { position: absolute; background: radial-gradient(closest-side, rgba(165, 180, 252, 0.34), rgba(99, 102, 241, 0.1) 55%, transparent); }
+  .paidglow { position: absolute; background: radial-gradient(closest-side, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0.06) 60%, transparent); }
+
+  /* beat 2: paired entry */
+  .beam { position: absolute; height: 40px; overflow: hidden; }
+  .wire { position: absolute; left: 0; top: 19px; height: 2px; }
+  .comet { position: absolute; left: 0; top: 0; width: 90px; height: 40px;
+           background: radial-gradient(16px 16px at 70px 20px, #fff 14%, #A7F3D0 30%, rgba(52, 211, 153, 0.45) 46%, transparent 100%),
+                       linear-gradient(to right, transparent, #818CF8 55%, #34D399) 0 17px / 70px 6px no-repeat; }
+  .fill { position: absolute; height: 12px; border-radius: 6px; }
+  .knob { position: absolute; width: 22px; height: 22px; border-radius: 11px; }
+
+  /* beat 3: two attempts at one vault */
+  .packet { position: absolute; left: 0; width: 0; height: 0; }
+  .packet .dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 7px; }
+  .packet .tag { position: absolute; right: -7px; top: -42px; color: #C7D2FE; font-variant-numeric: tabular-nums; }
+  .packet .rtag { position: absolute; left: -7px; top: 12px; color: #6EE7B7; font-variant-numeric: tabular-nums; }
+
+  /* beat 4: audit trail */
+  .spot { position: absolute; border-radius: 18px; overflow: hidden; }
+  .sweep { position: absolute; left: 0; top: 0; width: 160px; height: 100%;
+           background: linear-gradient(to right, rgba(16, 185, 129, 0), rgba(16, 185, 129, 0.14) 78%, rgba(52, 211, 153, 0.42) 98.4%, #D1FAE5 98.8%); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="camera"><div id="light"></div></div>
+  <div id="pill"><span class="dot"></span></div>
+  <div id="grain"></div>
+</div>
+<script src="../escrow-explainer/lib.js"></script>
+<script src="shots.js"></script>
+</body>
+</html>

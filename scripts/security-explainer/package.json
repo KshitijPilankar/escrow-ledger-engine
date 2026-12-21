@@ -1,0 +1,11 @@
+{
+  "name": "security-explainer",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic code-to-video renderer for the /app/security hero film (960x720, 19 s loop). Uses Chrome, puppeteer-core and lib.js from ../escrow-explainer, so run npm ci there first.",
+  "scripts": {
+    "still": "node still.mjs",
+    "check": "node check.mjs",
+    "render": "node render.mjs"
+  }
+}

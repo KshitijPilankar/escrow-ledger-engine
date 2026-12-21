@@ -22,7 +22,7 @@ export const SITE_NAV = [
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const
 
 /** Pages that sit on one #0B0B0F ground from header to footer. The header never changes theme there. */
-export const DEEP_PAGES: ReadonlySet<string> = new Set(['/how-it-works', '/calculator'])
+export const DEEP_PAGES: ReadonlySet<string> = new Set(['/how-it-works', '/calculator', '/security'])
 
 /** For links to a section of the same page: they scroll there and leave the address alone. */
 export const scrollOnClick = (id: string) => (e: MouseEvent) => {
