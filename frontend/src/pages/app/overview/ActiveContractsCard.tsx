@@ -1,21 +1,23 @@
 /*
  * ActiveContractsCard: up to four live contracts as mini-cards, disputes and contracts waiting on you first.
- * Each card: title + other party, a segmented arc of where the contract's money is, and what happens next.
+ * Each card: title + other party and a segmented arc of where the contract's money is. Milestone-level status
+ * notes stay on the contract itself: a fixed line here contradicts whichever arc segment is hovered.
  *
  * Cards sit two across from md up; an odd last card (or a lone contract) spans the row with arc and
- * breakdown side by side. Header, arc and footer share subgrid rows, so neighbours line up even when one
- * title wraps or one breakdown is longer. The title button stretches over the card; only the arc and the
- * breakdown rows sit above it. The search field appears only when there are more than four live contracts.
+ * breakdown side by side. Header and arc share subgrid rows, so neighbours line up even when one title
+ * wraps or one breakdown is longer. The title button stretches over the card; only the arc, the breakdown
+ * rows and the ↗ button sit above it. The search field appears only when there are more than four live contracts.
  */
 import { useState } from 'react'
 import { ArrowUpRight, Search } from 'lucide-react'
 import { cn } from 'cn'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ContractDetail, SessionUser } from '@/lib/api'
 import type { WorkspaceData } from '@/lib/workspace'
 import type { AttentionItem } from '../attention'
 import { ContractArcGauge } from './ContractArcGauge'
 import { contractLine, counterparty, useActiveContracts, useOpenContract } from './model'
-import { QuietLink, RULE, SectionTitle, STROKE, SURFACE } from './parts'
+import { QuietLink, SectionTitle, STROKE, SURFACE } from './parts'
 
 const SHOWN = 4
 
@@ -27,8 +29,8 @@ function ContractCard({ c, user, wide }: { c: ContractDetail; user: SessionUser;
     <li
       className={cn(
         SURFACE,
-        'group relative flex min-w-0 flex-col p-5 transition-colors duration-150 ease-out hover:border-slate-900/[0.16] dark:hover:border-white/[0.16]',
-        wide ? 'md:col-span-2' : 'md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-0',
+        'group relative flex min-w-0 flex-col p-5 pb-6 transition-colors duration-150 ease-out hover:border-slate-900/[0.16] dark:hover:border-white/[0.16]',
+        wide ? 'md:col-span-2' : 'md:row-span-2 md:grid md:grid-rows-subgrid md:gap-y-0',
       )}
     >
       <div className="flex items-start justify-between gap-x-4">
@@ -44,20 +46,23 @@ function ContractCard({ c, user, wide }: { c: ContractDetail; user: SessionUser;
           </h3>
           <p className="mt-0.5 text-[13px] text-muted-foreground">{line.who}</p>
         </div>
-        <ArrowUpRight
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-150 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground motion-reduce:transition-none"
-          strokeWidth={STROKE}
-          aria-hidden
-        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => open(c.id)}
+              aria-label={`Open contract details: ${c.title}`}
+              className="relative z-10 -mt-1.5 -mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors duration-150 ease-out outline-none group-hover:text-foreground hover:bg-slate-900/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60 dark:hover:bg-white/[0.08]"
+            >
+              <ArrowUpRight className="size-4" strokeWidth={STROKE} aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Open contract details</TooltipContent>
+        </Tooltip>
       </div>
 
       {/* Above the stretched title button, but only its interactive parts take the pointer. */}
       <ContractArcGauge slices={line.slices} caption={line.progress} onSelect={() => open(c.id)} split={wide} className="pointer-events-none relative z-10 mt-5" />
-
-      <p className={cn('mt-3 border-t pt-3 text-[13px] leading-5 text-pretty', RULE, line.disputed ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
-        {line.focus.milestone && <>{line.focus.milestone}{'\u00a0'}· </>}
-        {line.focus.status}
-      </p>
     </li>
   )
 }

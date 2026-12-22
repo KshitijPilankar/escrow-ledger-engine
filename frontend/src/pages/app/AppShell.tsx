@@ -41,7 +41,7 @@ import { paletteFilter, paletteValue } from '@/lib/palette-filter'
 import { useSession } from '@/lib/session-context'
 import { useTheme, useWorkspaceTheme } from '@/lib/theme'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
-import { attentionItems } from './attention'
+import { attentionItems, upcomingEvents } from './attention'
 import { RolePicker } from './RolePicker'
 import { CTA, STROKE, TONE_DOT } from './shell-kit'
 import { ActionsProvider, useActions } from './workspace/actions'
@@ -195,6 +195,8 @@ function ThemeToggle() {
 }
 
 
+const chipDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
+
 /** What is waiting on the signed-in user, from the same list as Overview's "Needs your action". */
 function NotificationsBell({ user }: { user: SessionUser }) {
   const { data } = useWorkspace()
@@ -202,6 +204,11 @@ function NotificationsBell({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false)
   const items = useMemo(() => (data ? attentionItems(user, data.contracts) : []), [data, user])
   const label = items.length ? `Notifications, ${items.length} waiting on you` : 'Notifications'
+  // The next dated event that is not already listed above, so off-dashboard pages hear about it too.
+  const next = useMemo(() => {
+    const listed = new Set(items.map((it) => it.milestone?.id))
+    return data ? upcomingEvents(user, data.contracts).find((e) => e.at && !listed.has(e.milestoneId)) : undefined
+  }, [data, items, user])
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -247,6 +254,20 @@ function NotificationsBell({ user }: { user: SessionUser }) {
               </li>
             ))}
           </ul>
+        )}
+        {next?.at && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              navigate('/contracts', { state: { contractId: next.contractId, milestoneId: next.milestoneId, at: Date.now() } })
+            }}
+            className="flex w-full items-baseline gap-3 border-t px-4 py-2.5 text-left text-xs transition-colors outline-none hover:bg-muted focus-visible:bg-muted dark:hover:bg-white/[0.04] dark:focus-visible:bg-white/[0.04]"
+          >
+            <span className="shrink-0 font-medium">Upcoming</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">{next.title}</span>
+            <span className="shrink-0 text-muted-foreground tabular">{chipDate.format(next.at)}</span>
+          </button>
         )}
         <Link
           to="/contracts"

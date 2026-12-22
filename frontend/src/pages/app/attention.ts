@@ -2,7 +2,7 @@
  * "Needs your action": which milestones are waiting on the signed-in user, most urgent first.
  * View logic only; the server still decides whether each action is allowed.
  */
-import { formatCountdown, formatInrShort, formatWhen, type ContractDetail, type MilestoneResponse, type SessionUser } from '@/lib/api'
+import { firstName, formatCountdown, formatInrShort, formatWhen, type ContractDetail, type MilestoneResponse, type SessionUser } from '@/lib/api'
 import { canReclaimNow, isOverdue } from '@/lib/domain'
 
 export interface AttentionItem {
@@ -54,4 +54,49 @@ export function attentionItems(user: SessionUser, contracts: ContractDetail[]): 
     }
   }
   return out.sort((a, b) => a.urgency - b.urgency)
+}
+
+/* ================================================================ upcoming */
+
+export interface UpcomingEvent {
+  key: string
+  title: string
+  detail: string
+  /** The date the chip shows; null when nothing is scheduled (an unanswered invite). */
+  at: Date | null
+  contractId: number
+  milestoneId?: number
+}
+
+/**
+ * What is coming up on the signed-in client's or freelancer's own contracts, soonest first: deliveries in
+ * progress, scheduled auto-releases and funding due dates. Undated rows go last.
+ */
+export function upcomingEvents(user: SessionUser, contracts: ContractDetail[]): UpcomingEvent[] {
+  const out: UpcomingEvent[] = []
+  const now = Date.now()
+  for (const c of contracts) {
+    const isClient = user.role === 'CLIENT' && c.clientId === user.id
+    const isFreelancer = user.role === 'FREELANCER' && c.freelancerId === user.id
+    if (!isClient && !isFreelancer) continue
+    const client = firstName(c.clientName)
+    const freelancer = firstName(c.freelancerName)
+
+    if (isClient && c.status === 'DRAFT') out.push({ key: `acc-${c.id}`, title: c.title, detail: `Waiting for ${freelancer} to accept`, at: null, contractId: c.id })
+
+    for (const m of c.milestones) {
+      const amount = formatInrShort(m.amountPaise)
+      const base = { key: `m-${m.id}`, contractId: c.id, milestoneId: m.id }
+      const late = new Date(m.dueAt).getTime() < now
+      if (m.status === 'FUNDED') {
+        const who = isClient ? `${freelancer} ${late ? 'is overdue' : 'is working'}` : late ? 'Your delivery is overdue' : 'You deliver'
+        out.push({ ...base, title: m.title, detail: `${who} · ${amount}`, at: new Date(m.dueAt) })
+      } else if (m.status === 'SUBMITTED' && m.reviewDeadline) {
+        out.push({ ...base, title: `Auto-release · ${m.title}`, detail: `Scheduled · ${amount}`, at: new Date(m.reviewDeadline) })
+      } else if (m.status === 'PENDING_FUNDING' && c.status === 'ACTIVE') {
+        out.push({ ...base, title: m.title, detail: `${isClient ? 'You fund' : `${client} to fund`}${late ? ' · overdue' : ''} · ${amount}`, at: new Date(m.dueAt) })
+      }
+    }
+  }
+  return out.sort((a, b) => (a.at?.getTime() ?? Infinity) - (b.at?.getTime() ?? Infinity))
 }

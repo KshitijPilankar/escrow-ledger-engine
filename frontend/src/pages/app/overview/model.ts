@@ -6,14 +6,13 @@
  */
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { formatInrShort, formatRelative, type ContractDetail, type LedgerTxType, type MilestoneResponse, type MilestoneStatus, type SessionUser, type UserRole } from '@/lib/api'
+import { formatCountdown, formatInrShort, formatRelative, type ContractDetail, type LedgerTxType, type MilestoneResponse, type MilestoneStatus, type SessionUser, type UserRole } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { attentionItems, type AttentionItem } from '../attention'
 import { useCases, type Case } from '../cases'
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const first = (name: string) => name.split(' ')[0]
 
 /* ================================================================ data hook */
 
@@ -129,39 +128,13 @@ export function liveMilestones(c: ContractDetail): MilestoneResponse[] {
   return c.milestones.filter((m) => m.status !== 'CANCELLED').sort((a, b) => a.seq - b.seq)
 }
 
-/** Where one milestone stands, in plain words from the viewer's side: "Locked — waiting for your review". */
-export function plainStatus(m: MilestoneResponse, role: UserRole, c: ContractDetail): string {
-  const other = role === 'FREELANCER' ? first(c.clientName) : first(c.freelancerName)
-  switch (m.status) {
-    case 'PENDING_FUNDING':
-      return role === 'CLIENT' ? 'Awaiting funds — ready for you to fund' : `Awaiting funds — waiting on ${other}`
-    case 'FUNDED':
-      return role === 'FREELANCER' ? 'Locked — yours to deliver' : `Locked — ${other} is working on it`
-    case 'SUBMITTED':
-      return role === 'CLIENT' ? 'Locked — waiting for your review' : `Locked — in review with ${other}`
-    case 'DISPUTED':
-      return 'Disputed — in arbitration'
-    case 'RELEASED':
-      return role === 'FREELANCER' ? 'Released to you' : 'Released'
-    case 'REFUNDED':
-      return role === 'CLIENT' ? 'Refunded to you' : 'Refunded'
-    default:
-      return STATE[stateOf(m)].label
-  }
-}
-
 export interface ContractLine {
   who: string
   /** "1 of 4 released"; a draft says it is not accepted yet. */
   progress: string
   /** The contract's value by state, in display order; together they are 100 % of it. */
   slices: { state: MilestoneState; paise: number }[]
-  disputed: boolean
-  /** The milestone that decides what happens next: "Next: Logo and brand guidelines" + "Waiting for your review". */
-  focus: { milestone: string | null; status: string }
 }
-
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 /** Everything one Active contracts card says. */
 export function contractLine(c: ContractDetail, role: UserRole): ContractLine {
@@ -169,20 +142,7 @@ export function contractLine(c: ContractDetail, role: UserRole): ContractLine {
   const slices = STATE_ORDER.map((state) => ({ state, paise: ms.filter((m) => stateOf(m) === state).reduce((t, m) => t + m.amountPaise, 0) })).filter((s) => s.paise > 0)
   const count = ms.filter((m) => m.status === 'RELEASED').length
   const progress = c.status === 'DRAFT' ? 'Not accepted yet' : ms.length === 0 ? 'No milestones yet' : `${count} of ${ms.length} released`
-
-  let focus: ContractLine['focus'] = { milestone: null, status: 'Nothing left to do' }
-  const disputed = ms.find((m) => m.status === 'DISPUTED')
-  if (disputed) focus = { milestone: `Disputed: ${disputed.title}`, status: 'In arbitration' }
-  else if (c.status === 'DRAFT') focus = { milestone: null, status: role === 'FREELANCER' ? 'Accept the contract to start' : `Waiting for ${first(c.freelancerName)} to accept` }
-  else {
-    const m = ms.find((x) => x.status !== 'RELEASED' && x.status !== 'REFUNDED')
-    if (m) {
-      const plain = plainStatus(m, role, c)
-      focus = { milestone: `Next: ${m.title}`, status: cap(plain.split(' — ')[1] ?? plain) }
-    }
-  }
-
-  return { who: counterparty(c, role), progress, slices, disputed: !!disputed, focus }
+  return { who: counterparty(c, role), progress, slices }
 }
 
 export function counterparty(c: ContractDetail, role: UserRole): string {
@@ -216,14 +176,15 @@ export const kindOf = (it: AttentionItem): ActionKind => {
   return (['review', 'fund', 'reclaim', 'deliver', 'accept', 'dispute', 'wait', 'auto'].includes(k) ? k : 'other') as ActionKind
 }
 
-/** 2 px left accent: amber for disputes and problems, zinc for watch-only, indigo for money to move. */
-export function accentFor(it: AttentionItem): { bar: string; text: string } {
-  if (it.tone === 'warning') return { bar: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-400' }
-  if (it.tone === 'neutral') return { bar: 'bg-zinc-400 dark:bg-zinc-500', text: 'text-muted-foreground' }
-  return { bar: 'bg-indigo-500', text: 'text-indigo-600 dark:text-indigo-400' }
+/** The small category label on an action card: word and colour (amber for disputes and money at risk). */
+export function categoryFor(it: AttentionItem): { label: string; dot: string; text: string } {
+  const label = { review: 'Review', fund: 'Fund', reclaim: 'Reclaim', deliver: 'Deliver', accept: 'Invite', dispute: 'Dispute', wait: 'Dispute', auto: 'Auto-release', other: 'Action' }[kindOf(it)]
+  if (it.tone === 'warning') return { label, dot: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-400' }
+  if (it.tone === 'neutral') return { label, dot: 'bg-slate-400 dark:bg-zinc-500', text: 'text-slate-600 dark:text-zinc-400' }
+  return { label, dot: 'bg-indigo-500', text: 'text-indigo-600 dark:text-indigo-400' }
 }
 
-/** What happened, in words; the footer button carries the amount. */
+/** What happened, in words; the card's cue carries the amount. */
 export function titleFor(it: AttentionItem): string {
   const m = it.milestone?.title
   switch (kindOf(it)) {
@@ -246,71 +207,23 @@ export function titleFor(it: AttentionItem): string {
   }
 }
 
-/** The urgency line: "Auto-releases in 2 d 23 h", "Due in 3 days", "₹28,000 stays locked". */
+/** The quiet timing on the card's top row: "Auto-releases in 4d 20h", "Due next month", "₹28,000 held". */
 export function urgencyFor(it: AttentionItem): string {
   const m = it.milestone
   const kind = kindOf(it)
-  if ((kind === 'fund' || kind === 'deliver') && m) {
-    const when = formatRelative(m.dueAt)
-    return new Date(m.dueAt).getTime() >= Date.now() ? `Due ${when}` : `Was due ${when}`
-  }
-  if (kind === 'review' || kind === 'auto') return it.detail.endsWith(' left') ? `Auto-releases in ${it.detail.slice(0, -5)}` : it.detail
-  return it.detail
+  if (kind === 'accept') return `Invited ${formatRelative(it.contract.createdAt)}`
+  if (!m) return it.detail
+  if (kind === 'fund' || kind === 'deliver') return `${new Date(m.dueAt).getTime() >= Date.now() ? 'Due' : 'Was due'} ${formatRelative(m.dueAt)}`
+  if (kind === 'dispute' || kind === 'wait') return `${formatInrShort(m.amountPaise)} held`
+  if (kind === 'reclaim') return 'Past due'
+  const left = formatCountdown(m.reviewDeadline)
+  return left.endsWith(' left') ? `Auto-releases in ${left.slice(0, -5).replace(/(\d+) (d|h|min)/g, '$1$2')}` : 'Auto-releasing now'
 }
 
-/** The footer button: what happens and, when money moves, how much. */
-export function ctaLabel(it: AttentionItem, role: UserRole): string {
-  const amount = it.milestone ? formatInrShort(it.milestone.amountPaise) : ''
-  switch (kindOf(it)) {
-    case 'review':
-      return `Review & release ${amount}`
-    case 'fund':
-      return `Fund ${amount}`
-    case 'reclaim':
-      return `Reclaim ${amount}`
-    case 'deliver':
-      return it.milestone?.revisionCount ? 'Upload revised work' : 'Upload deliverable'
-    case 'accept':
-      return 'Review invite'
-    case 'dispute':
-      return role === 'ARBITRATOR' ? 'Decide dispute' : 'Open dispute'
-    case 'wait':
-      return 'Open dispute'
-    default:
-      return 'Open'
-  }
-}
-
-export interface WaitingRow {
-  key: string
-  text: string
-  meta: string
-  at: number
-  contractId: number
-}
-
-/** What the other side is doing right now. Client and freelancer only. */
-export function waitingOnOthers(user: SessionUser, data: WorkspaceData, limit = 4): WaitingRow[] {
-  const out: WaitingRow[] = []
-  for (const c of data.contracts) {
-    if (user.role === 'CLIENT' && c.clientId === user.id) {
-      if (c.status === 'DRAFT') out.push({ key: `acc-${c.id}`, text: `${first(c.freelancerName)} to accept ${c.title}`, meta: `Invited ${formatRelative(c.createdAt)}`, at: new Date(c.createdAt).getTime(), contractId: c.id })
-      for (const m of c.milestones) {
-        if (m.status !== 'FUNDED') continue
-        const due = new Date(m.dueAt).getTime()
-        out.push({ key: `w-${m.id}`, text: `${first(c.freelancerName)} is working on ${m.title}`, meta: `${due >= Date.now() ? 'Due' : 'Was due'} ${formatRelative(m.dueAt)}`, at: due, contractId: c.id })
-      }
-    }
-    if (user.role === 'FREELANCER' && c.freelancerId === user.id) {
-      for (const m of c.milestones) {
-        if (m.status === 'SUBMITTED' && m.reviewDeadline)
-          out.push({ key: `r-${m.id}`, text: `${first(c.clientName)} is reviewing ${m.title}`, meta: `Auto-releases ${formatRelative(m.reviewDeadline)}`, at: new Date(m.reviewDeadline).getTime(), contractId: c.id })
-        else if (m.status === 'PENDING_FUNDING' && c.status === 'ACTIVE')
-          out.push({ key: `f-${m.id}`, text: `${first(c.clientName)} to fund ${m.title}`, meta: `Due ${formatRelative(m.dueAt)}`, at: new Date(m.dueAt).getTime(), contractId: c.id })
-      }
-    }
-  }
-  return out.sort((a, b) => a.at - b.at).slice(0, limit)
+/** The card's right-hand cue: the money that would move, otherwise just "Open". */
+export function cueFor(it: AttentionItem): string {
+  const kind = kindOf(it)
+  return it.milestone && ['review', 'fund', 'reclaim', 'deliver'].includes(kind) ? formatInrShort(it.milestone.amountPaise) : 'Open'
 }
 
 /* ================================================================ ledger movements */
