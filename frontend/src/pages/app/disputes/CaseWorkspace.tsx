@@ -92,7 +92,7 @@ function Statements({ c }: { c: Case }) {
               <p className="mt-3 text-sm leading-relaxed text-pretty break-words whitespace-pre-line">{view.reason}</p>
             ) : (
               <p className="mt-3 text-sm leading-relaxed text-pretty text-muted-foreground">
-                {view.status === 'RESOLVED' ? 'No written response was submitted.' : `No written response yet. ${s.name.split(' ')[0]} can still respond before arbitration closes.`}
+                {view.status === 'RESOLVED' ? 'No written response was submitted.' : 'No written response yet.'}
               </p>
             )}
           </section>
