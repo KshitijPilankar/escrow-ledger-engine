@@ -76,10 +76,6 @@ function Detail({ entry }: { entry: Entry }) {
 
       <p className="mt-6 text-sm">{TX_LABEL[entry.type]}</p>
       <Rupees text={amount} className="mt-1 block text-[40px] leading-none" />
-      <p className="mt-3">
-        <StatusBadge type={entry.type} />
-      </p>
-
       <section aria-label="Double-entry breakdown" className={cn('mt-7 rounded-xl border', HAIR)}>
         <Leg side="Debit" account={entry.debit} amount={amount} />
         <div className={cn('relative border-t', HAIR)}>
@@ -104,14 +100,6 @@ function Detail({ entry }: { entry: Entry }) {
       </dl>
 
       <p className="mt-4 text-xs leading-relaxed text-pretty text-muted-foreground">Ledger entries are append-only: they cannot be edited or deleted.</p>
-
-      <Link
-        to="/contracts"
-        state={{ contractId: entry.contractId, milestoneId: entry.milestoneId }}
-        className="mt-5 inline-flex items-center gap-1 rounded-md text-sm text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        Open contract <ArrowRight className="size-3.5" strokeWidth={STROKE} aria-hidden />
-      </Link>
     </div>
   )
 }
@@ -134,6 +122,15 @@ export function EntryDrawer({ entry, open, onClose, returnFocus }: { entry: Entr
         <SheetTitle className="sr-only">Ledger entry</SheetTitle>
         <SheetDescription className="sr-only">{entry ? `${TX_LABEL[entry.type]}: ${entry.milestone}` : ''}</SheetDescription>
         <div className="min-h-0 flex-1 overflow-y-auto">{entry && <Detail key={entry.id} entry={entry} />}</div>
+        {entry && (
+          <div className={cn('border-t px-6 py-4 sm:px-8', HAIR)}>
+            <Button asChild variant="outline" className={cn(PRESS, 'h-10 w-full rounded-lg')}>
+              <Link to="/contracts" state={{ contractId: entry.contractId, milestoneId: entry.milestoneId }}>
+                Open contract <ArrowRight strokeWidth={STROKE} aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   )

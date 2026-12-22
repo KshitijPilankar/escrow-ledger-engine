@@ -9,6 +9,8 @@ import { ledgerRows, STATUS, type TxRow } from '../payments/model'
 
 export interface Entry extends Omit<TxRow, 'from' | 'to'> {
   contractId: number
+  debitId: number
+  creditId: number
   debit: string
   credit: string
   actor: string
@@ -45,9 +47,11 @@ export function ledgerEntries(ledger: LedgerViewRow[], accounts: AccountRow[], c
       ...row,
       contract: contracts.find((c) => c.id === r.contractId)?.title ?? (nameBook.contract(r.contractId) || 'A contract'),
       contractId: r.contractId,
+      debitId: r.debitAccountId,
+      creditId: r.creditAccountId,
       debit: legName(r, 'debit', byAccount, me),
       credit: legName(r, 'credit', byAccount, me),
-      actor: nameBook.user(r.actorId, 'Platform (auto)'),
+      actor: nameBook.person(r.actorId, 'Platform (auto)'),
     }
   })
 }
@@ -56,26 +60,43 @@ export function matches(e: Entry, q: string): boolean {
   return [e.reference ?? '', e.milestone, e.contract, e.debit, e.credit, e.actor, TX_LABEL[e.type], STATUS[e.type].word].some((s) => s.toLowerCase().includes(q))
 }
 
-const csvEscape = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+// A leading =, +, - or @ would be read as a formula by a spreadsheet, and titles are typed by people.
+const csvEscape = (raw: string) => {
+  const v = /^[=+\-@]/.test(raw) ? `'${raw}` : raw
+  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+}
 const pad = (n: number) => String(n).padStart(2, '0')
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-export function downloadLedgerCsv(entries: Entry[]) {
-  const header = ['Date', 'Reference', 'Type', 'Milestone', 'Contract', 'Debit account', 'Credit account', 'Amount (INR)']
-  const lines = entries.map((e) => {
-    const d = new Date(e.createdAt)
-    const amount = e.amountPaise % 100 === 0 ? String(e.amountPaise / 100) : (e.amountPaise / 100).toFixed(2)
-    return [`${isoDay(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`, e.reference ?? '', TX_LABEL[e.type], e.milestone, e.contract, e.debit, e.credit, amount].map(csvEscape).join(',')
-  })
+const csvStamp = (at: string) => {
+  const d = new Date(at)
+  return `${isoDay(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export function downloadCsv(name: string, header: string[], lines: string[][], note: string) {
   // BOM so spreadsheet apps read names as UTF-8.
-  const blob = new Blob(['\uFEFF' + [header.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob(['\uFEFF' + [header, ...lines].map((l) => l.map(csvEscape).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `milestone-escrow-journal-${isoDay(new Date())}.csv`
+  a.download = `milestone-escrow-${name}-${isoDay(new Date())}.csv`
   document.body.appendChild(a)
   a.click()
   a.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  toast.success('CSV downloaded', { description: `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` })
+  toast.success('CSV downloaded', { description: note })
 }
+
+export function downloadLedgerCsv(entries: Entry[]) {
+  downloadCsv(
+    'journal',
+    ['Date', 'Reference', 'Type', 'Milestone', 'Contract', 'Debit account', 'Credit account', 'Amount (INR)'],
+    entries.map((e) => {
+      const amount = e.amountPaise % 100 === 0 ? String(e.amountPaise / 100) : (e.amountPaise / 100).toFixed(2)
+      return [csvStamp(e.createdAt), e.reference ?? '', TX_LABEL[e.type], e.milestone, e.contract, e.debit, e.credit, amount]
+    }),
+    `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`,
+  )
+}
+
+export { csvStamp }

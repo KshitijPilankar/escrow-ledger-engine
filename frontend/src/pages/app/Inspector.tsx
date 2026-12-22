@@ -12,10 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, formatInrShort, nameBook, type AccountRow, type HealthStatus, type LedgerViewRow, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
-import { ActivityChart } from './ActivityChart'
 import { Accounts } from './ledger/Accounts'
 import { AuditTrail, useAuditFeed } from './ledger/AuditTrail'
-import { Entries } from './ledger/Entries'
+import { Entries, type PickedAccount } from './ledger/Entries'
 import { ledgerEntries, type Entry } from './ledger/model'
 import { DIVIDE, ErrorBanner, RULE, Rupees, SURFACE } from './overview/parts'
 import { CTA, PRESS } from './workspace/press'
@@ -82,6 +81,10 @@ export default function Inspector() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState<View>('entries')
+  const [account, setAccount] = useState<PickedAccount | null>(null)
+  // Bumped on every pick from Accounts, so Entries starts again with only that account applied.
+  const [picks, setPicks] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const holdsMoney = user.role !== 'ARBITRATOR'
   const isAdmin = user.role === 'ADMIN'
   const audit = useAuditFeed(holdsMoney)
@@ -110,7 +113,10 @@ export default function Inspector() {
   }, [load, holdsMoney])
 
   const verify = async () => {
-    const hl = await load()
+    setRefreshing(true)
+    // Held for half a second at least, so a fast read still shows that something happened.
+    const [hl] = await Promise.all([load(), audit.refresh(), new Promise((done) => window.setTimeout(done, 500))])
+    setRefreshing(false)
     if (hl === undefined) return
     if (!hl) toast.success('Ledger refreshed')
     else if (hl.healthy) toast.success('Books balanced', { description: 'No unbalanced transactions, no mismatched accounts.' })
@@ -170,14 +176,23 @@ export default function Inspector() {
             </TabsList>
             {/* Entries stay mounted so search and filter survive a look at another view. */}
             <TabsContent value="entries" forceMount className="data-[state=inactive]:hidden">
-              <Entries entries={entries} verify={{ admin: isAdmin, busy: loading, run: () => void verify() }} />
+              <Entries key={picks} entries={entries} account={account} onClearAccount={() => setAccount(null)} verify={{ admin: isAdmin, busy: refreshing || loading, run: () => void verify() }} />
             </TabsContent>
             <TabsContent value="accounts">
-              <Accounts accounts={accounts} user={user} />
+              <Accounts
+                accounts={accounts}
+                contracts={data?.contracts ?? []}
+                user={user}
+                busy={refreshing}
+                onOpen={(next) => {
+                  setAccount(next)
+                  setPicks((n) => n + 1)
+                  setView('entries')
+                }}
+              />
             </TabsContent>
-            <TabsContent value="audit" className="space-y-4">
-              <ActivityChart rows={audit.rows} />
-              <AuditTrail feed={audit} names={data} />
+            <TabsContent value="audit">
+              <AuditTrail feed={audit} names={data} busy={refreshing} />
             </TabsContent>
           </Tabs>
         </>

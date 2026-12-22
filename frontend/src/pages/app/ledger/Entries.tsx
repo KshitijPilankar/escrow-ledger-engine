@@ -3,7 +3,7 @@
  * so an amount sits in exactly one of the two money columns on each line. A row opens the drawer.
  */
 import { useRef, useState } from 'react'
-import { Download, RefreshCw, Search, ShieldCheck } from 'lucide-react'
+import { ChevronRight, Download, RefreshCw, Search, ShieldCheck, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { formatInrShort, type LedgerTxType } from '@/lib/api'
@@ -57,7 +57,24 @@ function Opener({ entry, onOpen, className }: { entry: Entry; onOpen: (e: Entry)
   )
 }
 
-export function Entries({ entries, verify }: { entries: Entry[]; verify: { admin: boolean; busy: boolean; run: () => void } }) {
+export interface PickedAccount {
+  id: number
+  label: string
+}
+
+const CHEVRON = 'pointer-events-none absolute top-1/2 right-1 size-4 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100'
+
+export function Entries({
+  entries,
+  verify,
+  account,
+  onClearAccount,
+}: {
+  entries: Entry[]
+  verify: { admin: boolean; busy: boolean; run: () => void }
+  account: PickedAccount | null
+  onClearAccount: () => void
+}) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
   const [limit, setLimit] = useState(PAGE)
@@ -69,14 +86,17 @@ export function Entries({ entries, verify }: { entries: Entry[]; verify: { admin
   const options = [{ id: 'ALL' as Filter, label: 'All' }, ...present.map((t) => ({ id: t as Filter, label: STATUS[t].word }))]
   const active: Filter = present.some((t) => t === filter) ? filter : 'ALL'
   const q = query.trim().toLowerCase()
-  const filtered = entries.filter((e) => (active === 'ALL' || e.type === active) && (!q || matches(e, q)))
+  const filtered = entries.filter(
+    (e) => (!account || e.debitId === account.id || e.creditId === account.id) && (active === 'ALL' || e.type === active) && (!q || matches(e, q)),
+  )
   const visible = filtered.slice(0, limit)
-  const narrowed = q !== '' || active !== 'ALL'
+  const narrowed = q !== '' || active !== 'ALL' || account !== null
 
   const reset = () => {
     setQuery('')
     setFilter('ALL')
     setLimit(PAGE)
+    onClearAccount()
   }
   const openEntry = (e: Entry) => {
     opener.current = document.activeElement as HTMLElement | null
@@ -113,9 +133,14 @@ export function Entries({ entries, verify }: { entries: Entry[]; verify: { admin
             }}
           />
         )}
+        {account && (
+          <Button variant="outline" className={cn(PRESS, OUTLINE, 'max-w-full min-w-0')} onClick={onClearAccount} aria-label={`Remove account filter: ${account.label}`}>
+            <span className="truncate">{account.label}</span> <X strokeWidth={STROKE} aria-hidden />
+          </Button>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" className={cn(PRESS, OUTLINE)} disabled={verify.busy} onClick={verify.run} aria-label={verify.admin ? 'Verify integrity' : 'Refresh ledger'}>
-            {verify.admin ? <ShieldCheck strokeWidth={STROKE} aria-hidden /> : <RefreshCw strokeWidth={STROKE} className={cn(verify.busy && 'animate-spin')} aria-hidden />}
+            {verify.admin && !verify.busy ? <ShieldCheck strokeWidth={STROKE} aria-hidden /> : <RefreshCw strokeWidth={STROKE} className={cn(verify.busy && 'animate-spin')} aria-hidden />}
             <span className="hidden md:inline">{verify.admin ? (verify.busy ? 'Verifying…' : 'Verify integrity') : 'Refresh'}</span>
           </Button>
           <Button variant="outline" className={cn(PRESS, OUTLINE)} disabled={filtered.length === 0} onClick={() => downloadLedgerCsv(filtered)} aria-label="Export CSV">
@@ -153,12 +178,12 @@ export function Entries({ entries, verify }: { entries: Entry[]; verify: { admin
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={cn('transition-opacity duration-150', verify.busy && 'opacity-60')}>
                 {visible.map((e) => {
                   const at = stamp(e.createdAt)
                   const amount = formatInrShort(e.amountPaise)
                   return (
-                    <tr key={e.id} className={cn('relative border-t', RULE, HOVER)}>
+                    <tr key={e.id} className={cn('group relative border-t', RULE, HOVER)}>
                       <td className={cn(CELL, 'whitespace-nowrap tabular')}>
                         <time dateTime={e.createdAt}>
                           <span className="block leading-6">{at.day}</span>
@@ -192,6 +217,7 @@ export function Entries({ entries, verify }: { entries: Entry[]; verify: { admin
                       </td>
                       <td className={cn(CELL, 'text-center align-middle')}>
                         <StatusBadge type={e.type} />
+                        <ChevronRight className={CHEVRON} strokeWidth={STROKE} aria-hidden />
                       </td>
                     </tr>
                   )
@@ -199,7 +225,7 @@ export function Entries({ entries, verify }: { entries: Entry[]; verify: { admin
               </tbody>
             </table>
 
-            <ul className="@4xl:hidden">
+            <ul className={cn('transition-opacity duration-150 @4xl:hidden', verify.busy && 'opacity-60')}>
               {visible.map((e) => {
                 const at = stamp(e.createdAt)
                 const amount = formatInrShort(e.amountPaise)

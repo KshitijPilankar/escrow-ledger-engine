@@ -2,11 +2,15 @@
  * Accounts and balances, filtered by kind. Empty accounts stay folded away until asked for.
  */
 import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { formatInrShort, type AccountRow, type AccountType, type SessionUser } from '@/lib/api'
+import { formatInrShort, nameBook, type AccountRow, type AccountType, type ContractDetail, type SessionUser } from '@/lib/api'
 import { ACCOUNT_TYPE_LABEL } from '@/lib/domain'
-import { RULE, Segmented, SURFACE } from '../overview/parts'
+import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
+import { PRESS } from '../workspace/press'
+import type { PickedAccount } from './Entries'
 import { accountName } from './model'
 
 type AccountFilter = 'ALL' | 'WALLET' | 'ESCROW'
@@ -15,7 +19,21 @@ const HEAD = 'px-3 py-2.5 text-left text-xs font-medium text-muted-foreground fi
 const CELL = 'px-3 py-3.5 first:pl-5 last:pr-5'
 const ORDER: Record<AccountType, number> = { EXTERNAL: 0, ESCROW: 1, WALLET: 2 }
 
-export function Accounts({ accounts, user }: { accounts: AccountRow[]; user: SessionUser }) {
+const money = (paise: number) => `${paise < 0 ? '−' : ''}${formatInrShort(Math.abs(paise))}`
+
+export function Accounts({
+  accounts,
+  contracts,
+  user,
+  busy,
+  onOpen,
+}: {
+  accounts: AccountRow[]
+  contracts: ContractDetail[]
+  user: SessionUser
+  busy: boolean
+  onOpen: (account: PickedAccount) => void
+}) {
   const [filter, setFilter] = useState<AccountFilter>('ALL')
   const [showEmpty, setShowEmpty] = useState(false)
   const ofType = accounts.filter((a) => filter === 'ALL' || a.type === filter)
@@ -25,6 +43,11 @@ export function Accounts({ accounts, user }: { accounts: AccountRow[]; user: Ses
   const rows = (showEmpty ? ofType : ofType.filter((a) => !isEmpty(a))).sort(
     (a, b) => Number(isEmpty(a)) - Number(isEmpty(b)) || ORDER[a.type] - ORDER[b.type] || b.balancePaise - a.balancePaise,
   )
+
+  // The gateway is where money came from, not money held.
+  const held = rows.reduce((s, a) => s + (a.type === 'EXTERNAL' ? 0 : a.balancePaise), 0)
+  const narrowed = filter !== 'ALL' || showEmpty
+  const contractOf = (milestoneId: number | null) => contracts.find((c) => c.milestones.some((m) => m.id === milestoneId))?.title
 
   return (
     <>
@@ -39,9 +62,7 @@ export function Accounts({ accounts, user }: { accounts: AccountRow[]; user: Ses
           value={filter}
           onChange={setFilter}
         />
-        <p className="text-xs text-muted-foreground">
-          {user.role === 'ADMIN' ? 'The gateway is negative by exactly what it paid in.' : 'Your wallet and the escrow accounts of your milestones.'}
-        </p>
+        {user.role === 'ADMIN' && <p className="text-xs text-muted-foreground">The gateway is negative by exactly what it paid in.</p>}
       </div>
 
       <div className={cn(SURFACE, 'mt-3 overflow-hidden')}>
@@ -59,17 +80,38 @@ export function Accounts({ accounts, user }: { accounts: AccountRow[]; user: Ses
               </th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map((a) => (
-              <tr key={a.id} className={cn('border-t transition-colors duration-150 ease-out hover:bg-slate-50/80 dark:hover:bg-white/[0.03]', RULE)}>
-                <td className={cn(CELL, 'font-medium break-words')}>{accountName(a, user)}</td>
-                <td className={cn(CELL, 'hidden text-muted-foreground sm:table-cell')}>{ACCOUNT_TYPE_LABEL[a.type]}</td>
-                <td className={cn(CELL, 'text-right font-medium whitespace-nowrap tabular')}>
-                  {a.balancePaise < 0 ? '−' : ''}
-                  {formatInrShort(Math.abs(a.balancePaise))}
-                </td>
-              </tr>
-            ))}
+          <tbody className={cn('transition-opacity duration-150', busy && 'opacity-60')}>
+            {rows.map((a) => {
+              const escrow = a.type === 'ESCROW'
+              const title = escrow ? nameBook.milestone(a.milestoneId ?? -1) || 'A milestone' : accountName(a, user)
+              const contract = escrow ? contractOf(a.milestoneId) : undefined
+              return (
+                <tr key={a.id} className={cn('group relative border-t transition-colors duration-150 ease-out hover:bg-slate-50/80 dark:hover:bg-white/[0.03]', RULE)}>
+                  <td className={cn(CELL, 'break-words')}>
+                    {escrow ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpen({ id: a.id, label: title })}
+                        aria-label={`${title}. View entries`}
+                        className="cursor-pointer rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring/50"
+                      >
+                        {title}
+                      </button>
+                    ) : (
+                      <span className="font-medium">{title}</span>
+                    )}
+                    {contract && <span className="block text-muted-foreground">{contract}</span>}
+                  </td>
+                  <td className={cn(CELL, 'hidden text-muted-foreground sm:table-cell')}>{ACCOUNT_TYPE_LABEL[a.type]}</td>
+                  <td className={cn(CELL, 'text-right font-medium whitespace-nowrap tabular')}>
+                    {money(a.balancePaise)}
+                    {escrow && (
+                      <ChevronRight className="pointer-events-none absolute top-1/2 right-1 size-4 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100" strokeWidth={STROKE} aria-hidden />
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
             {rows.length === 0 && (
               <tr className={cn('border-t', RULE)}>
                 <td colSpan={3} className="px-5 py-12 text-center text-muted-foreground">
@@ -79,16 +121,30 @@ export function Accounts({ accounts, user }: { accounts: AccountRow[]; user: Ses
             )}
           </tbody>
         </table>
-        <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-5 py-2 text-xs text-muted-foreground tabular', RULE)}>
+        <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-5 py-2 text-xs text-muted-foreground tabular', RULE)}>
           <span role="status">
             Showing {rows.length} of {accounts.length} accounts
           </span>
-          {empty > 0 && (
-            <label className="flex items-center gap-2">
-              <Switch checked={showEmpty} onCheckedChange={setShowEmpty} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {narrowed && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={PRESS}
+                onClick={() => {
+                  setFilter('ALL')
+                  setShowEmpty(false)
+                }}
+              >
+                Reset filters
+              </Button>
+            )}
+            <label className={cn('flex items-center gap-2', empty === 0 && 'opacity-50')}>
+              <Switch checked={showEmpty && empty > 0} disabled={empty === 0} onCheckedChange={setShowEmpty} />
               Show empty accounts
             </label>
-          )}
+            <span className="text-[13px] font-medium text-foreground">Total balance · {money(held)}</span>
+          </div>
         </div>
       </div>
     </>
