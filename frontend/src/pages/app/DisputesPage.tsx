@@ -26,8 +26,11 @@ function RailRow({ c, active, onSelect }: { c: Case; active: boolean; onSelect: 
           <span className="min-w-0 text-[14px] leading-snug font-medium text-pretty break-words">{c.milestone.title}</span>
           <Rupees text={formatInrShort(c.milestone.amountPaise)} className="shrink-0 text-[16px] leading-none font-medium" />
         </span>
-        <span className="mt-1 block text-[13px] text-pretty break-words text-muted-foreground">
-          {c.contract.title} · <span className={cn(!resolved && 'text-amber-700 dark:text-amber-300')}>{status}</span>
+        <span className="mt-1 flex items-baseline justify-between gap-4 text-[13px]">
+          <span className="min-w-0 truncate text-muted-foreground" title={c.contract.title}>
+            {c.contract.title}
+          </span>
+          <span className={cn('shrink-0', resolved ? 'text-muted-foreground' : 'text-amber-700 dark:text-amber-300')}>{status}</span>
         </span>
       </button>
     </li>
