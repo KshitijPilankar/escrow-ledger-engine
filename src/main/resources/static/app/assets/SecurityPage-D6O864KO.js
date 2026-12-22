@@ -1,4 +1,4 @@
-import{Cn as e,En as t,Rt as n,Zt as r,c as i,cn as a,f as o,fn as s,kt as c,ln as l,mn as u,n as d,on as f,p,pn as m,r as h,sn as g,un as _}from"./index-DoxBsUt8.js";import{c as v,i as y,l as b,n as x,o as S,r as C,s as w,t as T}from"./use-on-stage--GbumVDN.js";import{g as E}from"./plan-DGWCHYMI.js";import{t as ee}from"./pause-C4ysglKi.js";var D=t(e(),1),O=m(),te=`#version 300 es
+import{Cn as e,En as t,Rt as n,Zt as r,c as i,cn as a,f as o,fn as s,kt as c,ln as l,mn as u,n as d,on as f,p,pn as m,r as h,sn as g,un as _}from"./index-2YUulp7Z.js";import{c as v,i as y,l as b,n as x,o as S,r as C,s as w,t as T}from"./use-on-stage-DDdAue2v.js";import{g as E}from"./plan-C6FjQcO6.js";import{t as ee}from"./pause-BVtoqJ0O.js";var D=t(e(),1),O=m(),te=`#version 300 es
 in vec2 a;
 void main() { gl_Position = vec4(a, 0., 1.); }`,k=84,ne=`#version 300 es
 precision highp float;
