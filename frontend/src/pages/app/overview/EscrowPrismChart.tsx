@@ -6,16 +6,19 @@
  * Three modes, one fixed height so switching never shifts the page:
  *  - 7D: one prism per calendar day. 30D: six 5-day periods ending today, so the prisms keep the same wide
  *    proportions. Height = money held in escrow when the day or period closes; the callout adds what was
- *    locked and released in it. Nothing held is a thin floor plate.
+ *    locked and released in it. Nothing held is a thin floor plate. Clicking a 30D period opens its five days
+ *    in place, with a way back above the plot.
  *  - Overall: lifetime buckets (Contracted, Total funded, In escrow, Released, plus Disputed / Refunded
  *    only when above ₹0), each with its milestone count and share of the contracted total.
  *
  * Each prism is an oblique projection: a hatched front face, a lit top bevel and a shaded right side.
- * The focused column gets a full-height spotlight, a 2 px baseline tick and a Newsreader callout;
- * hover, focus (arrow keys move it) or a click moves the focus.
+ * At rest nothing is highlighted. The hovered or keyboard-focused column (arrow keys move it, Escape clears
+ * it) gets a full-height spotlight, a 2 px baseline tick and a Newsreader callout just above its own prism.
+ * On touch a tap opens the callout; tapping the same column or anywhere else closes it.
  */
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowLeft } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInrAxis, formatInrShort, type LedgerViewRow, type MilestoneDto, type UserRole } from '@/lib/api'
 import { EASE_OUT } from '@/lib/motion'
@@ -85,11 +88,25 @@ function rangeLabel(from: Date, to: Date): string {
   return [from, to].map((d) => dayLabel.format(d).replace(' ', '\u00a0')).join('–')
 }
 
+/** `count` consecutive periods of `days` calendar days from `start`; the default is the mode's own window. */
+interface Span {
+  start: Date
+  count: number
+  days: number
+}
+const spanOf = (mode: DateMode): Span => ({ start: windowStart(mode), ...WINDOWS[mode] })
+/** The five single days of one 30D period. */
+const daysOf = (periodStart: number): Span => ({ start: new Date(periodStart), count: WINDOWS['30D'].days, days: 1 })
+/** Local midnight that closes the span. */
+function spanEnd({ start, count, days }: Span): Date {
+  const d = new Date(start)
+  d.setDate(d.getDate() + count * days)
+  return d
+}
+
 /** One column per day or period; height is the escrow balance when it closes. `txs` is oldest first. */
-function dateColumns(txs: PrismTransaction[], mode: DateMode, freelancer: boolean): Column[] {
-  const { count, days } = WINDOWS[mode]
+function dateColumns(txs: PrismTransaction[], { start, count, days }: Span, freelancer: boolean): Column[] {
   const when = days === 1 ? 'on this day' : 'in period'
-  const start = windowStart(mode)
   const midnight = (offset: number) => {
     const d = new Date(start)
     d.setDate(d.getDate() + offset)
@@ -164,7 +181,7 @@ function lifetimeColumns(ms: PrismMilestone[], scope: 'overall' | 'contract', fr
 /** Most recent window that has anything to show: a week, a month, else the lifetime view. */
 function pickMode(txs: PrismTransaction[]): PrismMode {
   if (!txs.length) return 'OVERALL'
-  const shows = (m: DateMode) => txs.some((t) => new Date(t.createdAt) >= windowStart(m)) || dateColumns(txs, m, false).some((c) => c.paise > 0)
+  const shows = (m: DateMode) => txs.some((t) => new Date(t.createdAt) >= windowStart(m)) || dateColumns(txs, spanOf(m), false).some((c) => c.paise > 0)
   return shows('7D') ? '7D' : shows('30D') ? '30D' : 'OVERALL'
 }
 
@@ -213,15 +230,15 @@ const MODES: { id: PrismMode; label: string }[] = [
   { id: 'OVERALL', label: 'Overall' },
 ]
 
-/** Least headroom above the axis top; the real headroom fits the callout (a too-tall one moves beside its prism). */
+/** Least headroom above the axis top; the real headroom fits the callout. */
 const CALLOUT_ROOM = 40
-/** Callout height with two rows, and each extra row or note. */
+/** Callout height with two rows, and each extra row, note or hint. */
 const CALLOUT_BASE_H = 118
 const CALLOUT_LINE = 17
+/** Air between a prism's top edge and its callout, the same for every column. */
+const CALLOUT_GAP = 16
 const MIN_PRISM = 18
 const FLOOR = 5
-/** Air between the floor line and the callout of an empty column. */
-const PLATE_CLEARANCE = 84
 
 /* ================================================================ chart */
 
@@ -234,24 +251,62 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
 
   const [picked, setPicked] = useState<PrismMode | null>(null)
   const mode = picked ?? defaultMode ?? pickMode(txs)
+  // Start of the 30D period opened into its days, or null.
+  const [drill, setDrill] = useState<number | null>(null)
+  const drilled = mode === '30D' && drill !== null
+  const drillable = mode === '30D' && !drilled
+  const view = drilled ? `day-${drill}` : mode
   const columns = useMemo(
-    () => (mode === 'OVERALL' ? lifetimeColumns(live, scope, freelancer) : dateColumns(txs, mode, freelancer)),
-    [mode, live, txs, scope, freelancer],
+    () => (mode === 'OVERALL' ? lifetimeColumns(live, scope, freelancer) : dateColumns(txs, mode === '30D' && drill !== null ? daysOf(drill) : spanOf(mode), freelancer)),
+    [mode, drill, live, txs, scope, freelancer],
   )
 
   // Headline: money that moved in the window, or over the contract's whole life.
-  const since = mode === 'OVERALL' ? -Infinity : windowStart(mode).getTime()
-  const volume = txs.filter((t) => new Date(t.createdAt).getTime() >= since).reduce((s, t) => s + t.amountPaise, 0)
-  const headline = mode === 'OVERALL' ? 'Lifetime transaction volume' : mode === '7D' ? 'Last 7 days activity' : 'Last 30 days activity'
+  const span = mode === 'OVERALL' ? null : drilled ? daysOf(drill) : spanOf(mode)
+  const from = span ? span.start.getTime() : -Infinity
+  const until = drilled && span ? spanEnd(span).getTime() : Infinity
+  const volume = txs.reduce((s, t) => {
+    const at = new Date(t.createdAt).getTime()
+    return at >= from && at < until ? s + t.amountPaise : s
+  }, 0)
+  const drillLabel = drilled && span ? rangeLabel(span.start, new Date(until - 1)) : ''
+  const headline = mode === 'OVERALL' ? 'Lifetime transaction volume' : mode === '7D' ? 'Last 7 days activity' : drilled ? 'Activity in these 5 days' : 'Last 30 days activity'
 
   /* ---------------------------------------------------------------- focus */
-  const defaultFocus = mode === 'OVERALL' ? (columns.find((c) => c.key === 'escrow')?.key ?? columns[0].key) : columns[columns.length - 1].key
-  const [pinnedBy, setPinnedBy] = useState<{ mode: PrismMode; key: string } | null>(null)
-  const [hover, setHover] = useState<string | null>(null)
-  const pinned = pinnedBy?.mode === mode && columns.some((c) => c.key === pinnedBy.key) ? pinnedBy.key : defaultFocus
-  const activeKey = hover && columns.some((c) => c.key === hover) ? hover : pinned
-  const activeIndex = Math.max(0, columns.findIndex((c) => c.key === activeKey))
-  const focus = columns[activeIndex]
+  const [activeKey, setActiveKey] = useState<string | null>(null)
+  const found = columns.findIndex((c) => c.key === activeKey)
+  const activeIndex = found < 0 ? null : found
+  const focus = activeIndex === null ? null : columns[activeIndex]
+  // Touch has no hover, so a tap toggles the callout and the callout's hint opens the period.
+  const [touch, setTouch] = useState(false)
+  const tapped = useRef(false) // the same fact for the click handler, current before the next render
+
+  // A tap or click anywhere but a column (or the callout's hint) dismisses the callout.
+  useEffect(() => {
+    if (activeKey === null) return
+    const away = (e: PointerEvent) => {
+      if (!(e.target instanceof Element && e.target.closest(`[data-prism="${uid}"]`))) setActiveKey(null)
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [activeKey, uid])
+
+  // Opening or closing a period replaces the control that had keyboard focus; hand focus to its counterpart.
+  const focusNext = useRef<string | null>(null)
+  useEffect(() => {
+    if (focusNext.current) document.getElementById(focusNext.current)?.focus()
+    focusNext.current = null
+  }, [view])
+  const openPeriod = (key: string, keyboard: boolean) => {
+    if (keyboard) focusNext.current = `${uid}-back`
+    setActiveKey(null)
+    setDrill(Number(key))
+  }
+  const closePeriod = (keyboard: boolean) => {
+    if (keyboard) focusNext.current = `${uid}-col-${drill}`
+    setActiveKey(null)
+    setDrill(null)
+  }
 
   /* ---------------------------------------------------------------- layout */
   const [wrapRef, width] = useWidth<HTMLDivElement>()
@@ -267,10 +322,10 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
   const dy = dx * 0.62
   const peak = Math.max(...columns.map((c) => c.paise))
   const scale = niceScale(peak)
-  // Leave just enough room for the tallest callout this mode can show above the tallest prism, so the
-  // callout never covers a neighbour and nothing rescales on hover.
-  const extraLines = Math.max(...columns.map((c) => c.rows.length - 2 + (c.note ? 1 : 0)))
-  const need = dy + 12 + CALLOUT_BASE_H + extraLines * CALLOUT_LINE
+  // Leave just enough room for the tallest callout this mode can show above the tallest prism, so every
+  // callout fits above its own prism and nothing rescales on hover.
+  const extraLines = Math.max(...columns.map((c) => c.rows.length - 2 + (c.note ? 1 : 0))) + (drillable ? 1 : 0)
+  const need = dy + CALLOUT_GAP + CALLOUT_BASE_H + extraLines * CALLOUT_LINE
   const ratio = peak > 0 ? peak / scale.top : 0
   const scaleTop = Math.max(CALLOUT_ROOM, ratio > 0 ? base - (base - need) / ratio : 0)
   const yOf = (paise: number) => base - (paise / scale.top) * (base - scaleTop)
@@ -281,49 +336,15 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
     const x = gutter + i * colW + (colW - barW - dx) / 2
     return { col: c, x, top: base - h, h, empty: c.paise <= 0 }
   })
-  const fp = prisms[activeIndex]
+  const fp = activeIndex === null ? null : prisms[activeIndex]
 
   // A phone has room for every other day label, counted back from today so today is always labelled.
   const every = mode === '7D' && compact ? 2 : 1
   // Period labels stay inside their own column and wrap ("18–22 / Dec"); the others may overhang a little.
-  const labelW = mode === '30D' ? colW : Math.max(colW, 56)
+  const labelW = drillable ? colW : Math.max(colW, 56)
   const showAxis = (i: number) => (n - 1 - i) % every === 0
 
-  /* ---------------------------------------------------------------- callout (measured, clamped in the card) */
-  const calloutRef = useRef<HTMLDivElement>(null)
-  const [callout, setCallout] = useState({ w: 0, h: 0 })
-  useLayoutEffect(() => {
-    const el = calloutRef.current
-    if (el) setCallout({ w: el.offsetWidth, h: el.offsetHeight })
-  }, [focus?.key, mode, width])
-  // Slide only once the first measured position is in place; otherwise it would glide in from outside the card.
-  const [placed, setPlaced] = useState(false)
-  useLayoutEffect(() => {
-    if (callout.w && calloutRef.current?.offsetWidth) setPlaced(true) // the read commits that position
-  }, [callout.w])
-  const cx = fp ? fp.x + (barW + dx) / 2 : 0
-  const calloutX = Math.min(Math.max(cx - callout.w / 2, gutter), Math.max(0, width - callout.w)) // never over the ₹ axis
-  // Sit above every prism the callout spans, not only the focused one, so it never covers a taller neighbour.
-  const under = prisms.filter((p) => p.x < calloutX + callout.w && p.x + barW + dx > calloutX)
-  const roof = Math.min(fp ? fp.top : base, ...under.map((p) => p.top))
-  let calloutY = fp ? roof - dy - callout.h - 12 : 0
-  // Over an empty floor plate the callout floats mid-plot instead of dropping onto the ₹0 line.
-  if (fp?.empty) calloutY = Math.min(calloutY, base - callout.h - PLATE_CLEARANCE)
-  let calloutLeft = calloutX
-  if (fp && calloutY < -16) {
-    // Too tall to sit above: beside the prism instead, on the side with more room, level with its top.
-    const right = fp.x + barW + dx + 10
-    const left = fp.x - 10 - callout.w
-    calloutLeft = cx < width / 2 ? Math.min(right, width - callout.w) : Math.max(left, 0)
-    calloutY = Math.min(Math.max(fp.top - dy, 0), base - callout.h - 6)
-  } else calloutY = Math.max(0, calloutY)
-
-  const move = (delta: number) => {
-    const next = columns[Math.min(n - 1, Math.max(0, activeIndex + delta))]
-    setHover(null)
-    setPinnedBy({ mode, key: next.key })
-    document.getElementById(`${uid}-col-${next.key}`)?.focus()
-  }
+  const move = (i: number) => document.getElementById(`${uid}-col-${columns[Math.min(n - 1, Math.max(0, i))].key}`)?.focus()
 
   const grow = reduce ? { duration: 0 } : { duration: 0.65, ease: EASE_OUT }
 
@@ -347,28 +368,49 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
           value={mode}
           onChange={(m) => {
             setPicked(m)
-            setHover(null)
+            setDrill(null)
+            setActiveKey(null)
           }}
         />
+      </div>
+
+      {/* Sub-header: always takes its height, so opening a period never moves the plot. */}
+      <div className="mt-2 flex h-6 items-center gap-2.5 text-xs whitespace-nowrap">
+        {drilled && (
+          <>
+            <button
+              id={`${uid}-back`}
+              type="button"
+              onClick={(e) => closePeriod(e.detail === 0)}
+              className="relative -ml-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 font-medium text-indigo-700 transition-colors duration-150 ease-out outline-none after:absolute after:-inset-2 hover:bg-indigo-500/[0.08] focus-visible:ring-2 focus-visible:ring-indigo-500/60 dark:text-indigo-300 dark:hover:bg-indigo-400/[0.12]"
+            >
+              <ArrowLeft className="size-3.5" strokeWidth={1.75} aria-hidden />
+              Back to 30D
+            </button>
+            <span className="text-muted-foreground tabular">{drillLabel} · Daily breakdown</span>
+          </>
+        )}
       </div>
 
       {/* ------------------------------------------------ plot */}
       <div
         ref={wrapRef}
-        className="relative mt-5 w-full select-none"
+        className="relative w-full select-none"
         style={{ height: plotH + axisH }}
         role="group"
-        aria-label={`${title}, ${mode === 'OVERALL' ? 'lifetime breakdown' : headline.toLowerCase()}`}
-        onMouseLeave={() => setHover(null)}
+        aria-label={`${title}, ${mode === 'OVERALL' ? 'lifetime breakdown' : drilled ? `${drillLabel}, daily breakdown` : headline.toLowerCase()}`}
+        onPointerLeave={(e) => e.pointerType !== 'touch' && setActiveKey(null)}
       >
         {width > 0 && (
           <>
             {/* Spotlight behind the focused column. */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute top-0 rounded-t-2xl bg-indigo-500/[0.06] transition-[transform,width] duration-300 ease-out dark:bg-indigo-400/[0.09]"
-              style={{ height: plotH + axisH, width: colW, transform: `translateX(${gutter + activeIndex * colW}px)` }}
-            />
+            {activeIndex !== null && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute top-0 animate-in rounded-t-2xl bg-indigo-500/[0.06] transition-transform duration-200 ease-out fade-in motion-reduce:transition-none dark:bg-indigo-400/[0.09]"
+                style={{ height: plotH + axisH, width: colW, transform: `translateX(${gutter + activeIndex * colW}px)` }}
+              />
+            )}
 
             <svg aria-hidden className="absolute inset-x-0 top-0 overflow-visible [--hatch-op:0.28] dark:[--hatch-op:0.18]" width={width} height={plotH}>
               <defs>
@@ -440,13 +482,13 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
                 const r = x + barW
                 return (
                   <motion.g
-                    key={`${mode}-${p.col.key}`}
+                    key={`${view}-${p.col.key}`}
                     initial={reduce ? false : { scaleY: 0, opacity: 0 }}
                     animate={{ scaleY: 1, opacity: 1 }}
                     transition={{ ...grow, delay: reduce ? 0 : Math.min(i, 12) * 0.035 }}
                     style={{ originY: 1, transformBox: 'fill-box' }}
                   >
-                    <g className={cn('transition-opacity duration-200 ease-out', on ? 'opacity-100' : p.empty ? 'opacity-70' : 'opacity-[0.58]')}>
+                    <g className={cn('transition-opacity duration-200 ease-out', on || activeIndex === null ? 'opacity-100' : p.empty ? 'opacity-70' : 'opacity-[0.58]')}>
                       {/* Right side: the extruded depth, shaded deeper. */}
                       <polygon points={`${r},${top} ${r + dx},${top - dy} ${r + dx},${base - dy} ${r},${base}`} fill={`url(#${uid}-side)`} />
                       {/* Front face: gradient, then the 45° hatch fading toward the floor. */}
@@ -462,7 +504,7 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
               })}
 
               {/* Baseline tick under the focused prism. */}
-              {fp && <rect x={fp.x} y={base + 4} width={barW + dx} height={2} rx={1} fill="#6366F1" className="transition-[x] duration-300 ease-out" />}
+              {fp && <rect x={fp.x} y={base + 4} width={barW + dx} height={2} rx={1} fill="#6366F1" className="animate-in transition-[x] duration-200 ease-out fade-in motion-reduce:transition-none" />}
             </svg>
 
             {/* X axis: dates, or lifetime buckets. */}
@@ -483,57 +525,126 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
               ) : null,
             )}
 
-            {/* Hit areas: one column each; roving focus, arrow keys move between them. */}
+            {/* Hit areas: one column each; roving focus (today first), arrow keys move between them. */}
             {prisms.map((p, i) => (
               <button
                 key={`hit-${p.col.key}`}
                 id={`${uid}-col-${p.col.key}`}
                 type="button"
-                tabIndex={i === activeIndex ? 0 : -1}
-                aria-pressed={pinned === p.col.key}
-                aria-label={p.col.aria}
-                onClick={() => setPinnedBy({ mode, key: p.col.key })}
-                onMouseEnter={() => setHover(p.col.key)}
-                onFocus={() => setHover(p.col.key)}
-                onBlur={() => setHover(null)}
+                data-prism={uid}
+                tabIndex={i === (activeIndex ?? n - 1) ? 0 : -1}
+                aria-label={drillable ? `${p.col.aria}. View daily breakdown` : p.col.aria}
+                onPointerDown={(e) => {
+                  tapped.current = e.pointerType === 'touch'
+                  setTouch(tapped.current)
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'touch') return
+                  setTouch(false)
+                  setActiveKey(p.col.key)
+                }}
+                onPointerLeave={(e) => e.pointerType !== 'touch' && setActiveKey(null)}
+                onClick={(e) => {
+                  const keyboard = e.detail === 0
+                  if (tapped.current && !keyboard) setActiveKey(activeKey === p.col.key ? null : p.col.key)
+                  else if (drillable) openPeriod(p.col.key, keyboard)
+                }}
+                // Keyboard focus only: a click or tap also focuses the button and must not open the callout.
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && setActiveKey(p.col.key)}
+                onBlur={(e) => {
+                  // Tapping the callout's hint takes focus first; the callout has to survive until the click.
+                  if (e.relatedTarget?.closest(`[data-prism="${uid}"]`)) return
+                  setActiveKey((k) => (k === p.col.key ? null : k))
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                     e.preventDefault()
-                    move(e.key === 'ArrowRight' ? 1 : -1)
-                  }
+                    move(i + (e.key === 'ArrowRight' ? 1 : -1))
+                  } else if (e.key === 'Escape') setActiveKey(null)
                 }}
-                className="absolute top-0 cursor-pointer rounded-t-2xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:ring-inset"
+                className={cn('absolute top-0 rounded-t-2xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:ring-inset', drillable ? 'cursor-pointer' : 'cursor-default')}
                 style={{ left: gutter + i * colW, width: colW, height: plotH + axisH }}
               />
             ))}
 
-            {/* Callout: Newsreader figure inside the spotlight; white on Alabaster, obsidian on Obsidian. */}
-            {focus && (
-              <div
-                ref={calloutRef}
-                aria-hidden
-                className={cn(
-                  'pointer-events-none absolute top-0 left-0 min-w-[168px] rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-slate-900 shadow-md dark:border-white/10 dark:bg-[#181822] dark:text-white dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]',
-                  placed ? 'transition-transform duration-300 ease-out' : 'opacity-0',
-                )}
-                style={{ transform: `translate3d(${calloutLeft}px, ${calloutY}px, 0)` }}
-              >
-                <p className="text-[11px] whitespace-nowrap text-slate-500 dark:text-zinc-400">{focus.caption}</p>
-                <Rupees text={formatInrShort(focus.paise)} className="mt-0.5 block text-[20px] leading-tight font-medium" />
-                <div className="mt-1.5 space-y-0.5 border-t border-slate-900/[0.06] pt-1.5 text-[11px] dark:border-white/[0.08]">
-                  {focus.rows.map((r) => (
-                    <p key={r.label} className="flex items-center justify-between gap-4 whitespace-nowrap">
-                      <span className="text-slate-500 dark:text-zinc-400">{r.label}</span>
-                      <span className="font-medium tabular">{r.value}</span>
-                    </p>
-                  ))}
-                  {focus.note && <p className={cn('whitespace-nowrap tabular', focus.note.tone === 'dispute' ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-zinc-400')}>{focus.note.text}</p>}
-                </div>
-              </div>
+            {fp && focus && (
+              <Callout
+                col={focus}
+                cx={fp.x + (barW + dx) / 2}
+                bottom={fp.top - dy - CALLOUT_GAP}
+                min={gutter}
+                max={width}
+                hint={drillable ? (touch ? 'Tap to view daily breakdown' : 'Click to view daily breakdown') : undefined}
+                onHint={touch ? () => openPeriod(focus.key, false) : undefined}
+                owner={uid}
+              />
             )}
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/* ================================================================ callout */
+
+/**
+ * Newsreader figure on a white (light) or obsidian (dark) card. Its bottom edge sits at `bottom`, so the gap to
+ * its own prism is constant whatever its neighbours do; it is centred on `cx` and clamped between `min` and `max`.
+ */
+function Callout({ col, cx, bottom, min, max, hint, onHint, owner }: { col: Column; cx: number; bottom: number; min: number; max: number; hint?: string; onHint?: () => void; owner: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) setSize({ w: el.offsetWidth, h: el.offsetHeight })
+  }, [col, hint, max])
+  // Slide only once the first measured position is in place; otherwise it would glide in from the corner.
+  const [placed, setPlaced] = useState(false)
+  useLayoutEffect(() => {
+    if (size.w && ref.current?.offsetWidth) setPlaced(true) // the read commits that position
+  }, [size.w])
+  const left = Math.max(min, Math.min(cx - size.w / 2, max - size.w))
+  const hintText = (
+    <>
+      {hint} <span aria-hidden>→</span>
+    </>
+  )
+
+  return (
+    <div
+      ref={ref}
+      data-callout
+      className={cn(
+        'pointer-events-none absolute top-0 left-0 z-20 min-w-[168px] rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-slate-900 shadow-md dark:border-white/10 dark:bg-[#181822] dark:text-white dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]',
+        placed ? 'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none' : 'opacity-0',
+      )}
+      style={{ transform: `translate3d(${left}px, ${bottom - size.h}px, 0)` }}
+    >
+      {/* The column's own label already says all of this to a screen reader. */}
+      <div aria-hidden>
+        <p className="text-[11px] whitespace-nowrap text-slate-500 dark:text-zinc-400">{col.caption}</p>
+        <Rupees text={formatInrShort(col.paise)} className="mt-0.5 block text-[20px] leading-tight font-medium" />
+        <div className="mt-1.5 space-y-0.5 border-t border-slate-900/[0.06] pt-1.5 text-[11px] dark:border-white/[0.08]">
+          {col.rows.map((r) => (
+            <p key={r.label} className="flex items-center justify-between gap-4 whitespace-nowrap">
+              <span className="text-slate-500 dark:text-zinc-400">{r.label}</span>
+              <span className="font-medium tabular">{r.value}</span>
+            </p>
+          ))}
+          {col.note && <p className={cn('whitespace-nowrap tabular', col.note.tone === 'dispute' ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-zinc-400')}>{col.note.text}</p>}
+        </div>
+      </div>
+      {hint &&
+        (onHint ? (
+          <button type="button" data-prism={owner} onClick={onHint} className="pointer-events-auto relative mt-0.5 block text-[11px] whitespace-nowrap text-slate-500 after:absolute after:-inset-x-3 after:-inset-y-2.5 dark:text-zinc-400">
+            {hintText}
+          </button>
+        ) : (
+          <p aria-hidden className="mt-0.5 text-[11px] whitespace-nowrap text-slate-500 dark:text-zinc-400">
+            {hintText}
+          </p>
+        ))}
     </div>
   )
 }

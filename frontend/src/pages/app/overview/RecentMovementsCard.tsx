@@ -33,7 +33,7 @@ const FILTERS: { id: MoveFilter; label: string }[] = [
 const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Stacked by default, a real table row from @2xl (672 px of card). */
-const CELL = '@2xl:table-cell @2xl:px-3 @2xl:py-3 @2xl:align-middle @2xl:first:pl-5 @2xl:last:pr-5'
+const CELL = '@2xl:table-cell @2xl:px-3 @2xl:py-3.5 @2xl:align-middle @2xl:first:pl-5 @2xl:last:pr-5'
 const HEAD = 'px-3 py-2 text-left font-medium first:pl-5 last:pr-5'
 
 function Row({ r }: { r: Movement }) {
@@ -48,7 +48,7 @@ function Row({ r }: { r: Movement }) {
         RULE,
       )}
     >
-      <td role="cell" className={cn(CELL, 'order-4 self-center pl-10 text-xs whitespace-nowrap text-muted-foreground tabular @2xl:text-[13px]')}>
+      <td role="cell" className={cn(CELL, 'order-4 self-center pl-10 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @2xl:text-[13.5px]')}>
         <time dateTime={r.at}>{day.format(new Date(r.at))}</time>
       </td>
       <td role="cell" className={cn(CELL, 'order-1 min-w-0')}>
@@ -61,7 +61,7 @@ function Row({ r }: { r: Movement }) {
             <button
               type="button"
               onClick={() => open(r.contractId, r.milestoneId)}
-              className="cursor-pointer rounded-sm text-left text-sm font-medium text-pretty outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="cursor-pointer rounded-sm text-left text-[14.5px] font-medium text-pretty outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               {r.milestone}
             </button>
@@ -69,21 +69,24 @@ function Row({ r }: { r: Movement }) {
           </span>
         </span>
       </td>
-      <td role="cell" className={cn(CELL, 'order-3 col-span-2 pl-10 text-xs text-pretty text-muted-foreground @2xl:text-[13px]')}>
+      <td role="cell" className={cn(CELL, 'order-3 col-span-2 pl-10 text-[13px] text-pretty text-muted-foreground @2xl:text-[13.5px]')}>
         <span className="@2xl:text-foreground/80">{r.contract}</span>
         {/* Beside the title when there is room for both, on its own line in a mid-width table. */}
         {r.who && (
-          <span className="whitespace-nowrap @2xl:block @2xl:text-xs @5xl:inline @5xl:text-[13px]">
+          <span className="whitespace-nowrap @2xl:block @5xl:inline">
             <span className="@2xl:hidden @5xl:inline"> · </span>
             {r.who}
           </span>
         )}
       </td>
-      <td role="cell" className={cn(CELL, 'order-2 self-center text-right text-sm font-medium whitespace-nowrap tabular')}>
+      <td role="cell" className={cn(CELL, 'order-2 self-center text-right text-[15px] font-medium whitespace-nowrap tabular-nums')}>
         {r.amount}
       </td>
-      <td role="cell" className={cn(CELL, 'order-5 text-right')}>
-        <span className={cn('ml-auto block w-fit rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium', tone)}>{word}</span>
+      <td role="cell" className={cn(CELL, 'order-5')}>
+        {/* Centred under its header in the table; at the right edge, below the amount, when stacked. */}
+        <span className="flex justify-end @2xl:justify-center">
+          <span className={cn('rounded-full px-2.5 py-1 text-xs leading-4 font-medium', tone)}>{word}</span>
+        </span>
       </td>
     </tr>
   )
@@ -125,7 +128,7 @@ export function RecentMovementsCard({ user, data, version, className }: { user: 
       ) : (
         <table role="table" aria-labelledby="overview-movements" className={cn('block w-full border-t @2xl:table', RULE)}>
           <thead role="rowgroup" className="sr-only @2xl:not-sr-only @2xl:table-header-group">
-            <tr role="row" className="text-[11px] tracking-wide text-muted-foreground">
+            <tr role="row" className="text-xs font-medium text-muted-foreground">
               <th role="columnheader" scope="col" className={cn(HEAD, 'w-32')}>
                 Date
               </th>
@@ -138,7 +141,7 @@ export function RecentMovementsCard({ user, data, version, className }: { user: 
               <th role="columnheader" scope="col" className={cn(HEAD, 'w-28 text-right')}>
                 Amount
               </th>
-              <th role="columnheader" scope="col" className={cn(HEAD, 'w-28 text-right')}>
+              <th role="columnheader" scope="col" className={cn(HEAD, 'w-36 text-center')}>
                 Status
               </th>
             </tr>
