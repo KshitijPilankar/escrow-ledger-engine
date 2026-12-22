@@ -28,6 +28,31 @@ export function ContractSummary({ contract, user }: { contract: ContractDetail; 
   const transactions = useMemo(() => (ledger ?? []).filter((r) => r.contractId === contract.id), [ledger, contract.id])
   const line = contractLine(contract, user.role)
   const note = contractNote(contract, user)
+  const showing: View = ledger ? view : 'breakdown'
+
+  const breakdown = (
+    <ContractArcGauge
+      slices={line.slices}
+      caption={line.progress}
+      split
+      // The card is as tall as the chart view, so where there is width the arc and rows take more of it.
+      className={ledger ? '@lg:[&>div:first-child]:[zoom:1.25] @lg:[&_[data-arc-row]]:py-2.5' : undefined}
+      footer={
+        <p className={cn('mt-3 border-t pt-3 text-[13px] leading-relaxed text-pretty text-muted-foreground', RULE)}>
+          {note ? (
+            <>
+              <span className={cn(note.lead === 'Disputed' && 'text-amber-700 dark:text-amber-400')}>{note.lead}:</span> <span className="text-foreground">{note.title}</span> — {note.state}
+            </>
+          ) : (
+            'Every milestone is settled.'
+          )}
+        </p>
+      }
+    />
+  )
+  // Both views share one grid cell, so the card keeps the taller view's height and nothing below it moves.
+  // `invisible` also takes the hidden one out of the tab order and the accessibility tree.
+  const layer = (id: View) => cn('col-start-1 row-start-1 min-w-0 transition-opacity duration-150 ease-out motion-reduce:transition-none', showing !== id && 'invisible opacity-0')
 
   return (
     <section className={cn(SURFACE, '@container p-5')} aria-labelledby="contract-money">
@@ -38,25 +63,15 @@ export function ContractSummary({ contract, user }: { contract: ContractDetail; 
         {ledger && <Segmented label="Contract view" options={VIEWS} value={view} onChange={setView} />}
       </div>
 
-      {view === 'activity' && ledger ? (
-        <EscrowPrismChart scope="contract" role={user.role} milestones={milestones} transactions={transactions} title="Contract activity" hideTitle />
+      {ledger ? (
+        <div className="grid">
+          <div className={cn(layer('breakdown'), 'self-center')}>{breakdown}</div>
+          <div className={layer('activity')}>
+            <EscrowPrismChart scope="contract" role={user.role} milestones={milestones} transactions={transactions} title="Contract activity" hideTitle />
+          </div>
+        </div>
       ) : (
-        <ContractArcGauge
-          slices={line.slices}
-          caption={line.progress}
-          split
-          footer={
-            <p className={cn('mt-3 border-t pt-3 text-[13px] leading-relaxed text-pretty text-muted-foreground', RULE)}>
-              {note ? (
-                <>
-                  <span className={cn(note.lead === 'Disputed' && 'text-amber-700 dark:text-amber-400')}>{note.lead}:</span> <span className="text-foreground">{note.title}</span> — {note.state}
-                </>
-              ) : (
-                'Every milestone is settled.'
-              )}
-            </p>
-          }
-        />
+        breakdown
       )}
     </section>
   )

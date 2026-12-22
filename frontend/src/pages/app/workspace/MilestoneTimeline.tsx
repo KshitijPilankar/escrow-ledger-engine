@@ -11,10 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api, formatInrShort, formatWhenFull, type ContractDetail, type MilestoneResponse, type MilestoneStatus, type SessionUser } from '@/lib/api'
 import { milestoneSteps } from '@/lib/domain'
-import { EASE_OUT } from '@/lib/motion'
 import { autoReleaseText } from '../overview/model'
 import { RULE, STROKE, SURFACE } from '../overview/parts'
-import { CTA } from '../shell-kit'
+import { CTA, PRESS } from './press'
 import { useActions } from './actions'
 import { dueText, hintFor, leadMilestone, milestoneButtons, rowStatus, type MilestoneButton } from './milestone-view'
 
@@ -35,7 +34,7 @@ function ActionButton({ b, className }: { b: MilestoneButton; className?: string
   const button = (
     <Button
       variant={b.rank === 'outline' ? 'outline' : b.rank === 'quiet' ? 'ghost' : 'default'}
-      className={cn(RANK[b.rank], b.tone === 'release' && RELEASE, className)}
+      className={cn(RANK[b.rank], PRESS, b.tone === 'release' && RELEASE, className)}
       disabled={!!b.disabledReason}
       onClick={() => b.request && open(b.request)}
     >
@@ -183,12 +182,12 @@ function MilestoneItem({ contract, m, user, open, onToggle, pulse, first, last }
         </div>
         {receipt && !open && <ActionButton b={receipt} className="relative z-10 -my-0.5 h-7 text-[13px] max-sm:hidden" />}
         <span className={cn('shrink-0 text-[14.5px] leading-snug font-medium tabular', cancelled && 'text-muted-foreground line-through')}>{formatInrShort(m.amountPaise)}</span>
-        <ChevronDown className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-[rotate] duration-200 ease-out motion-reduce:transition-none', open && 'rotate-180')} strokeWidth={STROKE} aria-hidden />
+        <ChevronDown className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-[rotate] duration-150 ease-out motion-reduce:transition-none', open && 'rotate-180')} strokeWidth={STROKE} aria-hidden />
       </div>
 
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div id={bodyId} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduce ? 0 : 0.24, ease: EASE_OUT }} className="overflow-hidden">
+          <motion.div id={bodyId} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduce ? 0 : 0.15, ease: 'easeOut' }} className="overflow-hidden">
             <div className="space-y-3 pt-0.5 pr-5 pb-5 pl-14">
               {m.description && <p className="max-w-[65ch] text-sm leading-relaxed text-pretty text-muted-foreground">{m.description}</p>}
               <StageTrail status={m.status} />
@@ -222,7 +221,7 @@ function MilestoneItem({ contract, m, user, open, onToggle, pulse, first, last }
 
 /* ================================================================ the card */
 
-export function MilestoneTimeline({ contract, user, linked, pulse, progress }: { contract: ContractDetail; user: SessionUser; linked: number | null; pulse: boolean; progress: string }) {
+export function MilestoneTimeline({ contract, user, linked, pulse }: { contract: ContractDetail; user: SessionUser; linked: number | null; pulse: boolean }) {
   const rows = [...contract.milestones].sort((a, b) => a.seq - b.seq)
   const lead = rows.some((m) => m.id === linked) ? linked : (leadMilestone(contract, user)?.id ?? null)
   // Rows the user opened or closed by hand. A new link starts over, so its milestone is always open.
@@ -233,12 +232,9 @@ export function MilestoneTimeline({ contract, user, linked, pulse, progress }: {
 
   return (
     <section className={cn(SURFACE, 'overflow-hidden')} aria-labelledby="contract-milestones">
-      <div className={cn('flex items-baseline justify-between gap-4 border-b px-5 py-3.5', RULE)}>
-        <h3 id="contract-milestones" className="text-[15px] font-medium">
-          Milestones
-        </h3>
-        <p className="text-[13px] text-muted-foreground tabular">{progress}</p>
-      </div>
+      <h3 id="contract-milestones" className={cn('border-b px-5 py-3.5 text-[15px] font-medium', RULE)}>
+        Milestones
+      </h3>
       <ol>
         {rows.map((m, i) => {
           const open = touched[m.id] ?? m.id === lead

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatInrShort, type ContractStatus, type SessionUser } from '@/lib/api'
@@ -13,7 +14,7 @@ import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 import { plural } from './overview/model'
 import { ErrorBanner, Segmented } from './overview/parts'
-import { CTA } from './shell-kit'
+import { CTA, PRESS } from './workspace/press'
 import { useActions } from './workspace/actions'
 import { ContractsWorkspace, contractTotal } from './workspace/ContractsWorkspace'
 
@@ -72,9 +73,9 @@ export default function ContractsPage() {
           <Skeleton className="h-10 w-48" />
           <Skeleton className="h-4 w-40" />
         </div>
-        <div className="grid gap-6 lg:grid-cols-[272px_minmax(0,1fr)] xl:grid-cols-[312px_minmax(0,1fr)]">
-          <Skeleton className="h-56 rounded-2xl" />
-          <Skeleton className="h-96 rounded-2xl" />
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Skeleton className="h-56 rounded-2xl lg:col-span-4" />
+          <Skeleton className="h-96 rounded-2xl lg:col-span-8" />
         </div>
       </div>
     )
@@ -133,7 +134,7 @@ export default function ContractsPage() {
             <h2 className="editorial-serif text-2xl">No contracts yet</h2>
             <p className="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">{EMPTY[user.role]}</p>
             {user.role === 'CLIENT' && (
-              <Button className={`${CTA} mt-5`} onClick={() => open({ kind: 'create-contract' })}>
+              <Button className={cn(CTA, PRESS, 'mt-5')} onClick={() => open({ kind: 'create-contract' })}>
                 <Plus aria-hidden /> New contract
               </Button>
             )}

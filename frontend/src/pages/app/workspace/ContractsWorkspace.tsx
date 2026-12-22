@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { api, firstName, formatInrShort, formatRelative, type ContractDetail, type SessionUser } from '@/lib/api'
 import { contractLine, counterparty, liveMilestones } from '../overview/model'
 import { DIVIDE, ROW, Rupees, STROKE, SURFACE } from '../overview/parts'
-import { CTA } from '../shell-kit'
+import { CTA, PRESS } from './press'
 import { useActions } from './actions'
 import { ContractSummary } from './ContractSummary'
 import { contractCue, shortDate } from './milestone-view'
@@ -60,7 +60,7 @@ function ContractList({ contracts, user, selectedId, onSelect }: { contracts: Co
   }, [contracts, query])
 
   return (
-    <nav aria-label="Contracts" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+    <nav aria-label="Contracts" className="min-w-0 lg:sticky lg:top-20 lg:col-span-4 lg:self-start">
       <label className="relative block">
         <span className="sr-only">Filter contracts</span>
         <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={STROKE} aria-hidden />
@@ -94,6 +94,7 @@ function startedText(c: ContractDetail): string {
 }
 
 const HAIRLINE = 'h-9 rounded-lg border-slate-900/[0.12] bg-white px-3 hover:bg-slate-50 dark:border-white/[0.12] dark:bg-[#101015] dark:hover:bg-[#15151C]'
+const SECONDARY = cn(HAIRLINE, PRESS)
 
 function ContractDetailPanel({ contract, user, linked, pulse }: { contract: ContractDetail; user: SessionUser; linked: number | null; pulse: boolean }) {
   const { open } = useActions()
@@ -114,18 +115,18 @@ function ContractDetailPanel({ contract, user, linked, pulse }: { contract: Cont
         </div>
         <div className="flex flex-wrap gap-2">
           {(isClient || isFreelancer) && (
-            <Button variant="outline" className={HAIRLINE} onClick={() => open({ kind: 'share', contract })}>
+            <Button variant="outline" className={SECONDARY} onClick={() => open({ kind: 'share', contract })}>
               Share invite
             </Button>
           )}
           {canAdd && (
-            <Button variant="outline" className={HAIRLINE} onClick={add}>
+            <Button variant="outline" className={SECONDARY} onClick={add}>
               <Plus strokeWidth={1.75} aria-hidden /> Add milestone
             </Button>
           )}
           {isFreelancer && contract.status === 'DRAFT' && (
             <Button
-              className={CTA}
+              className={cn(CTA, PRESS)}
               onClick={() =>
                 open({
                   kind: 'confirm',
@@ -153,7 +154,7 @@ function ContractDetailPanel({ contract, user, linked, pulse }: { contract: Cont
             {isClient ? 'Split the project into deliverables, each with its own amount and due date.' : `${firstName(contract.clientName)} hasn’t added milestones yet.`}
           </p>
           {canAdd && (
-            <Button className={cn(CTA, 'mt-4')} onClick={add}>
+            <Button className={cn(CTA, PRESS, 'mt-4')} onClick={add}>
               <Plus aria-hidden /> Add milestone
             </Button>
           )}
@@ -161,7 +162,7 @@ function ContractDetailPanel({ contract, user, linked, pulse }: { contract: Cont
       ) : (
         <>
           {liveMilestones(contract).length > 0 && <ContractSummary contract={contract} user={user} />}
-          <MilestoneTimeline contract={contract} user={user} linked={linked} pulse={pulse} progress={contractLine(contract, user.role).progress} />
+          <MilestoneTimeline contract={contract} user={user} linked={linked} pulse={pulse} />
         </>
       )}
     </div>
@@ -191,9 +192,9 @@ export function ContractsWorkspace({
   showList: boolean
 }) {
   return (
-    <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-6', showList && 'lg:grid-cols-[272px_minmax(0,1fr)] xl:grid-cols-[312px_minmax(0,1fr)]')}>
+    <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-6', showList && 'lg:grid-cols-12')}>
       {showList && <ContractList contracts={contracts} user={user} selectedId={selected.id} onSelect={onSelect} />}
-      <motion.div key={selected.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} className="min-w-0">
+      <motion.div key={selected.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: 'easeOut' }} className={cn('min-w-0', showList && 'lg:col-span-8')}>
         <ContractDetailPanel contract={selected} user={user} linked={linked} pulse={pulse} />
       </motion.div>
     </div>

@@ -112,7 +112,7 @@ export function milestoneButtons(contract: ContractDetail, m: MilestoneResponse,
     out.push({
       key: 'changes',
       label: 'Request changes',
-      rank: 'outline',
+      rank: 'quiet',
       disabledReason: m.revisionCount >= 2 ? 'You have used both change requests. Approve or open a dispute.' : undefined,
       request: {
         kind: 'confirm',

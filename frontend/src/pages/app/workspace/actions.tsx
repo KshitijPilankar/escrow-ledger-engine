@@ -127,8 +127,13 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   const [instance, setInstance] = useState(0)
   const clearTimer = useRef<number | undefined>(undefined)
 
+  // No dialog here has a Radix trigger, so remember what opened it and hand keyboard focus back.
+  const opener = useRef<HTMLElement | null>(null)
+
   const open = useCallback((next: ActionRequest) => {
     window.clearTimeout(clearTimer.current)
+    const from = document.activeElement
+    if (from instanceof HTMLElement && !from.closest('[role=dialog],[role=alertdialog]')) opener.current = from
     setReq(next)
     setInstance((n) => n + 1)
     setIsOpen(true)
@@ -137,7 +142,13 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   const close = useCallback(() => {
     setIsOpen(false)
     // Let the exit animation play before unmounting the content.
-    clearTimer.current = window.setTimeout(() => setReq(null), 220)
+    clearTimer.current = window.setTimeout(() => {
+      setReq(null)
+      // After the content has unmounted. The opener may be gone (the action changed its row); then leave focus be.
+      clearTimer.current = window.setTimeout(() => {
+        if (document.activeElement === document.body && opener.current?.isConnected) opener.current.focus()
+      }, 50)
+    }, 220)
   }, [])
 
   const value = useMemo(() => ({ open }), [open])
