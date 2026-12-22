@@ -2,7 +2,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
+  ArrowRight,
   ArrowUpLeft,
+  Bell,
   BookOpenCheck,
   FileText,
   Home,
@@ -24,17 +26,16 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
-import { AnimatedInr } from '@/components/animated-inr'
 import { Brand, BrandMark } from '@/components/brand'
 import { WorkspacePageSkeleton, WorkspaceSkeleton } from '@/components/page-skeleton'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { api, formatInrShort, onPendingWrites, roleLabel, type SessionUser, type UserRole } from '@/lib/api'
-import { escrowTotals } from '@/lib/workspace'
-import { initials } from '@/lib/domain'
+import { api, onPendingWrites, roleLabel, type SessionUser, type UserRole } from '@/lib/api'
+import { displayName, initials } from '@/lib/domain'
 import { GLIDE } from '@/lib/motion'
 import { paletteFilter, paletteValue } from '@/lib/palette-filter'
 import { useSession } from '@/lib/session-context'
@@ -42,6 +43,7 @@ import { useTheme, useWorkspaceTheme } from '@/lib/theme'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { attentionItems } from './attention'
 import { RolePicker } from './RolePicker'
+import { CTA, STROKE, TONE_DOT } from './shell-kit'
 import { ActionsProvider, useActions } from './workspace/actions'
 
 /* ================================================================ guard */
@@ -117,14 +119,22 @@ function ShellLayout({ user }: { user: SessionUser }) {
   }, [location.pathname])
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
+    <div className="min-h-svh bg-background text-foreground dark:bg-[#0B0B0F]">
       <PendingBar />
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-sidebar lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-sidebar lg:flex dark:border-white/[0.08] dark:bg-[#0B0B0F]">
         <SidebarContent user={user} group="aside" />
       </aside>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="left" className="w-64 border-sidebar-border bg-sidebar p-0 sm:max-w-64" showCloseButton={false}>
+        <SheetContent side="left" className="w-64 border-sidebar-border bg-sidebar p-0 sm:max-w-64 dark:border-white/[0.08] dark:bg-[#0B0B0F]"
+          showCloseButton={false}
+          // Radix skips links when it picks the first focus, which would land on Sign out. Start on the current page instead.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            const nav = document.querySelector('[data-slot="sheet-content"] nav')
+            ;(nav?.querySelector<HTMLElement>('a[aria-current="page"]') ?? nav?.querySelector<HTMLElement>('a'))?.focus()
+          }}
+        >
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Navigation and account</SheetDescription>
           <SidebarContent user={user} group="drawer" />
@@ -148,11 +158,13 @@ function ShellLayout({ user }: { user: SessionUser }) {
 
 /* ================================================================ top utility bar */
 
+const ICON_BUTTON = 'size-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-white/[0.05]'
+
 function IconAction({ label, onClick, disabled, children, className }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode; className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className={cn('size-9 rounded-full text-muted-foreground hover:text-foreground', className)} onClick={onClick} disabled={disabled} aria-label={label}>
+        <Button variant="ghost" size="icon" className={cn(ICON_BUTTON, className)} onClick={onClick} disabled={disabled} aria-label={label}>
           {children}
         </Button>
       </TooltipTrigger>
@@ -163,9 +175,9 @@ function IconAction({ label, onClick, disabled, children, className }: { label: 
 
 function ThemeToggle() {
   const { theme, toggle } = useTheme()
-  const next = theme === 'dark' ? 'Light' : 'Dark'
+  const next = theme === 'dark' ? 'Alabaster Light' : 'Obsidian Dark'
   return (
-    <IconAction label={`Switch to ${next} theme`} onClick={toggle}>
+    <IconAction label={`Switch to ${next}`} onClick={toggle}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={theme}
@@ -175,10 +187,76 @@ function ThemeToggle() {
           transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           className="grid place-items-center"
         >
-          {theme === 'dark' ? <Moon className="size-4" aria-hidden /> : <Sun className="size-4" aria-hidden />}
+          {theme === 'dark' ? <Moon className="size-4" strokeWidth={STROKE} aria-hidden /> : <Sun className="size-4" strokeWidth={STROKE} aria-hidden />}
         </motion.span>
       </AnimatePresence>
     </IconAction>
+  )
+}
+
+
+/** What is waiting on the signed-in user, from the same list as Overview's "Needs your action". */
+function NotificationsBell({ user }: { user: SessionUser }) {
+  const { data } = useWorkspace()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const items = useMemo(() => (data ? attentionItems(user, data.contracts) : []), [data, user])
+  const label = items.length ? `Notifications, ${items.length} waiting on you` : 'Notifications'
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon" className={cn(ICON_BUTTON, 'relative')} aria-label={label}>
+              <Bell className="size-4" strokeWidth={STROKE} aria-hidden />
+              {items.length > 0 && <span className="absolute top-2 right-2 size-1.5 rounded-full bg-indigo-500" aria-hidden />}
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Notifications</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" sideOffset={8} className="w-[min(22rem,calc(100vw-2rem))] gap-0 rounded-xl p-0 dark:bg-[#101015] dark:ring-white/[0.08]">
+        <div className="flex items-baseline justify-between border-b px-4 py-3">
+          <p className="text-sm font-medium">Notifications</p>
+          <p className="text-xs text-muted-foreground tabular">{items.length ? `${items.length} waiting` : 'All clear'}</p>
+        </div>
+        {items.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-muted-foreground">Nothing needs your action right now.</p>
+        ) : (
+          <ul className="max-h-80 overflow-y-auto p-1.5">
+            {items.slice(0, 8).map((it) => (
+              <li key={it.key}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    navigate(it.to, { state: { contractId: it.contract.id, milestoneId: it.milestone?.id, at: Date.now() } })
+                  }}
+                  className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:bg-muted dark:hover:bg-white/[0.04] dark:focus-visible:bg-white/[0.04]"
+                >
+                  <span className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', TONE_DOT[it.tone])} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-sm font-medium">{it.verb}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular">{it.detail}</span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{it.milestone ? `${it.milestone.title} · ${it.contract.title}` : it.contract.title}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link
+          to="/contracts"
+          onClick={() => setOpen(false)}
+          className="group flex items-center justify-between border-t px-4 py-2.5 text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground"
+        >
+          Open contracts <ArrowRight className="size-3.5 transition-[translate] group-hover:translate-x-0.5" strokeWidth={STROKE} aria-hidden />
+        </Link>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -186,7 +264,7 @@ function ThemeToggle() {
 function PrimaryAction({ user }: { user: SessionUser }) {
   const { open } = useActions()
   const { data } = useWorkspace()
-  const cls = 'h-9 rounded-full px-3 sm:px-4'
+  const cls = cn(CTA, 'px-2.5 sm:px-3.5')
   switch (user.role) {
     case 'CLIENT':
       return (
@@ -208,7 +286,7 @@ function PrimaryAction({ user }: { user: SessionUser }) {
         <Button asChild className={cls}>
           <Link to="/disputes" aria-label={n > 0 ? `Decision queue, ${n} open` : 'Decision queue'}>
             <Scale aria-hidden /> <span className="hidden sm:inline">Decision queue</span>
-            {n > 0 && <span className="min-w-5 rounded-full bg-white px-1.5 text-center text-xs leading-5 font-semibold text-[#1f1e1a] tabular">{n}</span>}
+            {n > 0 && <span className="text-white/70 tabular">{n}</span>}
           </Link>
         </Button>
       )
@@ -225,14 +303,13 @@ function PrimaryAction({ user }: { user: SessionUser }) {
 }
 
 function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpenMenu: () => void; onOpenPalette: () => void }) {
-  const { refresh, refreshing } = useWorkspace()
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   return (
-    <header className="sticky top-0 z-20 border-b bg-background/95">
+    <header className="sticky top-0 z-20 border-b bg-background dark:border-white/[0.08] dark:bg-[#0B0B0F]">
       <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-4 sm:px-6 lg:px-8">
-        <Button variant="ghost" size="icon" className="-ml-2 size-9 lg:hidden" onClick={onOpenMenu} aria-label="Open menu">
-          <Menu aria-hidden />
+        <Button variant="ghost" size="icon" className={cn(ICON_BUTTON, '-ml-2 lg:hidden')} onClick={onOpenMenu} aria-label="Open menu">
+          <Menu className="size-4" strokeWidth={STROKE} aria-hidden />
         </Button>
         <Link to="/dashboard" aria-label="Overview" className="mr-1 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden">
           <BrandMark />
@@ -242,20 +319,23 @@ function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpen
           type="button"
           onClick={onOpenPalette}
           aria-label="Search for anything"
-          className="group ml-auto flex size-9 items-center justify-center gap-2 rounded-full text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:ml-0 sm:h-9 sm:w-full sm:max-w-[22rem] sm:justify-start sm:border sm:bg-card sm:px-3.5 sm:hover:border-foreground/15 dark:sm:bg-white/[0.03]"
+          aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+          className={cn(
+            'ml-auto flex size-9 items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
+            'sm:ml-0 sm:h-9 sm:w-full sm:max-w-[20rem] sm:justify-start sm:border sm:bg-card sm:px-3 sm:hover:border-foreground/20',
+            'dark:sm:border-white/[0.08] dark:sm:bg-white/[0.02] dark:sm:hover:border-white/[0.16]',
+          )}
         >
-          <Search className="size-4 shrink-0" aria-hidden />
+          <Search className="size-4 shrink-0" strokeWidth={STROKE} aria-hidden />
           <span className="hidden sm:inline">Search for anything</span>
-          <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-sans text-xs font-semibold text-muted-foreground sm:inline">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          <kbd className="ml-auto hidden rounded-[5px] border px-1.5 py-px font-mono text-[11px] leading-4 text-muted-foreground sm:inline dark:border-white/[0.1]">{isMac ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
 
         <div className="flex items-center gap-0.5 sm:ml-auto">
-          <IconAction label={refreshing ? 'Refreshing…' : 'Refresh data'} onClick={() => void refresh()} disabled={refreshing}>
-            <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
-          </IconAction>
           <ThemeToggle />
+          <NotificationsBell user={user} />
         </div>
-        <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
+        <span className="mx-1.5 hidden h-5 w-px bg-border sm:block dark:bg-white/[0.08]" aria-hidden />
         <PrimaryAction user={user} />
       </div>
     </header>
@@ -263,37 +343,6 @@ function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpen
 }
 
 /* ================================================================ sidebar */
-
-function WalletPill({ user }: { user: SessionUser }) {
-  const { data } = useWorkspace()
-  if (!data) return <div className="h-[60px] animate-pulse rounded-xl bg-muted" />
-  let label = 'Wallet'
-  let paise = data.wallet?.balancePaise ?? 0
-  let note = 'Available balance'
-  if (user.role === 'ADMIN') {
-    label = 'Platform escrow'
-    paise = (data.accounts ?? []).filter((a) => a.type === 'ESCROW').reduce((s, a) => s + a.balancePaise, 0)
-    note = 'Held across all milestones'
-  } else if (user.role === 'ARBITRATOR') {
-    const queue = data.disputes ?? []
-    label = 'Dispute queue'
-    paise = queue.reduce((s, d) => s + d.amountPaise, 0)
-    note = `${queue.length} open case${queue.length === 1 ? '' : 's'}`
-  } else {
-    const locked = escrowTotals(data.contracts)
-    note = `${formatInrShort(locked.locked + locked.disputed)} locked in escrow`
-  }
-  return (
-    <div className="rounded-xl border bg-card p-3 dark:bg-white/[0.03]">
-      <p className="flex items-center justify-between text-xs font-medium tracking-[0.06em] text-muted-foreground uppercase">
-        {label}
-        <span className="size-1.5 rounded-full bg-emerald-500" title="Live" />
-      </p>
-      <AnimatedInr paise={paise} className="mt-0.5 block font-heading text-lg font-medium tabular" />
-      <p className="text-xs text-muted-foreground">{note}</p>
-    </div>
-  )
-}
 
 interface Module {
   to: string
@@ -347,41 +396,40 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
   }
 
   const nav = modulesFor(user.role).map((m) => ({ ...m, badge: m.to === '/contracts' ? badges.action : m.to === '/disputes' ? badges.disputes : 0 }))
+  const name = displayName(user.fullName)
 
   return (
-    <div className="flex h-full w-full flex-col gap-5 p-3">
-      <div className="flex h-8 items-center px-1.5 pt-1">
+    <div className="flex h-full w-full flex-col">
+      {/* Same height and hairline as the top bar, so the two read as one frame. */}
+      <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4 dark:border-white/[0.08]">
         <Brand to="/dashboard" />
       </div>
 
       {/* Each sidebar instance (desktop aside, mobile drawer) glides its own highlight. */}
       <LayoutGroup id={`sidebar-${group}`}>
-        <nav className="space-y-0.5" aria-label="Main">
+        <nav className="flex-1 space-y-px overflow-y-auto p-3" aria-label="Main">
           {nav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               className={({ isActive }) =>
                 cn(
-                  'relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  isActive ? 'text-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-foreground',
+                  'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  isActive ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
                 )
               }
             >
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <motion.span
-                      layoutId="sidebar-active"
-                      transition={GLIDE}
-                      className="absolute inset-0 rounded-lg bg-card shadow-xs ring-1 ring-border dark:bg-white/[0.07] dark:shadow-none dark:ring-white/[0.06]"
-                      aria-hidden
-                    />
+                    <motion.span layoutId="sidebar-active" transition={GLIDE} className="absolute inset-0 rounded-md bg-sidebar-accent dark:bg-white/[0.05]" aria-hidden>
+                      <span className="absolute top-2 bottom-2 -left-3 w-0.5 rounded-r-full bg-indigo-500" />
+                    </motion.span>
                   )}
-                  <n.icon className={cn('relative size-4 transition-colors', isActive && 'text-primary dark:text-[#a5b0ff]')} aria-hidden />
-                  <span className="relative">{n.label}</span>
+                  <n.icon className={cn('relative size-4 shrink-0', isActive ? 'text-foreground' : 'text-zinc-500')} strokeWidth={STROKE} aria-hidden />
+                  <span className="relative truncate">{n.label}</span>
                   {n.badge > 0 && (
-                    <span className={cn('relative ml-auto min-w-5 rounded-full px-1.5 text-center text-xs leading-5 tabular', n.to === '/disputes' ? 'bg-amber-100 text-amber-800' : 'bg-accent text-accent-foreground')}>
+                    <span className={cn('relative ml-auto text-xs tabular', n.to === '/disputes' ? 'text-amber-700' : 'text-muted-foreground')} aria-label={`${n.badge} waiting`}>
                       {n.badge}
                     </span>
                   )}
@@ -392,22 +440,20 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
         </nav>
       </LayoutGroup>
 
-      <WalletPill user={user} />
-
-      <div className="mt-auto space-y-2">
-        <Link to="/" className="flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-          <ArrowUpLeft className="size-3.5" aria-hidden /> Home page
+      <div className="space-y-1 border-t border-sidebar-border p-3 dark:border-white/[0.08]">
+        <Link to="/" className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+          <ArrowUpLeft className="size-4 text-zinc-500" strokeWidth={STROKE} aria-hidden /> Home page
         </Link>
-        <div className="flex items-center gap-2.5 rounded-xl border bg-card p-2 dark:bg-white/[0.03]">
-          <Link to="/settings" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50" title="Settings">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.19_285)] text-xs font-semibold text-white">{initials(user.fullName)}</span>
+        <div className="flex items-center gap-1 rounded-md transition-colors hover:bg-sidebar-accent">
+          <Link to="/settings" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50" title="Settings">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold text-foreground ring-1 ring-border dark:bg-white/[0.06] dark:ring-white/[0.08]">{initials(name)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{user.fullName}</span>
-              <span className="block truncate text-xs text-muted-foreground">{roleLabel(user.role)}</span>
+              <span className="block truncate text-sm leading-5 font-medium">{name}</span>
+              <span className="block truncate text-xs leading-4 text-muted-foreground">{roleLabel(user.role)}</span>
             </span>
           </Link>
-          <Button variant="ghost" size="icon-sm" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
-            {signingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut aria-hidden />}
+          <Button variant="ghost" size="icon-sm" className="mr-1 rounded-md text-muted-foreground hover:text-foreground" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
+            {signingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut strokeWidth={STROKE} aria-hidden />}
           </Button>
         </div>
       </div>

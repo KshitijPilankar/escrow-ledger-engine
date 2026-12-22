@@ -237,7 +237,23 @@ export function greeting(now = new Date()): string {
 export function greetingName(fullName: string, role: UserRole): string {
   if (role === 'ADMIN') return 'Admin'
   const first = fullName.trim().split(/\s+/)[0]
-  return first || fullName
+  return displayName(first || fullName)
+}
+
+/**
+ * A name as people write it: "KSHITIJ PILANKAR" and "kshitij pilankar" become "Kshitij Pilankar".
+ * Words already in mixed case ("McDonald", "DeSouza") are left as typed. Hyphen and apostrophe parts
+ * are capitalised separately ("O'NEIL-SMITH" → "O'Neil-Smith").
+ */
+export function displayName(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      if (word !== word.toUpperCase() && word !== word.toLowerCase()) return word
+      return word.toLowerCase().replace(/(^|[-'’])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase())
+    })
+    .join(' ')
 }
 
 /**

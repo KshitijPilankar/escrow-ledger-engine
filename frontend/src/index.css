@@ -30,6 +30,9 @@
 @theme inline {
     --font-heading: "Inter", "Inter Fallback", system-ui, sans-serif;
     --font-sans: "Inter", "Inter Fallback", system-ui, sans-serif;
+    /* Editorial pairing (Overview only): Instrument Serif for the greeting, Newsreader for hero rupee figures. */
+    --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --font-figure: "Newsreader", Georgia, "Times New Roman", serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -273,6 +276,23 @@
 
 @utility tabular {
     font-variant-numeric: tabular-nums;
+}
+
+/* Newsreader hero figure: lining tabular digits, crisp tight tracking, optical size follows the font size.
+   Never synthesise a bold the family does not ship. */
+@utility figure-serif {
+    font-family: var(--font-figure);
+    font-variant-numeric: lining-nums tabular-nums;
+    font-optical-sizing: auto;
+    letter-spacing: -0.02em;
+    font-synthesis: none;
+}
+
+/* Instrument Serif greeting: one weight (400) in roman and italic; no faux bold. */
+@utility editorial-serif {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-synthesis: none;
 }
 
 /* Display headline: weight 500, -0.035em tracking, tight leading. */

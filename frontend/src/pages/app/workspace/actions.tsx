@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
   AlertCircle,
   CalendarClock,
@@ -28,6 +28,8 @@ import { Label } from '@/components/ui/label'
 import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { GLIDE } from '@/lib/motion'
+import { CTA } from '../shell-kit'
 import {
   api,
   firstName,
@@ -311,27 +313,14 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="cc-email">Freelancer’s email</Label>
-          <Input id="cc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="priya@example.com" className="h-10" />
+          <Input id="cc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="priya@example.com" className="h-10" aria-describedby="cc-email-help" />
+          <p id="cc-email-help" className="text-xs text-muted-foreground">
+            Use a registered freelancer account email on this workspace
+          </p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="cc-hours">Review window</Label>
-          <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-labelledby="cc-hours">
-            {['24', '48', '72', '120'].map((h) => (
-              <button
-                type="button"
-                key={h}
-                role="radio"
-                aria-checked={hours === h}
-                onClick={() => setHours(h)}
-                className={cn(
-                  'h-9 rounded-lg border text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  hours === h ? 'border-primary bg-accent text-accent-foreground' : 'hover:border-primary/40',
-                )}
-              >
-                {h} h
-              </button>
-            ))}
-          </div>
+          <Label id="cc-hours-label">Review window</Label>
+          <ReviewWindowControl value={hours} onChange={setHours} />
           <p className="text-xs text-muted-foreground">How long you get to review each delivery before it releases on its own.</p>
         </div>
       </div>
@@ -340,11 +329,56 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
         <Button type="button" variant="outline" onClick={onClose} className="h-9">
           Cancel
         </Button>
-        <Button type="submit" disabled={busy} className="h-9">
+        <Button type="submit" disabled={busy} className={CTA}>
           {busy && <Loader2 className="animate-spin" aria-hidden />} Create contract
         </Button>
       </DialogFooter>
     </form>
+  )
+}
+
+const REVIEW_HOURS = ['24', '48', '72', '120'] as const
+
+/** Segmented control for the review window: one hairline track, a highlight that glides to the pick, arrow keys move it. */
+function ReviewWindowControl({ value, onChange }: { value: string; onChange: (h: string) => void }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([])
+  function onKeyDown(e: React.KeyboardEvent, i: number) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = (i + step + REVIEW_HOURS.length) % REVIEW_HOURS.length
+    onChange(REVIEW_HOURS[next])
+    refs.current[next]?.focus()
+  }
+  return (
+    <LayoutGroup id="cc-hours">
+      <div className="grid grid-cols-4 gap-0.5 rounded-lg border bg-muted/60 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.02]" role="radiogroup" aria-labelledby="cc-hours-label">
+        {REVIEW_HOURS.map((h, i) => {
+          const on = value === h
+          return (
+            <button
+              type="button"
+              key={h}
+              ref={(el) => {
+                refs.current[i] = el
+              }}
+              role="radio"
+              aria-checked={on}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onChange(h)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+              className={cn(
+                'relative h-8 rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {on && <motion.span layoutId="cc-hours-active" transition={GLIDE} className="absolute inset-0 rounded-md bg-card shadow-xs ring-1 ring-border dark:bg-white/[0.08] dark:shadow-none dark:ring-white/[0.08]" aria-hidden />}
+              <span className="relative tabular">{h}h</span>
+            </button>
+          )
+        })}
+      </div>
+    </LayoutGroup>
   )
 }
 
