@@ -42,7 +42,7 @@ export default function App() {
             <Route path="/dashboard" element={<Overview />} />
             <Route path="/contracts/:id?" element={<ContractsPage />} />
             <Route path="/payments" element={<PaymentsPage />} />
-            <Route path="/disputes" element={<DisputesPage />} />
+            <Route path="/disputes/:id?" element={<DisputesPage />} />
             <Route path="/inspector" element={<Inspector />} />
             <Route path="/settings" element={<SettingsPage />} />
             {/* AppShell shows the role picker here, or sends the user on if they already have a role. */}

@@ -1,255 +1,179 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { CheckCircle2, Download, FileText, Gavel, Loader2, Quote, Scale, ShieldCheck } from 'lucide-react'
+/*
+ * Disputes (/app/disputes and /app/disputes/:id): editorial header, a sticky list of cases, and the
+ * arbitration workspace for the chosen one. The id in the address is the dispute's.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cn } from 'cn'
-import { FileProof } from '@/components/file-proof'
-import { FilterTabs } from '@/components/filter-tabs'
-import { StatusPill } from '@/components/status-pill'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { GLIDE } from '@/lib/motion'
-import { api, formatInr, formatRelative, formatWhenFull, type SessionUser } from '@/lib/api'
-import { fileKind, formatBytes } from '@/lib/domain'
+import { formatInrShort, type SessionUser } from '@/lib/api'
+import { displayName } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 import { useCases, type Case } from './cases'
-import { PageHeader } from './page-header'
-import { useActions } from './workspace/actions'
+import { CaseWorkspace } from './disputes/CaseWorkspace'
+import { DIVIDE, ErrorBanner, Rupees, ROW, Segmented, SURFACE } from './overview/parts'
 
 type Tab = 'OPEN' | 'RESOLVED'
 
-function CaseDetail({ c, user }: { c: Case; user: SessionUser }) {
-  const { open } = useActions()
-  const navigate = useNavigate()
-  const v = c.view
-  const isOpen = v.status === 'OPEN'
-  const released = v.resolution === 'RELEASE'
+function parties(c: Case, user: SessionUser) {
+  const client = displayName(c.contract.clientName)
+  const freelancer = displayName(c.contract.freelancerName)
+  if (user.role === 'CLIENT') return freelancer
+  if (user.role === 'FREELANCER') return client
+  return `${client} vs ${freelancer}`
+}
 
+function RailRow({ c, user, active, onSelect }: { c: Case; user: SessionUser; active: boolean; onSelect: () => void }) {
+  const open = c.view.status === 'OPEN'
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-medium tracking-[-0.02em]">{c.milestone.title}</h2>
-              <StatusPill status={v.status} />
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {c.contract.title} · {c.contract.clientName} vs {c.contract.freelancerName}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-muted-foreground">{isOpen ? 'Locked in escrow' : released ? 'Released to freelancer' : 'Refunded to client'}</p>
-            <p className="text-2xl font-medium tracking-[-0.02em] tabular">{formatInr(c.milestone.amountPaise)}</p>
-          </div>
-        </div>
-
-        <figure className="mt-5 rounded-xl bg-muted/60 p-4">
-          <Quote className="size-4 text-muted-foreground" aria-hidden />
-          <blockquote className="mt-2 text-[15px] leading-relaxed">{v.reason}</blockquote>
-          <figcaption className="mt-2 text-xs text-muted-foreground" title={formatWhenFull(v.openedAt)}>
-            Raised by {v.openedByName} · {formatRelative(v.openedAt)}
-          </figcaption>
-        </figure>
-
-        <div className="mt-5 flex flex-wrap gap-2">
-          {isOpen && user.role === 'ARBITRATOR' && (
-            <Button className="h-9 rounded-full bg-amber-400 text-amber-950 hover:bg-amber-300" onClick={() => open({ kind: 'resolve', contract: c.contract, milestone: c.milestone })}>
-              <Gavel aria-hidden /> Decide this dispute
-            </Button>
-          )}
-          <Button variant="outline" className="h-9 rounded-full" onClick={() => navigate('/contracts', { state: { contractId: c.contract.id, milestoneId: c.milestone.id, at: Date.now() } })}>
-            Open in contracts
-          </Button>
-          <Button variant="ghost" className="h-9 rounded-full" onClick={() => open({ kind: 'disputes', contract: c.contract, milestone: c.milestone })}>
-            Full history
-          </Button>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-        <h3 className="flex items-center gap-2 text-base font-medium">
-          <ShieldCheck className="size-4 text-primary" aria-hidden /> Evidence
-        </h3>
-        {v.latestDeliverableId ? (
-          <>
-            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border p-3">
-              <span className="grid size-10 place-items-center rounded-lg bg-accent">
-                <FileText className="size-5 text-primary" aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{v.latestDeliverableName}</p>
-                <p className="text-xs text-muted-foreground">
-                  {fileKind(v.latestDeliverableName)} · {formatBytes(v.latestDeliverableSizeBytes)} · uploaded {formatRelative(v.latestDeliverableUploadedAt)}
-                </p>
-              </div>
-              <Button asChild size="sm" variant="outline" className="h-8 rounded-full">
-                <a href={api.deliverables.downloadUrl(v.latestDeliverableId)}>
-                  <Download aria-hidden /> Download
-                </a>
-              </Button>
-            </div>
-            <FileProof sha256={v.latestDeliverableSha256} technical={user.role === 'ARBITRATOR'} className="mt-4" />
-          </>
-        ) : (
-          <p className="mt-3 text-sm text-muted-foreground">Nothing was delivered before this dispute was raised. The case rests on the written reasons.</p>
-        )}
-      </div>
-
-      <div className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-        <h3 className="flex items-center gap-2 text-base font-medium">
-          <Scale className="size-4 text-amber-600" aria-hidden /> Decision
-        </h3>
-        {isOpen ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {user.role === 'ARBITRATOR'
-              ? 'Read both sides and check the evidence, then release to the freelancer or refund the client.'
-              : 'Waiting for a neutral arbitrator. The money stays locked until they decide.'}
-          </p>
-        ) : (
-          <div className="mt-3 space-y-2 text-sm">
-            <p className="flex items-center gap-2 font-medium">
-              <CheckCircle2 className={cn('size-4', released ? 'text-emerald-600' : 'text-rose-600')} aria-hidden />
-              {released ? `Released to ${c.contract.freelancerName}` : `Refunded to ${c.contract.clientName}`}
-            </p>
-            <p className="text-muted-foreground" title={formatWhenFull(v.resolvedAt)}>
-              Decided by {v.resolvedByName ?? 'the arbitrator'} · {formatRelative(v.resolvedAt)}
-            </p>
-            {v.notes && <p className="rounded-lg bg-muted/60 p-3 leading-relaxed">“{v.notes}”</p>}
-          </div>
-        )}
-      </div>
-    </div>
+    <li>
+      <button type="button" onClick={onSelect} aria-current={active || undefined} className={cn(ROW, 'relative w-full px-4 py-3.5 text-left', active && 'bg-slate-900/[0.04] dark:bg-white/[0.05]')}>
+        {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-amber-500" aria-hidden />}
+        <span className="flex items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="line-clamp-2 text-sm font-medium break-words">{c.milestone.title}</span>
+            <span className="mt-0.5 block text-xs text-pretty break-words text-muted-foreground">
+              {c.contract.title} · {parties(c, user)}
+            </span>
+          </span>
+          <Rupees text={formatInrShort(c.milestone.amountPaise)} className="shrink-0 text-lg leading-tight" />
+        </span>
+        <span className={cn('mt-1.5 block text-xs', open ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>{open ? 'In arbitration' : 'Resolved'}</span>
+      </button>
+    </li>
   )
 }
 
 export default function DisputesPage() {
   const { user } = useSession() as { user: SessionUser }
-  const { data, loading, lastUpdated } = useWorkspace()
+  const { data, loading, error: workspaceError, refresh, lastUpdated } = useWorkspace()
+  const { id } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const { cases, error } = useCases(data?.contracts, lastUpdated)
-  const [tab, setTab] = useState<Tab>('OPEN')
-  const [selected, setSelected] = useState<number | null>(null)
+  const [picked, setPicked] = useState<Tab | null>(null)
+  const workspace = useRef<HTMLDivElement>(null)
+  const jumped = useRef(false)
 
   // Arrivals from the overview or Cmd+K name a milestone; open its latest case.
+  const wantedMilestone = (location.state as { milestoneId?: number } | null)?.milestoneId
   useEffect(() => {
-    const st = location.state as { milestoneId?: number } | null
-    if (!st?.milestoneId || !cases) return
-    const hit = cases.find((c) => c.milestone.id === st.milestoneId)
-    if (hit) {
-      setTab(hit.view.status === 'OPEN' ? 'OPEN' : 'RESOLVED')
-      setSelected(hit.view.id)
-    }
-  }, [location.state, cases])
+    if (id !== undefined || !wantedMilestone || !cases) return
+    const hit = cases.find((c) => c.milestone.id === wantedMilestone)
+    if (hit) navigate(`/disputes/${hit.view.id}`, { replace: true })
+  }, [id, wantedMilestone, cases, navigate])
 
-  const open = useMemo(() => (cases ?? []).filter((c) => c.view.status === 'OPEN'), [cases])
-  const resolved = useMemo(() => (cases ?? []).filter((c) => c.view.status === 'RESOLVED'), [cases])
+  // On a phone the workspace sits under the list, so bring it into view after a tap.
+  useEffect(() => {
+    if (!jumped.current) return
+    jumped.current = false
+    if (window.matchMedia('(max-width: 1023px)').matches) workspace.current?.scrollIntoView({ block: 'start' })
+  }, [id])
+
+  const all = cases ?? []
+  const open = all.filter((c) => c.view.status === 'OPEN')
+  const resolved = all.filter((c) => c.view.status === 'RESOLVED')
+  const linked = id === undefined ? undefined : all.find((c) => c.view.id === Number(id))
+  const tab: Tab = picked ?? linked?.view.status ?? (open.length ? 'OPEN' : 'RESOLVED')
   const list = tab === 'OPEN' ? open : resolved
-  const current = list.find((c) => c.view.id === selected) ?? list[0] ?? null
-  const lockedPaise = open.reduce((s, c) => s + c.milestone.amountPaise, 0)
+  const current = linked ?? list[0] ?? null
+  const missing = !!cases && id !== undefined && !linked
+  const heldPaise = open.reduce((s, c) => s + c.milestone.amountPaise, 0)
 
-  const title = user.role === 'ARBITRATOR' ? 'Decision queue' : 'Disputes'
-  const eyebrow = user.role === 'ARBITRATOR' ? 'Dispute resolution centre · arbitrator' : user.role === 'ADMIN' ? 'Dispute resolution centre · all contracts' : 'Dispute resolution centre · your contracts'
+  const summary = open.length
+    ? `${open.length} open · ${formatInrShort(heldPaise)} held in escrow`
+    : resolved.length
+      ? `Nothing open · ${resolved.length} resolved`
+      : 'Nothing is held for arbitration.'
 
-  if ((loading && !data) || (!cases && !error)) {
+  if ((loading && !data) || (data && !cases && !error)) {
     return (
       <div className="space-y-6" aria-busy>
-        <PageHeader eyebrow={eyebrow} title={title} aside={<Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading" />} />
-        <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-          <Skeleton className="h-80 rounded-2xl" />
-          <Skeleton className="h-80 rounded-2xl" />
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-12">
+          <Skeleton className="h-32 rounded-2xl lg:col-span-4" />
+          <Skeleton className="h-96 rounded-2xl lg:col-span-8" />
         </div>
       </div>
     )
   }
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={eyebrow}
-        title={title}
-        aside={
-          <div className="flex gap-6 text-right">
-            <div>
-              <p className="text-xs text-muted-foreground">Open</p>
-              <p className="text-lg font-medium tabular">{open.length}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Locked under dispute</p>
-              <p className="text-lg font-medium tabular">{formatInr(lockedPaise)}</p>
-            </div>
-          </div>
-        }
-      />
+  const failure = error || workspaceError
 
-      {error && (
-        <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
-          {error}
+  return (
+    <div data-page="disputes" className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Disputes</h1>
+          {cases && <p className="mt-1.5 text-sm text-muted-foreground tabular">{summary}</p>}
+        </div>
+        {open.length > 0 && resolved.length > 0 && (
+          <Segmented
+            label="Dispute status"
+            options={[
+              { id: 'OPEN', label: 'Open' },
+              { id: 'RESOLVED', label: 'Resolved' },
+            ]}
+            value={tab}
+            onChange={(next) => {
+              setPicked(next)
+              navigate('/disputes')
+            }}
+          />
+        )}
+      </header>
+
+      {failure && <ErrorBanner error={failure} onRetry={() => void refresh()} />}
+      {missing && <p className="text-sm text-muted-foreground">That case is not available to you. Showing the latest one instead.</p>}
+
+      {cases && all.length === 0 && (
+        <div className="px-4 py-20 text-center">
+          <h2 className="editorial-serif text-2xl">No open disputes</h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-pretty text-muted-foreground">
+            {user.role === 'ARBITRATOR'
+              ? 'A dispute raised by a client or freelancer arrives here for your decision.'
+              : 'If a delivery goes wrong, raise a dispute from the milestone. The money stays locked until an arbitrator decides.'}
+          </p>
         </div>
       )}
 
-      <FilterTabs
-        id="disputes"
-        label="Dispute status"
-        tabs={[
-          { key: 'OPEN', label: user.role === 'ARBITRATOR' ? 'Awaiting decision' : 'Open', count: open.length },
-          { key: 'RESOLVED', label: user.role === 'ARBITRATOR' ? 'Decided' : 'Resolved', count: resolved.length },
-        ]}
-        value={tab}
-        onChange={(key) => {
-          setTab(key)
-          setSelected(null)
-        }}
-      />
-
-      {list.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-card p-12 text-center">
-          <CheckCircle2 className="mx-auto size-7 text-emerald-500" aria-hidden />
-          <p className="mt-3 font-medium">{tab === 'OPEN' ? 'No open disputes' : 'No resolved disputes yet'}</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            {tab === 'OPEN'
-              ? user.role === 'ARBITRATOR'
-                ? 'When a client or freelancer raises a dispute, it lands here for your decision.'
-                : 'If a delivery goes wrong, open a dispute from the milestone. The money stays locked until an arbitrator decides.'
-              : 'Decided cases, with the evidence and the arbitrator’s notes, are kept here.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <ul className="flex flex-col gap-1.5 lg:sticky lg:top-20 lg:max-h-[75vh] lg:self-start lg:overflow-y-auto max-lg:flex-row max-lg:overflow-x-auto max-lg:pb-1 max-lg:[&>*]:min-w-64">
-            {list.map((c) => {
-              const active = current?.view.id === c.view.id
-              return (
-                <li key={c.view.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(c.view.id)}
-                    aria-current={active || undefined}
-                    className={cn(
-                      'relative w-full rounded-xl border p-3.5 text-left transition-[color,background-color,border-color,box-shadow,opacity] outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                      active ? 'border-foreground/20 bg-card shadow-sm' : 'border-transparent bg-card/60 hover:border-border hover:bg-card',
-                    )}
-                  >
-                    {active && <motion.span layoutId="case-active" transition={GLIDE} className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-amber-500" />}
-                    <p className="line-clamp-2 text-sm font-medium">{c.milestone.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{c.contract.title}</p>
-                    <div className="mt-2 flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">{formatRelative(c.view.openedAt)}</span>
-                      <span className="font-medium tabular">{formatInr(c.milestone.amountPaise)}</span>
-                    </div>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          <AnimatePresence mode="wait">
-            {current && (
-              <motion.div key={current.view.id} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.18 }} className="min-w-0">
-                <CaseDetail c={current} user={user} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+      {current && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-12">
+          <nav aria-label="Cases" className="lg:sticky lg:top-20 lg:col-span-4 lg:max-h-[calc(100svh-6rem)] lg:self-start lg:overflow-y-auto">
+            <ul className={cn(SURFACE, 'divide-y overflow-hidden', DIVIDE)}>
+              {list.map((c) => (
+                <RailRow
+                  key={c.view.id}
+                  c={c}
+                  user={user}
+                  active={c.view.id === current.view.id}
+                  onSelect={() => {
+                    jumped.current = true
+                    setPicked(null)
+                    navigate(`/disputes/${c.view.id}`)
+                  }}
+                />
+              ))}
+            </ul>
+          </nav>
+          <div ref={workspace} className="min-w-0 scroll-mt-20 lg:col-span-8">
+            <CaseWorkspace
+              key={current.view.id}
+              c={current}
+              cases={all}
+              ledger={data?.ledger ?? []}
+              user={user}
+              // Pin the case first, so it stays on screen after the decision moves it to Resolved.
+              onResolve={() => {
+                setPicked(null)
+                navigate(`/disputes/${current.view.id}`, { replace: true })
+              }}
+            />
+          </div>
         </div>
       )}
     </div>
