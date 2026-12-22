@@ -430,8 +430,9 @@ html:has([data-page="payments"]) { scrollbar-gutter: stable; }
 html:has([data-page="payments"]) body[data-scroll-locked] { margin-right: 0 !important; }
 
 /* Printing the Payments receipt drawer: only the statement, on a white A4 sheet, whichever theme is on screen.
-   The page is named so the Contracts certificate keeps its own margins. */
-@page receipt { size: A4; margin: 18mm; }
+   The page is named so the Contracts certificate keeps its own margins. With no page margin the browser has
+   nowhere to stamp its URL and date, so the statement carries the margin as padding instead. */
+@page receipt { size: A4; margin: 0; }
 
 @media print {
     html:has(.print-statement) { page: receipt; }
@@ -456,7 +457,7 @@ html:has([data-page="payments"]) body[data-scroll-locked] { margin-right: 0 !imp
     }
     [data-slot="sheet-content"]:has(.print-statement) > :not(:has(.print-statement)) { display: none !important; }
     [data-slot="sheet-content"]:has(.print-statement) > div { overflow: visible !important; }
-    .print-statement { padding: 0 !important; }
+    .print-statement { padding: 18mm 20mm !important; }
     .print-statement span { background: transparent !important; color: inherit !important; }
     .print-statement span.rounded-full { padding-left: 0; }
     .print-fact { break-inside: avoid; padding-block: 3.2mm; font-size: 11pt; }

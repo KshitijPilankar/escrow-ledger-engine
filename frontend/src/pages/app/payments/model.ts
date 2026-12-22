@@ -3,7 +3,7 @@
  */
 import { toast } from 'sonner'
 import { formatInrShort, type ContractDetail, type LedgerViewRow, type LedgerTxType, type MilestoneResponse, type WalletEntryRow } from '@/lib/api'
-import { ACCOUNT_TYPE_LABEL, TX_LABEL } from '@/lib/domain'
+import { ACCOUNT_TYPE_LABEL, receiptReference, TX_LABEL } from '@/lib/domain'
 
 export type Source = 'ledger' | 'wallet'
 
@@ -20,6 +20,8 @@ export interface TxRow {
   from: string
   to: string
   createdAt: string
+  /** Identifies the milestone, so its lock and release share one. Null if the milestone is not loaded. */
+  reference: string | null
 }
 
 export const STATUS: Record<LedgerTxType, { word: string; tone: string }> = {
@@ -50,7 +52,15 @@ export function milestoneIndex(contracts: ContractDetail[]) {
   return index
 }
 
+// The same inputs as the receipt opened from Contracts, so a milestone has one reference everywhere.
+function referenceOf(hit: { contract: ContractDetail; milestone: MilestoneResponse } | undefined): string | null {
+  if (!hit) return null
+  const { contract, milestone } = hit
+  return receiptReference([contract.title, milestone.seq, milestone.title, milestone.createdAt, milestone.amountPaise])
+}
+
 export function ledgerRows(ledger: LedgerViewRow[], contracts: ContractDetail[]): TxRow[] {
+  const index = milestoneIndex(contracts)
   return [...ledger]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.transactionId - a.transactionId)
     .map((r) => ({
@@ -64,6 +74,7 @@ export function ledgerRows(ledger: LedgerViewRow[], contracts: ContractDetail[])
       from: ACCOUNT_TYPE_LABEL[r.debitAccountType],
       to: ACCOUNT_TYPE_LABEL[r.creditAccountType],
       createdAt: r.createdAt,
+      reference: referenceOf(index.get(r.milestoneId)),
     }))
 }
 
@@ -80,6 +91,7 @@ export function walletRows(entries: WalletEntryRow[], contracts: ContractDetail[
     from: e.amountPaise < 0 ? 'Wallet' : 'Escrow',
     to: e.amountPaise < 0 ? 'Escrow' : 'Wallet',
     createdAt: e.createdAt,
+    reference: referenceOf(index.get(e.milestoneId)),
   }))
 }
 

@@ -14,7 +14,7 @@ import { TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { plural } from './overview/model'
-import { ErrorBanner, RULE, Rupees, Segmented, STROKE, SURFACE } from './overview/parts'
+import { DIVIDE, ErrorBanner, RULE, Rupees, Segmented, STROKE, SURFACE } from './overview/parts'
 import { CTA, PRESS } from './workspace/press'
 import { amountText, downloadCsv, ledgerRows, stamp, STATUS, walletRows, type Source, type TxRow } from './payments/model'
 import { ReceiptDrawer } from './payments/ReceiptDrawer'
@@ -51,26 +51,25 @@ function Figures({ user, data }: { user: SessionUser; data: WorkspaceData }) {
       : { label: 'Wallet balance', paise: data.wallet?.balancePaise ?? 0, note: user.role === 'CLIENT' ? 'Refunds land here' : 'Payouts land here' },
   ]
   return (
-    <dl className={cn('grid grid-cols-2 border-y lg:grid-cols-4', RULE)}>
-      {figures.map((f, i) => (
-        <div
-          key={f.label}
-          className={cn('min-w-0 py-4 sm:py-5', RULE, i % 2 === 1 && 'border-l pl-4 sm:pl-6', i > 1 && 'border-t lg:border-t-0', i === 2 && 'lg:border-l lg:pl-6', i % 2 === 0 && 'pr-4')}
-        >
-          <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
-          <dd className="mt-1.5">
-            <Rupees text={formatInrShort(f.paise)} className="block text-[26px] leading-tight sm:text-[32px]" />
-            <span className="mt-1 block text-xs text-muted-foreground">{f.note}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <section aria-label="Balances" className={SURFACE}>
+      <dl className={cn('grid divide-y md:grid-cols-4 md:divide-x md:divide-y-0', DIVIDE)}>
+        {figures.map((f) => (
+          <div key={f.label} className="min-w-0 px-5 py-4 sm:py-5">
+            <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
+            <dd className="mt-1.5">
+              <Rupees text={formatInrShort(f.paise)} className="block text-[26px] leading-tight lg:text-[32px]" />
+              <span className="mt-1 block text-xs text-muted-foreground">{f.note}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
 /* ================================================================ ledger */
 
-/** Stacked by default, a real table row from @2xl (672 px of card). */
+/** Stacked by default, a real table row from @2xl (672 px of card). The reference joins the time from @4xl. */
 const CELL = '@2xl:table-cell @2xl:px-3 @2xl:py-3.5 @2xl:align-middle @2xl:first:pl-5 @2xl:last:pr-5'
 const HEAD = 'px-3 py-2.5 text-left font-medium first:pl-5 last:pr-5'
 
@@ -82,14 +81,22 @@ function Row({ r, onOpen }: { r: TxRow; onOpen: (r: TxRow) => void }) {
       role="row"
       className={cn(
         'relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-t px-5 py-3.5 transition-colors duration-150 ease-out first:border-t-0 @2xl:table-row @2xl:p-0',
-        'hover:bg-slate-900/[0.025] has-[:focus-visible]:bg-slate-900/[0.04] dark:hover:bg-white/[0.025] dark:has-[:focus-visible]:bg-white/[0.045]',
+        'hover:bg-slate-50/80 has-[:focus-visible]:bg-slate-900/[0.04] dark:hover:bg-white/[0.03] dark:has-[:focus-visible]:bg-white/[0.045]',
         RULE,
       )}
     >
       <td role="cell" className={cn(CELL, 'order-5 self-center text-[13.5px] whitespace-nowrap text-muted-foreground tabular')}>
         <time dateTime={r.createdAt}>
           <span className="block">{at.day}</span>
-          <span className="block text-xs">{at.time}</span>
+          <span className="block text-xs">
+            {at.time}
+            {r.reference && (
+              <>
+                <span className="hidden @4xl:inline"> · </span>
+                <span className="block font-mono text-[11px] @4xl:inline">{r.reference}</span>
+              </>
+            )}
+          </span>
         </time>
       </td>
       <td role="cell" className={cn(CELL, 'order-1 min-w-0')}>
@@ -153,6 +160,14 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
   const q = query.trim().toLowerCase()
   const filtered = rows.filter((r) => (active === 'ALL' || r.type === active) && (!q || [r.milestone, r.contract, TX_LABEL[r.type], STATUS[r.type].word].some((s) => s.toLowerCase().includes(q))))
 
+  const narrowed = q !== '' || active !== 'ALL'
+  const shown = Math.min(limit, filtered.length)
+  const reset = () => {
+    setQuery('')
+    setFilter('ALL')
+    setLimit(PAGE)
+  }
+
   const openReceipt = (r: TxRow) => {
     setReceipt(r)
     setReceiptOpen(true)
@@ -206,20 +221,7 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
         {filtered.length === 0 ? (
           <div className="px-5 py-14 text-center text-sm text-muted-foreground">
             {rows.length > 0 ? (
-              <>
-                <p>No transaction matches.</p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(PRESS, 'mt-2')}
-                  onClick={() => {
-                    setQuery('')
-                    setFilter('ALL')
-                  }}
-                >
-                  Clear search and filter
-                </Button>
-              </>
+              <p>No transaction matches.</p>
             ) : source === 'wallet' && data.ledger?.length ? (
               <p>Nothing has reached your wallet yet. The escrow ledger shows what is locked and released.</p>
             ) : (
@@ -230,7 +232,7 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
           <table role="table" className="block w-full @2xl:table">
             <thead role="rowgroup" className="sr-only @2xl:not-sr-only @2xl:table-header-group">
               <tr role="row" className="text-xs font-medium text-muted-foreground">
-                <th role="columnheader" scope="col" className={cn(HEAD, 'w-32')}>
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-32 @4xl:w-52')}>
                   Date
                 </th>
                 <th role="columnheader" scope="col" className={cn(HEAD, 'w-[30%]')}>
@@ -257,14 +259,23 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
             </tbody>
           </table>
         )}
-        {filtered.length > 0 && (
-          <div className={cn('flex min-h-11 items-center justify-between border-t px-5 py-1.5 text-xs text-muted-foreground tabular', RULE)}>
-            <span>Showing {filtered.length > limit ? `${limit} of ${filtered.length}` : plural(filtered.length, 'transaction')}</span>
-            {filtered.length > limit && (
-              <Button variant="ghost" size="sm" className={PRESS} onClick={() => setLimit((l) => l + PAGE)}>
-                Show more
-              </Button>
-            )}
+        {rows.length > 0 && (
+          <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-t px-5 py-1.5 text-xs text-muted-foreground tabular', RULE)}>
+            <span role="status">
+              Showing {narrowed || filtered.length > limit ? `${shown} of ${plural(rows.length, 'transaction')}` : plural(rows.length, 'transaction')}
+            </span>
+            <div className="-mr-2.5 flex items-center gap-1">
+              {narrowed && (
+                <Button variant="ghost" size="sm" className={PRESS} onClick={reset}>
+                  Reset filters
+                </Button>
+              )}
+              {filtered.length > limit && (
+                <Button variant="ghost" size="sm" className={PRESS} onClick={() => setLimit((l) => l + PAGE)}>
+                  Show more
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -282,7 +293,7 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
           }}
           className="gap-4"
         >
-          <TabsList variant="line" aria-label="Transaction source" className={cn('w-full justify-start gap-6 border-b p-0 group-data-horizontal/tabs:h-10', RULE)}>
+          <TabsList variant="line" aria-label="Transaction source" className={'w-full justify-start gap-6 border-b border-slate-900/[0.1] p-0 group-data-horizontal/tabs:h-10 dark:border-white/[0.1]'}>
             {SOURCES.map((s) => (
               <TabsTrigger key={s.id} value={s.id} className="h-full flex-none rounded-none px-0 group-data-horizontal/tabs:after:bottom-[-1px]">
                 {s.label}

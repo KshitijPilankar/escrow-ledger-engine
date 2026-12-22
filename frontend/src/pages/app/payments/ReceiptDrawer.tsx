@@ -2,14 +2,17 @@
  * Receipt for one money movement, in a right-hand drawer: total, then hairline-ruled facts, then print.
  * Printing shows only the statement, on white (see "print-statement" in index.css).
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Printer } from 'lucide-react'
+import { ArrowRight, Check, Copy, Printer } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from 'cn'
 import { BrandMark } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { formatBytes, receiptReference } from '@/lib/domain'
+import { formatInrShort } from '@/lib/api'
+import { formatBytes } from '@/lib/domain'
 import type { WorkspaceData } from '@/lib/workspace'
 import { Rupees } from '../overview/parts'
 import { CTA, PRESS } from '../workspace/press'
@@ -18,25 +21,81 @@ import { amountText, milestoneIndex, stampLine, STATUS, type TxRow } from './mod
 const HEADING = { FUND: 'Funds locked in escrow', RELEASE: 'Paid to freelancer', REFUND: 'Refunded to client' } as const
 const FLOW = { FUND: 'Client payment → Escrow', RELEASE: 'Escrow → Freelancer', REFUND: 'Escrow → Client wallet' } as const
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="print-fact grid grid-cols-[34%_minmax(0,1fr)] py-2.5 text-[13.5px]">
+    <div className={cn('print-fact grid grid-cols-[34%_minmax(0,1fr)] py-2.5 text-[13.5px]', className)}>
       <dt className="pr-3 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-right text-pretty break-words">{children}</dd>
     </div>
   )
 }
 
+function CopyReference({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+  const copy = () =>
+    navigator.clipboard.writeText(value).then(
+      () => setCopied(true),
+      () => toast.error('Could not copy the reference'),
+    )
+  return (
+    <>
+      <Button variant="ghost" size="icon-xs" className={cn(PRESS, '-my-1 -mr-1 ml-1.5 text-muted-foreground')} aria-label="Copy reference" title={copied ? 'Copied' : 'Copy'} onClick={copy}>
+        {copied ? <Check className="text-emerald-700 dark:text-emerald-300" aria-hidden /> : <Copy aria-hidden />}
+      </Button>
+      <span role="status" className="sr-only">
+        {copied ? 'Copied' : ''}
+      </span>
+    </>
+  )
+}
+
+/** What the ledger holds for this movement: two equal legs that cannot be edited afterwards. */
+function LedgerNote({ row }: { row: TxRow }) {
+  const amount = formatInrShort(Math.abs(row.amountPaise))
+  return (
+    <section aria-label="Ledger verification" className="mt-6 rounded-xl border border-foreground/[0.09] text-[12.5px] print:hidden">
+      <h3 className="border-b border-foreground/[0.07] px-4 py-2.5 font-medium">Ledger verification</h3>
+      <div className="px-4 py-3">
+        <p>Double-entry ledger · Balanced</p>
+        <dl className="mt-2 space-y-1 text-muted-foreground tabular">
+          {[
+            ['Debit', row.from],
+            ['Credit', row.to],
+          ].map(([side, account]) => (
+            <div key={side} className="flex justify-between gap-3">
+              <dt>
+                {side} · {account}
+              </dt>
+              <dd className="text-foreground">{amount}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2.5 leading-relaxed text-pretty text-muted-foreground">Immutable record: ledger entries are append-only and cannot be edited or deleted.</p>
+      </div>
+    </section>
+  )
+}
+
 function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
-  const [generated] = useState(() => new Date())
+  const [printedAt, setPrintedAt] = useState(() => new Date())
+  // Stamp the moment of printing, not of opening the drawer; flushed before the browser lays the page out.
+  useEffect(() => {
+    const onPrint = () => flushSync(() => setPrintedAt(new Date()))
+    window.addEventListener('beforeprint', onPrint)
+    return () => window.removeEventListener('beforeprint', onPrint)
+  }, [])
   const hit = milestoneIndex(data.contracts).get(row.milestoneId)
   const ledger = data.ledger ?? []
   const settle = ledger.find((r) => r.milestoneId === row.milestoneId && r.type !== 'FUND') ?? null
   const { word, tone } = STATUS[row.type]
   const contract = hit?.contract
   const milestone = hit?.milestone
-  // The same inputs as the receipt opened from Contracts, so a milestone has one reference everywhere.
-  const reference = contract && milestone ? receiptReference([contract.title, milestone.seq, milestone.title, milestone.createdAt, milestone.amountPaise]) : null
+  const { reference } = row
 
   const settledBy =
     !contract || !settle
@@ -68,8 +127,9 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
 
       <dl className="mt-7 divide-y divide-foreground/[0.07] border-y border-foreground/[0.07]">
         {reference && (
-          <Fact label="Reference">
+          <Fact label="Reference" className="print:hidden">
             <span className="tabular">{reference}</span>
+            <CopyReference value={reference} />
           </Fact>
         )}
         <Fact label="Milestone">{row.milestone}</Fact>
@@ -93,9 +153,11 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
         )}
       </dl>
 
+      <LedgerNote row={row} />
+
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground print:mt-8">Payments are simulated. Amounts in Indian rupees.</p>
       <p className="print-only mt-1 hidden text-xs leading-relaxed text-muted-foreground print:block">
-        {reference && `Reference ${reference} identifies this milestone in Milestone Escrow. `}Generated {stampLine(generated)}.
+        Printed {stampLine(printedAt)}
       </p>
     </div>
   )
