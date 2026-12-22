@@ -429,6 +429,10 @@
 html:has([data-page="payments"]) { scrollbar-gutter: stable; }
 html:has([data-page="payments"]) body[data-scroll-locked] { margin-right: 0 !important; }
 
+/* Ledger Inspector: filtering changes the page height; keep the gutter so nothing shifts sideways. */
+html:has([data-page="ledger"]) { scrollbar-gutter: stable; }
+html:has([data-page="ledger"]) body[data-scroll-locked] { margin-right: 0 !important; }
+
 /* Printing the Payments receipt drawer: only the statement, on a white A4 sheet, whichever theme is on screen.
    The page is named so the Contracts certificate keeps its own margins. With no page margin the browser has
    nowhere to stamp its URL and date, so the statement carries the margin as padding instead. */

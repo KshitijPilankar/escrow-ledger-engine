@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { AuditViewRow } from '@/lib/api'
 import { auditActionLabel } from '@/lib/domain'
 import { GLIDE } from '@/lib/motion'
+import { SURFACE } from './overview/parts'
 
 type Mode = 'DAY' | 'HOUR'
 
@@ -92,10 +93,10 @@ export function ActivityChart({ rows, className }: { rows: AuditViewRow[] | null
   const peak = buckets.reduce<Bucket | null>((m, b) => (b.count > (m?.count ?? 0) ? b : m), null)
 
   return (
-    <section className={cn('min-w-0 rounded-2xl border bg-card p-5 shadow-xs', className)} aria-labelledby="activity-title">
+    <section className={cn(SURFACE, 'min-w-0 p-5', className)} aria-labelledby="activity-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="activity-title" className="text-base font-medium">
+          <h2 id="activity-title" className="text-sm font-medium">
             Escrow activity
           </h2>
           <p className="text-xs text-muted-foreground">
