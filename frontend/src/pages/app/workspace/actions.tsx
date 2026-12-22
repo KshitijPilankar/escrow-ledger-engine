@@ -973,7 +973,7 @@ function DisputesSheet({ contract, milestone }: { contract: ContractDetail; mile
   return (
     <SheetContent className="w-full gap-0 sm:max-w-md">
       <SheetHeader className="border-b p-5">
-        <SheetTitle className="font-serif text-2xl leading-tight font-normal">Dispute history</SheetTitle>
+        <SheetTitle className="font-serif text-2xl leading-tight font-normal">Case timeline</SheetTitle>
         <SheetDescription>
           {milestone.title} · {contract.title}
         </SheetDescription>

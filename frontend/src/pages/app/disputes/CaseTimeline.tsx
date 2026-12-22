@@ -2,6 +2,7 @@
  * Case timeline drawer: the money and the case on one milestone, oldest first, on a 1 px thread.
  * Built only from what the server already returns (ledger rows, the latest deliverable, dispute records).
  */
+import { useRef } from 'react'
 import { cn } from 'cn'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatInrShort, type LedgerViewRow } from '@/lib/api'
@@ -49,6 +50,9 @@ function caseEvents(c: Case, cases: Case[], ledger: LedgerViewRow[]): Event[] {
 }
 
 export function CaseTimeline({ c, cases, ledger, open, onClose }: { c: Case; cases: Case[]; ledger: LedgerViewRow[]; open: boolean; onClose: () => void }) {
+  // The drawer is opened by a plain button, not a SheetTrigger, so focus is handed back by hand.
+  const opener = useRef<HTMLElement | null>(null)
+
   // Events recorded in the same minute share one time stamp.
   const groups: { stamp: string; events: Event[] }[] = []
   for (const event of caseEvents(c, cases, ledger)) {
@@ -60,7 +64,13 @@ export function CaseTimeline({ c, cases, ledger, open, onClose }: { c: Case; cas
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md dark:border-white/[0.08] dark:bg-[#101015]">
+      <SheetContent
+        onOpenAutoFocus={() => (opener.current = document.activeElement as HTMLElement | null)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          opener.current?.focus()
+        }}
+        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md dark:border-white/[0.08] dark:bg-[#101015]">
         <div className="border-b border-foreground/[0.07] px-6 py-5 pr-14">
           <SheetTitle className="font-serif text-2xl leading-tight font-normal">Case timeline</SheetTitle>
           <SheetDescription className="mt-1">

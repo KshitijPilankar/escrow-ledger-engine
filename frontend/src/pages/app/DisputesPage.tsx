@@ -7,41 +7,28 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cn } from 'cn'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatInrShort, type SessionUser } from '@/lib/api'
-import { displayName } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 import { useCases, type Case } from './cases'
 import { CaseWorkspace } from './disputes/CaseWorkspace'
-import { stampLine } from './payments/model'
 import { DIVIDE, ErrorBanner, Rupees, ROW, Segmented, SURFACE } from './overview/parts'
 
 type Tab = 'OPEN' | 'RESOLVED'
 
-function parties(c: Case, user: SessionUser) {
-  const client = displayName(c.contract.clientName)
-  const freelancer = displayName(c.contract.freelancerName)
-  if (user.role === 'CLIENT') return freelancer
-  if (user.role === 'FREELANCER') return client
-  return `${client} vs ${freelancer}`
-}
-
-function RailRow({ c, user, active, onSelect }: { c: Case; user: SessionUser; active: boolean; onSelect: () => void }) {
+function RailRow({ c, active, onSelect }: { c: Case; active: boolean; onSelect: () => void }) {
+  const resolved = c.view.status === 'RESOLVED'
+  const status = !resolved ? 'In arbitration' : c.view.resolution === 'RELEASE' ? 'Released' : 'Refunded'
   return (
     <li>
       <button type="button" onClick={onSelect} aria-current={active || undefined} className={cn(ROW, 'relative block w-full cursor-pointer px-4 py-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset', active && 'bg-slate-900/[0.04] hover:bg-slate-900/[0.04] dark:bg-white/[0.05] dark:hover:bg-white/[0.05]')}>
         {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-amber-500" aria-hidden />}
-        <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0">
-            <span className="line-clamp-2 text-sm leading-snug font-medium break-words">{c.milestone.title}</span>
-            <span className="mt-1 block text-[13px] text-pretty break-words text-muted-foreground">
-              {c.contract.title} · {parties(c, user)}
-            </span>
-          </span>
-          <Rupees text={formatInrShort(c.milestone.amountPaise)} className="shrink-0 text-lg leading-tight" />
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 text-[14px] leading-snug font-medium text-pretty break-words">{c.milestone.title}</span>
+          <Rupees text={formatInrShort(c.milestone.amountPaise)} className="shrink-0 text-[16px] leading-none font-medium" />
         </span>
-        <time dateTime={c.view.openedAt} className="mt-1.5 block text-xs text-muted-foreground tabular">
-          {stampLine(c.view.openedAt)}
-        </time>
+        <span className="mt-1 block text-[13px] text-pretty break-words text-muted-foreground">
+          {c.contract.title} · <span className={cn(!resolved && 'text-amber-700 dark:text-amber-300')}>{status}</span>
+        </span>
       </button>
     </li>
   )
@@ -153,7 +140,6 @@ export default function DisputesPage() {
                 <RailRow
                   key={c.view.id}
                   c={c}
-                  user={user}
                   active={c.view.id === current.view.id}
                   onSelect={() => {
                     // The open case stays as it is; a phone only needs to scroll down to it.

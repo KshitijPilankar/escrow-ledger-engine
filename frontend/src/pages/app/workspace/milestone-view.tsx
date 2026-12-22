@@ -163,7 +163,7 @@ export function milestoneButtons(contract: ContractDetail, m: MilestoneResponse,
     out.push({ key: 'deliverable', label: 'Deliverable', rank: 'quiet', request: { kind: 'deliverable', contract, milestone: m } })
   }
   if (m.latestDisputeStatus) {
-    out.push({ key: 'disputes', label: 'Dispute history', rank: 'quiet', request: { kind: 'disputes', contract, milestone: m } })
+    out.push({ key: 'disputes', label: 'Case timeline', rank: 'quiet', request: { kind: 'disputes', contract, milestone: m } })
   }
   if ((m.status === 'RELEASED' || m.status === 'REFUNDED') && role !== 'ARBITRATOR') {
     out.push({ key: 'receipt', label: 'Receipt', rank: 'quiet', request: { kind: 'receipt', contract, milestone: m } })
