@@ -61,8 +61,8 @@ const WORKSPACE_PAGES: Record<string, Preloadable> = {
   '/onboarding': Overview,
 }
 
-/** The router ignores case and a trailing slash, so these lookups do too. */
-const normal = (path: string) => path.toLowerCase().replace(/\/+$/, '') || '/'
+/** The router ignores case and a trailing slash, so these lookups do too. One contract ("/contracts/42") is the contracts page. */
+const normal = (path: string) => path.toLowerCase().replace(/\/+$/, '').replace(/^\/contracts\/[^/]+$/, '/contracts') || '/'
 
 /** Only sign-in and the workspace need to know who is signed in; marketing pages and dead links don't. */
 export const needsSession = (path: string) => ['/login', '/register', '/demo', ...Object.keys(WORKSPACE_PAGES)].includes(normal(path))

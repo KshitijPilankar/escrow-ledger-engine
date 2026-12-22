@@ -86,20 +86,6 @@ export function canReclaimNow(m: MilestoneResponse, now = Date.now()): boolean {
   return m.status === 'FUNDED' && now > reclaimOpensAt(m).getTime()
 }
 
-/** Where a contract stands, counting money that can still be released. Refunds and cancellations are not progress owed. */
-export function contractProgress(contract: ContractDetail) {
-  const live = contract.milestones.filter((m) => m.status !== 'CANCELLED')
-  const sum = (rows: MilestoneResponse[]) => rows.reduce((s, m) => s + m.amountPaise, 0)
-  const released = sum(live.filter((m) => m.status === 'RELEASED'))
-  const refunded = sum(live.filter((m) => m.status === 'REFUNDED'))
-  const total = sum(live)
-  const payable = total - refunded
-  const pct = payable > 0 ? (released / payable) * 100 : 0
-  // Never round a real payment down to "0%", nor unfinished work up to "100%".
-  const label = pct > 0 && pct < 1 ? '<1%' : pct > 99 && pct < 100 ? '>99%' : `${Math.round(pct)}%`
-  return { total, released, refunded, payable, pct, label, closed: live.filter((m) => TERMINAL.has(m.status)).length, count: live.length }
-}
-
 /** Funded, nothing delivered, and the agreed date has gone by. */
 export function isOverdue(m: MilestoneResponse, now = Date.now()): boolean {
   return m.status === 'FUNDED' && now > new Date(m.dueAt).getTime()

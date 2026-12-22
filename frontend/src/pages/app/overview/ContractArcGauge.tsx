@@ -6,7 +6,8 @@
  * softens the rest and swaps the readout to that slice. The readout is laid over the arch, so nothing moves.
  * A mouse click or Enter on a slice calls `onSelect`; a tap only toggles the highlight.
  *
- * Reusable: needs nothing but slices and a caption. `split` puts arc and breakdown side by side from md up.
+ * Reusable: needs nothing but slices and a caption. `split` puts arc and breakdown side by side from md up;
+ * with a `footer` (a quiet line under the breakdown) the split is 5:7 and follows the nearest `@container`.
  */
 import { useEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
@@ -91,6 +92,7 @@ export function ContractArcGauge({
   caption,
   onSelect,
   split = false,
+  footer,
   className,
 }: {
   slices: ArcSlice[]
@@ -98,6 +100,7 @@ export function ContractArcGauge({
   caption: string
   onSelect?: () => void
   split?: boolean
+  footer?: React.ReactNode
   className?: string
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -138,8 +141,8 @@ export function ContractArcGauge({
   const amount = formatInrShort(on < 0 ? total : slices[on].paise)
 
   return (
-    <div ref={root} className={cn(split && 'md:grid md:grid-cols-2 md:items-center md:gap-x-10', className)}>
-      <div className="relative mx-auto" style={{ width: W, height: H }}>
+    <div ref={root} className={cn(split && (footer ? '@lg:grid @lg:grid-cols-12 @lg:items-center @lg:gap-x-5' : 'md:grid md:grid-cols-2 md:items-center md:gap-x-10'), className)}>
+      <div className={cn('relative mx-auto', footer && '@lg:col-span-5')} style={{ width: W, height: H }}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} fill="none" className="block" aria-hidden>
           {slices.length === 0 && <path d={arc(STROKE / 2, LENGTH - STROKE / 2)} stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" className={TONE.pending.color} />}
           {slices.map((s, i) => (
@@ -166,35 +169,38 @@ export function ContractArcGauge({
             />
           ))}
         </svg>
-        <div key={active ?? 'total'} data-arc-readout className="pointer-events-none absolute inset-x-0 bottom-3 animate-in text-center duration-150 ease-out fade-in-40 motion-reduce:animate-none">
+        <div key={active ?? 'total'} data-arc-readout className="pointer-events-none absolute inset-x-0 bottom-3 animate-in text-center transition-none duration-150 ease-out fade-in-40 motion-reduce:animate-none">
           <Rupees text={amount} className={cn('block font-medium tracking-tight', amount.length > 10 ? 'text-[19px] leading-8' : 'text-[26px] leading-8')} />
           <span className="block text-xs leading-4 text-muted-foreground tabular">{on < 0 ? caption : `${TONE[slices[on].state].label} · ${percent[on]}`}</span>
         </div>
       </div>
 
       {slices.length > 0 && (
-        <ul className={cn('mt-4', split && 'md:mt-0')}>
-          {slices.map((s, i) => (
-            <li key={s.state}>
-              <button
-                type="button"
-                data-arc-row={s.state}
-                onFocus={(e) => e.currentTarget.matches(':focus-visible') && setActive(s.state)}
-                onBlur={() => setActive(null)}
-                {...bind(s.state)}
-                className={cn(
-                  'pointer-events-auto -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-5 transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                  i === on && 'bg-slate-900/[0.04] dark:bg-white/[0.05]',
-                )}
-              >
-                <span className={cn('size-2 shrink-0 rounded-full bg-current', TONE[s.state].color)} aria-hidden />
-                <span className="min-w-0 flex-1">{TONE[s.state].label}</span>
-                <span className="font-medium tabular">{formatInrShort(s.paise)}</span>
-                <span className="w-9 shrink-0 text-right text-muted-foreground tabular">{percent[i]}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className={cn('mt-4', split && (footer ? '@lg:col-span-7 @lg:mt-0' : 'md:mt-0'))}>
+          <ul>
+            {slices.map((s, i) => (
+              <li key={s.state}>
+                <button
+                  type="button"
+                  data-arc-row={s.state}
+                  onFocus={(e) => e.currentTarget.matches(':focus-visible') && setActive(s.state)}
+                  onBlur={() => setActive(null)}
+                  {...bind(s.state)}
+                  className={cn(
+                    'pointer-events-auto -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-5 transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                    i === on && 'bg-slate-900/[0.04] dark:bg-white/[0.05]',
+                  )}
+                >
+                  <span className={cn('size-2 shrink-0 rounded-full bg-current', TONE[s.state].color)} aria-hidden />
+                  <span className="min-w-0 flex-1">{TONE[s.state].label}</span>
+                  <span className="font-medium tabular">{formatInrShort(s.paise)}</span>
+                  <span className="w-9 shrink-0 text-right text-muted-foreground tabular">{percent[i]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {footer}
+        </div>
       )}
     </div>
   )

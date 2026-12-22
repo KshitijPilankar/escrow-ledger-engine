@@ -1,0 +1,63 @@
+/*
+ * ContractSummary: one contract's money in one card, reusing the Overview's locked pieces. Breakdown is the
+ * segmented arc with its linked list and one status sentence; Activity graph is the prism chart fed with this
+ * contract's milestones and ledger movements only. The arbitrator cannot read the ledger, so they get no graph.
+ */
+import { useMemo, useState } from 'react'
+import { cn } from 'cn'
+import type { ContractDetail, SessionUser } from '@/lib/api'
+import { useWorkspace } from '@/lib/workspace'
+import { ContractArcGauge } from '../overview/ContractArcGauge'
+import { EscrowPrismChart } from '../overview/EscrowPrismChart'
+import { contractLine, liveMilestones } from '../overview/model'
+import { RULE, Segmented, SURFACE } from '../overview/parts'
+import { contractNote } from './milestone-view'
+
+type View = 'breakdown' | 'activity'
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'breakdown', label: 'Breakdown' },
+  { id: 'activity', label: 'Activity graph' },
+]
+
+export function ContractSummary({ contract, user }: { contract: ContractDetail; user: SessionUser }) {
+  const { data } = useWorkspace()
+  const [view, setView] = useState<View>('breakdown')
+  const ledger = data?.ledger ?? null
+  const milestones = useMemo(() => liveMilestones(contract), [contract])
+  const transactions = useMemo(() => (ledger ?? []).filter((r) => r.contractId === contract.id), [ledger, contract.id])
+  const line = contractLine(contract, user.role)
+  const note = contractNote(contract, user)
+
+  return (
+    <section className={cn(SURFACE, '@container p-5')} aria-labelledby="contract-money">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h3 id="contract-money" className="text-[15px] font-medium">
+          {view === 'activity' && ledger ? 'Contract activity' : 'Contract value'}
+        </h3>
+        {ledger && <Segmented label="Contract view" options={VIEWS} value={view} onChange={setView} />}
+      </div>
+
+      {view === 'activity' && ledger ? (
+        <EscrowPrismChart scope="contract" role={user.role} milestones={milestones} transactions={transactions} title="Contract activity" hideTitle />
+      ) : (
+        <ContractArcGauge
+          slices={line.slices}
+          caption={line.progress}
+          split
+          footer={
+            <p className={cn('mt-3 border-t pt-3 text-[13px] leading-relaxed text-pretty text-muted-foreground', RULE)}>
+              {note ? (
+                <>
+                  <span className={cn(note.lead === 'Disputed' && 'text-amber-700 dark:text-amber-400')}>{note.lead}:</span> <span className="text-foreground">{note.title}</span> — {note.state}
+                </>
+              ) : (
+                'Every milestone is settled.'
+              )}
+            </p>
+          }
+        />
+      )}
+    </section>
+  )
+}

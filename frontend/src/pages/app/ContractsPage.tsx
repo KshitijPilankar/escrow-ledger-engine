@@ -1,108 +1,144 @@
+/*
+ * Contracts (/app/contracts, /app/contracts/:id): editorial header with status tabs, then list + detail.
+ * The open contract lives in the URL. Jumps from Cmd+K, the Overview or Disputes arrive on /contracts as
+ * router state ({ contractId, milestoneId }) and open the same way.
+ */
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { FilterTabs } from '@/components/filter-tabs'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatInrShort, type ContractStatus, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
-import { PageHeader } from './page-header'
+import { plural } from './overview/model'
+import { ErrorBanner, Segmented } from './overview/parts'
+import { CTA } from './shell-kit'
 import { useActions } from './workspace/actions'
-import { ContractsWorkspace } from './workspace/ContractsWorkspace'
+import { ContractsWorkspace, contractTotal } from './workspace/ContractsWorkspace'
 
 type Tab = 'ALL' | ContractStatus
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'ALL', label: 'All' },
-  { key: 'ACTIVE', label: 'Active' },
-  { key: 'DRAFT', label: 'Draft' },
-  { key: 'COMPLETED', label: 'Completed' },
-  { key: 'CANCELLED', label: 'Cancelled' },
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'ALL', label: 'All' },
+  { id: 'ACTIVE', label: 'Active' },
+  { id: 'DRAFT', label: 'Draft' },
+  { id: 'COMPLETED', label: 'Completed' },
+  { id: 'CANCELLED', label: 'Cancelled' },
 ]
+
+const EMPTY: Record<SessionUser['role'], string> = {
+  CLIENT: 'Name the project, invite your freelancer by email and split the work into milestones.',
+  FREELANCER: 'When a client invites you by email, the contract appears here for you to accept.',
+  ARBITRATOR: 'Contracts appear here as clients create them.',
+  ADMIN: 'Contracts appear here as clients create them.',
+}
 
 export default function ContractsPage() {
   const { user } = useSession() as { user: SessionUser }
-  const { data, loading } = useWorkspace()
+  const { data, loading, error, refresh } = useWorkspace()
   const { open } = useActions()
   const location = useLocation()
-  const [tab, setTab] = useState<Tab>('ALL')
-  const [selected, setSelected] = useState<number | null>(null)
-  const [highlight, setHighlight] = useState<number | null>(null)
+  const navigate = useNavigate()
+  const { id } = useParams()
+  const [picked, setPicked] = useState<Tab>('ALL')
+  const [pulse, setPulse] = useState(false)
 
-  // Jumps from Cmd+K, the overview or the disputes centre arrive as router state.
+  const jump = location.state as { contractId?: number; milestoneId?: number } | null
+  const linked = jump?.milestoneId ?? null
+  const wanted = id ? Number(id) : (jump?.contractId ?? null)
+
   useEffect(() => {
-    const st = location.state as { contractId?: number; milestoneId?: number } | null
-    if (!st?.contractId) return
-    setTab('ALL')
-    setSelected(st.contractId)
-    setHighlight(st.milestoneId ?? null)
-    const t = window.setTimeout(() => setHighlight(null), 2600)
+    if (!jump?.contractId) return
+    setPicked('ALL')
+    if (!jump.milestoneId) return
+    setPulse(true)
+    const t = window.setTimeout(() => setPulse(false), 2600)
     return () => window.clearTimeout(t)
-  }, [location.state])
+  }, [jump])
 
   const contracts = useMemo(() => data?.contracts ?? [], [data])
-  const counts = useMemo(() => {
-    const c: Record<Tab, number> = { ALL: contracts.length, ACTIVE: 0, DRAFT: 0, COMPLETED: 0, CANCELLED: 0 }
-    for (const x of contracts) c[x.status] += 1
-    return c
-  }, [contracts])
+  const tabs = TABS.filter((t) => t.id === 'ALL' || contracts.some((c) => c.status === t.id))
+  // The last draft can be accepted while its tab is open: fall back to All instead of an empty page.
+  const tab = tabs.some((t) => t.id === picked) ? picked : 'ALL'
   const visible = tab === 'ALL' ? contracts : contracts.filter((c) => c.status === tab)
-  const current = visible.find((c) => c.id === selected) ?? visible[0] ?? null
-  const total = contracts.reduce((s, c) => s + c.milestones.filter((m) => m.status !== 'CANCELLED').reduce((a, m) => a + m.amountPaise, 0), 0)
+  const current = visible.find((c) => c.id === wanted) ?? visible[0] ?? null
+  const missing = !!data && id !== undefined && !contracts.some((c) => c.id === wanted)
 
   if (loading && !data) {
     return (
       <div className="space-y-6" aria-busy>
-        <Skeleton className="h-12 w-72" />
-        <Skeleton className="h-10 w-96" />
-        <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
-          <Skeleton className="h-96 rounded-2xl" />
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[272px_minmax(0,1fr)] xl:grid-cols-[312px_minmax(0,1fr)]">
+          <Skeleton className="h-56 rounded-2xl" />
           <Skeleton className="h-96 rounded-2xl" />
         </div>
       </div>
     )
   }
 
+  const active = contracts.filter((c) => c.status === 'ACTIVE').length
+  const total = contracts.reduce((s, c) => s + contractTotal(c), 0)
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={`${contracts.length} contract${contracts.length === 1 ? '' : 's'} · ${formatInrShort(total)} under contract`}
-        title="Contracts"
-      />
+    <div>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Contracts</h1>
+          {contracts.length > 0 && (
+            <p className="mt-1.5 text-sm text-muted-foreground tabular">
+              {active ? `${active} active` : plural(contracts.length, 'contract')} · {formatInrShort(total)} total
+            </p>
+          )}
+        </div>
+        {contracts.length > 0 && (
+          <div className="no-scrollbar max-w-full overflow-x-auto">
+            <Segmented
+              label="Filter by status"
+              options={tabs}
+              value={tab}
+              onChange={(next) => {
+                setPicked(next)
+                // Keep the open contract only if the new tab still lists it.
+                if (next !== 'ALL' && current?.status !== next) navigate('/contracts', { replace: true })
+              }}
+            />
+          </div>
+        )}
+      </header>
 
-      <FilterTabs
-        id="contracts"
-        label="Filter by status"
-        tabs={TABS.map((t) => ({ ...t, count: counts[t.key] }))}
-        value={tab}
-        onChange={(key) => {
-          setTab(key)
-          setSelected(null)
-        }}
-      />
+      {error && <ErrorBanner error={error} onRetry={() => void refresh()} />}
+      {missing && contracts.length > 0 && (
+        <p role="status" className="mb-5 text-sm text-muted-foreground">
+          That contract isn’t in your workspace. Showing the ones you can open.
+        </p>
+      )}
 
-      {contracts.length > 0 && visible.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} contracts.</div>
-      ) : (
+      {current ? (
         <ContractsWorkspace
           contracts={visible}
           user={user}
-          selectedId={current?.id ?? null}
-          onSelect={(id) => {
-            setSelected(id)
-            setHighlight(null)
-          }}
-          highlightMilestone={highlight}
+          selected={current}
+          onSelect={(next) => navigate(`/contracts/${next}`)}
+          linked={linked}
+          pulse={pulse}
           showList={contracts.length > 1}
-          emptyAction={
-            user.role === 'CLIENT' ? (
-              <Button className="h-10 rounded-full" onClick={() => open({ kind: 'create-contract' })}>
-                <Plus aria-hidden /> Create your first contract
-              </Button>
-            ) : undefined
-          }
         />
+      ) : (
+        data && (
+          <div className="mx-auto max-w-sm py-20 text-center sm:py-28">
+            <h2 className="editorial-serif text-2xl">No contracts yet</h2>
+            <p className="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">{EMPTY[user.role]}</p>
+            {user.role === 'CLIENT' && (
+              <Button className={`${CTA} mt-5`} onClick={() => open({ kind: 'create-contract' })}>
+                <Plus aria-hidden /> New contract
+              </Button>
+            )}
+          </div>
+        )
       )}
     </div>
   )

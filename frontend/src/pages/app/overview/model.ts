@@ -1,8 +1,6 @@
 /*
  * Overview data model: every figure, label and list the five Overview components show, derived in one
  * place so the header, the rail and the cards always count the same things.
- *
- * Self-contained on purpose: `overview-variants/` is a temporary backup and will be deleted.
  */
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -97,18 +95,9 @@ export function figuresFor(user: SessionUser, data: WorkspaceData): Figure[] {
   }
 }
 
-/* ================================================================ milestone states (one palette for every bar) */
+/* ================================================================ milestone states */
 
 export type MilestoneState = 'pending' | 'locked' | 'disputed' | 'released' | 'refunded'
-
-/** Strict semantic colours shared by the escrow bar, the contract bars and their legends. */
-export const STATE: Record<MilestoneState, { label: string; word: string; bar: string; dot: string }> = {
-  pending: { label: 'Awaiting funds', word: 'awaiting', bar: 'bg-zinc-300 dark:bg-zinc-600', dot: 'bg-zinc-400 dark:bg-zinc-500' },
-  locked: { label: 'Locked', word: 'locked', bar: 'bg-indigo-500', dot: 'bg-indigo-500' },
-  disputed: { label: 'Disputed', word: 'disputed', bar: 'bg-amber-500', dot: 'bg-amber-500' },
-  released: { label: 'Released', word: 'released', bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
-  refunded: { label: 'Refunded', word: 'refunded', bar: 'bg-rose-500', dot: 'bg-rose-500' },
-}
 
 /** Display order: money settled first, then held, then still to come. */
 export const STATE_ORDER: MilestoneState[] = ['released', 'locked', 'disputed', 'pending', 'refunded']
@@ -176,12 +165,10 @@ export const kindOf = (it: AttentionItem): ActionKind => {
   return (['review', 'fund', 'reclaim', 'deliver', 'accept', 'dispute', 'wait', 'auto'].includes(k) ? k : 'other') as ActionKind
 }
 
-/** The small category label on an action card: word and colour (amber for disputes and money at risk). */
-export function categoryFor(it: AttentionItem): { label: string; dot: string; text: string } {
-  const label = { review: 'Review', fund: 'Fund', reclaim: 'Reclaim', deliver: 'Deliver', accept: 'Invite', dispute: 'Dispute', wait: 'Dispute', auto: 'Auto-release', other: 'Action' }[kindOf(it)]
-  if (it.tone === 'warning') return { label, dot: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-400' }
-  if (it.tone === 'neutral') return { label, dot: 'bg-slate-400 dark:bg-zinc-500', text: 'text-slate-600 dark:text-zinc-400' }
-  return { label, dot: 'bg-indigo-500', text: 'text-indigo-600 dark:text-indigo-400' }
+/** Left edge of an action card: amber for disputes and money at risk, indigo for everything you can act on. */
+export function edgeFor(it: AttentionItem): string {
+  if (it.tone === 'warning') return 'bg-amber-500'
+  return it.tone === 'neutral' ? 'bg-slate-300 dark:bg-zinc-600' : 'bg-indigo-500'
 }
 
 /** What happened, in words; the card's cue carries the amount. */
@@ -207,7 +194,14 @@ export function titleFor(it: AttentionItem): string {
   }
 }
 
-/** The quiet timing on the card's top row: "Auto-releases in 4d 20h", "Due next month", "₹28,000 held". */
+/** "Auto-releases in 4d 19h"; null when no review window is running. */
+export function autoReleaseText(m: MilestoneResponse): string | null {
+  if (m.status !== 'SUBMITTED' || !m.reviewDeadline) return null
+  const left = formatCountdown(m.reviewDeadline)
+  return left.endsWith(' left') ? `Auto-releases in ${left.slice(0, -5).replace(/(\d+) (d|h|min)/g, '$1$2')}` : 'Auto-releasing now'
+}
+
+/** The quiet timing at the card's top right: "Auto-releases in 4d 20h", "Due next month", "₹28,000 held". */
 export function urgencyFor(it: AttentionItem): string {
   const m = it.milestone
   const kind = kindOf(it)
@@ -216,8 +210,7 @@ export function urgencyFor(it: AttentionItem): string {
   if (kind === 'fund' || kind === 'deliver') return `${new Date(m.dueAt).getTime() >= Date.now() ? 'Due' : 'Was due'} ${formatRelative(m.dueAt)}`
   if (kind === 'dispute' || kind === 'wait') return `${formatInrShort(m.amountPaise)} held`
   if (kind === 'reclaim') return 'Past due'
-  const left = formatCountdown(m.reviewDeadline)
-  return left.endsWith(' left') ? `Auto-releases in ${left.slice(0, -5).replace(/(\d+) (d|h|min)/g, '$1$2')}` : 'Auto-releasing now'
+  return autoReleaseText(m) ?? it.detail
 }
 
 /** The card's right-hand cue: the money that would move, otherwise just "Open". */

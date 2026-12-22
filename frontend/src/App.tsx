@@ -40,7 +40,7 @@ export default function App() {
           <Route path="/demo" element={<DemoAccessPage />} />
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<Overview />} />
-            <Route path="/contracts" element={<ContractsPage />} />
+            <Route path="/contracts/:id?" element={<ContractsPage />} />
             <Route path="/payments" element={<PaymentsPage />} />
             <Route path="/disputes" element={<DisputesPage />} />
             <Route path="/inspector" element={<Inspector />} />

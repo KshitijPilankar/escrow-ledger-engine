@@ -19,7 +19,6 @@ import { toast } from 'sonner'
 import { cn } from 'cn'
 import { BrandMark } from '@/components/brand'
 import { FileProof } from '@/components/file-proof'
-import { StatusPill } from '@/components/status-pill'
 import { SuccessRing } from '@/components/success-ring'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -34,13 +33,13 @@ import {
   api,
   firstName,
   formatCountdown,
-  formatInr,
   formatInrShort,
   formatWhen,
   formatWhenFull,
   isApiError,
   newIdempotencyKey,
   parseInrToPaise,
+  statusLabel,
   type ContractDetail,
   type DisputeResolution,
   type MilestoneDisputeView,
@@ -236,7 +235,7 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
         <SuccessRing />
         <p className="mt-4 font-heading text-lg font-medium">{spec.successTitle}</p>
         {spec.successBody && <p className="mt-1 text-sm text-muted-foreground">{spec.successBody}</p>}
-        {spec.amountPaise !== undefined && <p className="mt-3 font-heading text-2xl font-medium text-emerald-700 tabular">{formatInr(spec.amountPaise)}</p>}
+        {spec.amountPaise !== undefined && <p className="mt-3 font-heading text-2xl font-medium text-emerald-700 tabular">{formatInrShort(spec.amountPaise)}</p>}
       </motion.div>
     )
   }
@@ -250,7 +249,7 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
       {spec.amountPaise !== undefined && (
         <div className="rounded-xl border bg-muted/50 px-4 py-3">
           <p className="text-xs font-medium text-muted-foreground">Amount</p>
-          <p className="font-heading text-2xl font-medium tabular">{formatInr(spec.amountPaise)}</p>
+          <p className="font-heading text-2xl font-medium tabular">{formatInrShort(spec.amountPaise)}</p>
         </div>
       )}
       <InlineError message={error} />
@@ -404,7 +403,7 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!title.trim()) return setError('Name the milestone, like “First draft of the logo”.')
-    if (!paise || paise <= 0) return setError('Enter an amount greater than ₹0.00, like 15,000.')
+    if (!paise || paise <= 0) return setError('Enter an amount greater than ₹0, like 15,000.')
     const dueDate = new Date(due)
     if (Number.isNaN(dueDate.getTime()) || dueDate.getTime() <= Date.now()) return setError('Pick a due date in the future.')
     setBusy(true)
@@ -416,7 +415,7 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
         amountPaise: paise,
         dueAt: dueDate.toISOString(),
       })
-      toast.success('Milestone added', { description: `${formatInr(paise)} · lock it when you’re ready.` })
+      toast.success('Milestone added', { description: `${formatInrShort(paise)} · lock it when you’re ready.` })
       void refresh()
       onClose()
     } catch (err) {
@@ -450,7 +449,7 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm font-semibold text-muted-foreground">₹</span>
               <Input id="am-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="15,000" className="h-10 pl-7 tabular" />
             </div>
-            <p className="text-xs text-muted-foreground tabular">{paise ? formatInr(paise) : 'Up to 2 decimals'}</p>
+            <p className="text-xs text-muted-foreground tabular">{paise ? formatInrShort(paise) : 'Up to 2 decimals'}</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="am-due">Due</Label>
@@ -605,7 +604,7 @@ function DisputeDialog({ contract, milestone, onClose }: { contract: ContractDet
           <Scale className="size-5 text-amber-600" aria-hidden /> Open a dispute
         </DialogTitle>
         <DialogDescription>
-          {formatInr(milestone.amountPaise)} for “{milestone.title}” stays locked while a neutral arbitrator reviews {contract.clientName} and {contract.freelancerName}’s case. Their decision is final.
+          {formatInrShort(milestone.amountPaise)} for “{milestone.title}” stays locked while a neutral arbitrator reviews {contract.clientName} and {contract.freelancerName}’s case. Their decision is final.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-1.5">
@@ -675,7 +674,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
         <SuccessRing />
         <p className="mt-4 font-heading text-lg font-medium">Decision recorded</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {formatInr(milestone.amountPaise)} {resolution === 'RELEASE' ? 'released' : 'refunded'} to {payee}.
+          {formatInrShort(milestone.amountPaise)} {resolution === 'RELEASE' ? 'released' : 'refunded'} to {payee}.
         </p>
       </div>
     )
@@ -686,7 +685,7 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
       <DialogHeader>
         <DialogTitle className="text-lg font-semibold">Decide this dispute</DialogTitle>
         <DialogDescription>
-          “{milestone.title}” in “{contract.title}” · {formatInr(milestone.amountPaise)}
+          “{milestone.title}” in “{contract.title}” · {formatInrShort(milestone.amountPaise)}
         </DialogDescription>
       </DialogHeader>
       {!dispute && !loadError && (
@@ -752,8 +751,8 @@ export function inviteText(contract: ContractDetail): string {
     `Project: ${contract.title}`,
     `Client: ${contract.clientName}`,
     `Freelancer: ${contract.freelancerName}`,
-    live.length ? `Total: ${formatInr(total)} across ${live.length} milestone${live.length === 1 ? '' : 's'}` : `Milestones: to be added`,
-    ...live.map((m) => `  ${m.seq}. ${m.title} · ${formatInr(m.amountPaise)} · due ${formatWhen(m.dueAt)}`),
+    live.length ? `Total: ${formatInrShort(total)} across ${live.length} milestone${live.length === 1 ? '' : 's'}` : `Milestones: to be added`,
+    ...live.map((m) => `  ${m.seq}. ${m.title} · ${formatInrShort(m.amountPaise)} · due ${formatWhen(m.dueAt)}`),
     ``,
     `Each milestone is locked in escrow before work starts. Review window: ${contract.reviewWindowHours} hours, then it releases automatically.`,
     ``,
@@ -845,7 +844,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
         </div>
         <div className="px-6 py-4">
           <p className="text-xs font-medium text-muted-foreground">{released ? 'Paid to freelancer' : 'Refunded to client'}</p>
-          <p className="font-heading text-3xl font-medium tabular">{formatInr(milestone.amountPaise)}</p>
+          <p className="font-heading text-3xl font-medium tabular">{formatInrShort(milestone.amountPaise)}</p>
           <dl className="mt-3">
             {row('Receipt reference', reference)}
             {row('Contract', contract.title)}
@@ -921,9 +920,7 @@ function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; m
             <dl className="divide-y rounded-xl border text-sm">
               <div className="flex justify-between p-3">
                 <dt className="text-muted-foreground">Status</dt>
-                <dd>
-                  <StatusPill status={m.status} />
-                </dd>
+                <dd className="font-medium">{statusLabel(m.status)}</dd>
               </div>
               {m.reviewDeadline && m.status === 'SUBMITTED' && (
                 <div className="flex justify-between p-3">
@@ -983,7 +980,7 @@ function DisputesSheet({ contract, milestone }: { contract: ContractDetail; mile
             <li key={d.id} className="relative">
               <span className={cn('absolute top-1 -left-[27px] grid size-4 place-items-center rounded-full ring-4 ring-card', d.status === 'OPEN' ? 'bg-amber-400' : 'bg-emerald-500')} aria-hidden />
               <div className="flex flex-wrap items-center gap-2">
-                <StatusPill status={d.status} />
+                <span className="text-sm font-medium">{statusLabel(d.status)}</span>
                 <span className="text-xs text-muted-foreground" title={formatWhenFull(d.openedAt)}>
                   Opened by {d.openedByName} · {formatWhen(d.openedAt)}
                 </span>

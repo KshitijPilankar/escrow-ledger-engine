@@ -12,13 +12,10 @@ export function WorkspacePageSkeleton({ path }: { path: string }) {
         <Skeleton className="h-9 w-56" />
       </div>
       {path.startsWith('/contracts') ? (
-        <>
-          <Skeleton className="h-9 w-full max-w-md" />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <Skeleton className="h-28 rounded-2xl" />
-            <Skeleton className="h-96 rounded-2xl" />
-          </div>
-        </>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[272px_minmax(0,1fr)] xl:grid-cols-[312px_minmax(0,1fr)]">
+          <Skeleton className="h-56 rounded-2xl" />
+          <Skeleton className="h-96 rounded-2xl" />
+        </div>
       ) : path.startsWith('/settings') ? (
         <>
           <Skeleton className="h-44 rounded-2xl" />

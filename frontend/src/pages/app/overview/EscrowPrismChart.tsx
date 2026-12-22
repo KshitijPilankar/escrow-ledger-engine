@@ -42,6 +42,8 @@ export interface EscrowPrismChartProps {
   /** Freelancers read "Secured for you" and "Earned". */
   role?: UserRole
   title?: string
+  /** The surrounding card already names the chart: keep `title` for screen readers only. */
+  hideTitle?: boolean
   subtitle?: string
   /** id for the title, so the surrounding section can be labelled by it. */
   headingId?: string
@@ -242,7 +244,7 @@ const FLOOR = 5
 
 /* ================================================================ chart */
 
-export function EscrowPrismChart({ scope = 'overall', milestones, transactions, role, title = 'Escrow & transactions', subtitle, headingId, defaultMode, className }: EscrowPrismChartProps) {
+export function EscrowPrismChart({ scope = 'overall', milestones, transactions, role, title = 'Escrow & transactions', hideTitle = false, subtitle, headingId, defaultMode, className }: EscrowPrismChartProps) {
   const uid = useId().replace(/:/g, '')
   const reduce = useReducedMotion()
   const freelancer = role === 'FREELANCER'
@@ -353,11 +355,13 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
       {/* ------------------------------------------------ header */}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-[15px] font-medium">
-            {title}
-          </h2>
+          {!hideTitle && (
+            <h2 id={headingId} className="text-[15px] font-medium">
+              {title}
+            </h2>
+          )}
           {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <p className={cn('flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5', !hideTitle && 'mt-2')}>
             <Rupees text={formatInrShort(volume)} className="text-[30px] leading-none font-medium sm:text-[32px]" />
             <span className="text-xs text-muted-foreground">{headline}</span>
           </p>
