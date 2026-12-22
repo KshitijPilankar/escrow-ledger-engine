@@ -17,6 +17,7 @@
  * On touch a tap opens the callout; tapping the same column or anywhere else closes it.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from 'cn'
@@ -47,6 +48,11 @@ export interface EscrowPrismChartProps {
   subtitle?: string
   /** id for the title, so the surrounding section can be labelled by it. */
   headingId?: string
+  /**
+   * Where the range toggle and "Back to 30D" go when the surrounding card owns the header row. Leave out to
+   * keep them inside the chart; null draws them nowhere (the chart is hidden).
+   */
+  controlsSlot?: HTMLElement | null
   defaultMode?: PrismMode
   className?: string
 }
@@ -244,7 +250,8 @@ const FLOOR = 5
 
 /* ================================================================ chart */
 
-export function EscrowPrismChart({ scope = 'overall', milestones, transactions, role, title = 'Escrow & transactions', hideTitle = false, subtitle, headingId, defaultMode, className }: EscrowPrismChartProps) {
+export function EscrowPrismChart({ scope = 'overall', milestones, transactions, role, title = 'Escrow & transactions', hideTitle = false, subtitle, headingId, defaultMode, controlsSlot, className }: EscrowPrismChartProps) {
+  const hoisted = controlsSlot !== undefined
   const uid = useId().replace(/:/g, '')
   const reduce = useReducedMotion()
   const freelancer = role === 'FREELANCER'
@@ -350,6 +357,30 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
 
   const grow = reduce ? { duration: 0 } : { duration: 0.65, ease: EASE_OUT }
 
+  const back = drilled && (
+    <button
+      id={`${uid}-back`}
+      type="button"
+      onClick={(e) => closePeriod(e.detail === 0)}
+      className="relative -ml-1.5 inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap text-indigo-700 transition-colors duration-150 ease-out outline-none after:absolute after:-inset-2 hover:bg-indigo-500/[0.08] focus-visible:ring-2 focus-visible:ring-indigo-500/60 dark:text-indigo-300 dark:hover:bg-indigo-400/[0.12]"
+    >
+      <ArrowLeft className="size-3.5" strokeWidth={1.75} aria-hidden />
+      Back to 30D
+    </button>
+  )
+  const range = (
+    <Segmented
+      label="Chart range"
+      options={MODES}
+      value={mode}
+      onChange={(m) => {
+        setPicked(m)
+        setDrill(null)
+        setActiveKey(null)
+      }}
+    />
+  )
+
   return (
     <div className={className}>
       {/* ------------------------------------------------ header */}
@@ -363,38 +394,32 @@ export function EscrowPrismChart({ scope = 'overall', milestones, transactions, 
           {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
           <p className={cn('flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5', !hideTitle && 'mt-2')}>
             <Rupees text={formatInrShort(volume)} className="text-[30px] leading-none font-medium sm:text-[32px]" />
-            <span className="text-xs text-muted-foreground">{headline}</span>
+            <span className="text-xs text-muted-foreground">{hoisted && drilled ? `${drillLabel} · Daily breakdown` : headline}</span>
           </p>
         </div>
-        <Segmented
-          label="Chart range"
-          options={MODES}
-          value={mode}
-          onChange={(m) => {
-            setPicked(m)
-            setDrill(null)
-            setActiveKey(null)
-          }}
-        />
+        {!hoisted && range}
       </div>
 
-      {/* Sub-header: always takes its height, so opening a period never moves the plot. */}
-      <div className="mt-2 flex h-6 items-center gap-2.5 text-xs whitespace-nowrap">
-        {drilled && (
+      {controlsSlot &&
+        createPortal(
           <>
-            <button
-              id={`${uid}-back`}
-              type="button"
-              onClick={(e) => closePeriod(e.detail === 0)}
-              className="relative -ml-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 font-medium text-indigo-700 transition-colors duration-150 ease-out outline-none after:absolute after:-inset-2 hover:bg-indigo-500/[0.08] focus-visible:ring-2 focus-visible:ring-indigo-500/60 dark:text-indigo-300 dark:hover:bg-indigo-400/[0.12]"
-            >
-              <ArrowLeft className="size-3.5" strokeWidth={1.75} aria-hidden />
-              Back to 30D
-            </button>
-            <span className="text-muted-foreground tabular">{drillLabel} · Daily breakdown</span>
-          </>
+            {back}
+            {range}
+          </>,
+          controlsSlot,
         )}
-      </div>
+
+      {/* Sub-header: always takes its height, so opening a period never moves the plot. */}
+      {!hoisted && (
+        <div className="mt-2 flex h-6 items-center gap-2.5 text-xs whitespace-nowrap">
+          {drilled && (
+            <>
+              {back}
+              <span className="text-muted-foreground tabular">{drillLabel} · Daily breakdown</span>
+            </>
+          )}
+        </div>
+      )}
 
       {/* ------------------------------------------------ plot */}
       <div

@@ -148,6 +148,8 @@ function MilestoneItem({ contract, m, user, open, onToggle, pulse, first, last }
   const status = rowStatus(m, contract, user)
   const auto = autoReleaseText(m)
   const hint = hintFor(m, contract, user, buttons)
+  // From sm up Receipt lives in the header, open or closed, so toggling never moves the title or the amount.
+  const onlyReceipt = !!receipt && buttons.length === 1 && !hint
   const cancelled = m.status === 'CANCELLED'
   const bodyId = `milestone-${m.id}-body`
 
@@ -180,7 +182,7 @@ function MilestoneItem({ contract, m, user, open, onToggle, pulse, first, last }
             {!open && status.detail && ` · ${status.detail}`}
           </p>
         </div>
-        {receipt && !open && <ActionButton b={receipt} className="relative z-10 -my-0.5 h-7 text-[13px] max-sm:hidden" />}
+        {receipt && <ActionButton b={receipt} className="relative z-10 -my-0.5 h-7 text-[13px] max-sm:hidden" />}
         <span className={cn('shrink-0 text-[14.5px] leading-snug font-medium tabular', cancelled && 'text-muted-foreground line-through')}>{formatInrShort(m.amountPaise)}</span>
         <ChevronDown className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-[rotate] duration-150 ease-out motion-reduce:transition-none', open && 'rotate-180')} strokeWidth={STROKE} aria-hidden />
       </div>
@@ -200,11 +202,11 @@ function MilestoneItem({ contract, m, user, open, onToggle, pulse, first, last }
                 <FileChip contract={contract} m={m} />
               </div>
               {(buttons.length > 0 || hint) && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 pt-1">
+                <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2.5 pt-1', onlyReceipt && 'sm:hidden')}>
                   {buttons.length > 0 && (
                     <div className={cn('flex flex-wrap items-center gap-1.5', buttons[0].rank === 'quiet' && '-ml-2.5')}>
                       {buttons.map((b) => (
-                        <ActionButton key={b.key} b={b} />
+                        <ActionButton key={b.key} b={b} className={b.key === 'receipt' ? 'sm:hidden' : undefined} />
                       ))}
                     </div>
                   )}

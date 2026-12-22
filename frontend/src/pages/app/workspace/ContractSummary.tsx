@@ -29,6 +29,7 @@ export function ContractSummary({ contract, user }: { contract: ContractDetail; 
   const line = contractLine(contract, user.role)
   const note = contractNote(contract, user)
   const showing: View = ledger ? view : 'breakdown'
+  const [controls, setControls] = useState<HTMLDivElement | null>(null)
 
   const breakdown = (
     <ContractArcGauge
@@ -56,10 +57,13 @@ export function ContractSummary({ contract, user }: { contract: ContractDetail; 
 
   return (
     <section className={cn(SURFACE, '@container p-5')} aria-labelledby="contract-money">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h3 id="contract-money" className="text-[15px] font-medium">
-          {view === 'activity' && ledger ? 'Contract activity' : 'Contract value'}
+      {/* One row on wide cards: title, then the graph's own controls, then the view switch. Narrow cards drop
+          the graph controls to a second line. The view switch never moves. */}
+      <div className="mb-5 flex flex-wrap items-center gap-3 [&_[role=radio]]:px-2.5">
+        <h3 id="contract-money" className="mr-auto text-[15px] font-medium">
+          {showing === 'activity' ? 'Activity' : 'Contract value'}
         </h3>
+        {showing === 'activity' && <div ref={setControls} className="order-last flex w-full items-center justify-end gap-2 @[37.5rem]:order-none @[37.5rem]:w-auto" />}
         {ledger && <Segmented label="Contract view" options={VIEWS} value={view} onChange={setView} />}
       </div>
 
@@ -67,7 +71,7 @@ export function ContractSummary({ contract, user }: { contract: ContractDetail; 
         <div className="grid">
           <div className={cn(layer('breakdown'), 'self-center')}>{breakdown}</div>
           <div className={layer('activity')}>
-            <EscrowPrismChart scope="contract" role={user.role} milestones={milestones} transactions={transactions} title="Contract activity" hideTitle />
+            <EscrowPrismChart scope="contract" role={user.role} milestones={milestones} transactions={transactions} title="Contract activity" hideTitle controlsSlot={showing === 'activity' ? controls : null} />
           </div>
         </div>
       ) : (

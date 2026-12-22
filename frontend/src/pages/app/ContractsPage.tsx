@@ -95,7 +95,8 @@ export default function ContractsPage() {
             </p>
           )}
         </div>
-        {contracts.length > 0 && (
+        {/* One status among all contracts leaves nothing to filter. */}
+        {tabs.length > 2 && (
           <div className="no-scrollbar max-w-full overflow-x-auto">
             <Segmented
               label="Filter by status"
