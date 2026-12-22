@@ -28,6 +28,17 @@ export const STATUS: Record<LedgerTxType, { word: string; tone: string }> = {
   REFUND: { word: 'Refunded', tone: 'bg-rose-50 text-rose-700 dark:bg-rose-400/12 dark:text-rose-300' },
 }
 
+const stampDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+const stampClock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
+
+/** "22 Dec 2026" and "9:01 PM", in the viewer's zone. */
+export function stamp(at: string | Date): { day: string; time: string } {
+  const d = new Date(at)
+  return { day: stampDay.format(d), time: stampClock.format(d).replace(/[\u00a0\u202f]/g, ' ').toUpperCase() }
+}
+
+export const stampLine = (at: string | Date) => `${stamp(at).day} · ${stamp(at).time}`
+
 export function amountText(r: TxRow): string {
   if (!r.signed) return formatInrShort(r.amountPaise)
   return `${r.amountPaise < 0 ? '−' : '+'}${formatInrShort(Math.abs(r.amountPaise))}`

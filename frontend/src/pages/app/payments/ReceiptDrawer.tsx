@@ -4,24 +4,25 @@
  */
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Printer } from 'lucide-react'
+import { ArrowRight, Printer } from 'lucide-react'
 import { cn } from 'cn'
+import { BrandMark } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { formatWhenFull } from '@/lib/api'
 import { formatBytes, receiptReference } from '@/lib/domain'
 import type { WorkspaceData } from '@/lib/workspace'
 import { Rupees } from '../overview/parts'
 import { CTA, PRESS } from '../workspace/press'
-import { amountText, milestoneIndex, STATUS, type TxRow } from './model'
+import { amountText, milestoneIndex, stampLine, STATUS, type TxRow } from './model'
 
 const HEADING = { FUND: 'Funds locked in escrow', RELEASE: 'Paid to freelancer', REFUND: 'Refunded to client' } as const
+const FLOW = { FUND: 'Client payment → Escrow', RELEASE: 'Escrow → Freelancer', REFUND: 'Escrow → Client wallet' } as const
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 py-2.5 text-[13.5px]">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right break-words">{children}</dd>
+    <div className="print-fact grid grid-cols-[34%_minmax(0,1fr)] py-2.5 text-[13.5px]">
+      <dt className="pr-3 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right text-pretty break-words">{children}</dd>
     </div>
   )
 }
@@ -30,7 +31,6 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
   const [generated] = useState(() => new Date())
   const hit = milestoneIndex(data.contracts).get(row.milestoneId)
   const ledger = data.ledger ?? []
-  const fund = ledger.find((r) => r.milestoneId === row.milestoneId && r.type === 'FUND') ?? null
   const settle = ledger.find((r) => r.milestoneId === row.milestoneId && r.type !== 'FUND') ?? null
   const { word, tone } = STATUS[row.type]
   const contract = hit?.contract
@@ -49,12 +49,21 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
 
   return (
     <div className="print-statement px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
-      <p className="text-[13px] text-muted-foreground">Milestone Escrow receipt</p>
+      <p className="text-[13px] text-muted-foreground print:hidden">Milestone Escrow receipt</p>
+      <div className="print-only hidden items-center justify-between gap-4 border-b border-foreground/20 pb-4 print:flex">
+        <p className="flex items-center gap-2.5 text-sm font-medium tracking-[0.16em] uppercase">
+          <BrandMark />
+          Milestone Escrow
+        </p>
+        <p className="text-right text-xs text-muted-foreground">
+          Payment receipt
+          {reference && <span className="block font-medium tabular">{reference}</span>}
+        </p>
+      </div>
       <p className="mt-6 text-sm">{HEADING[row.type]}</p>
       <Rupees text={amountText(row)} className="mt-1 block text-[44px] leading-none" />
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={cn('rounded-full px-2.5 py-1 text-xs leading-4 font-medium', tone)}>{word}</span>
-        <span className="text-[13px] text-muted-foreground tabular">{formatWhenFull(row.createdAt)}</span>
+      <p className="mt-3">
+        <span className={cn('inline-block rounded-full px-2.5 py-1 text-xs leading-4 font-medium', tone)}>{word}</span>
       </p>
 
       <dl className="mt-7 divide-y divide-foreground/[0.07] border-y border-foreground/[0.07]">
@@ -63,7 +72,7 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
             <span className="tabular">{reference}</span>
           </Fact>
         )}
-        <Fact label="Milestone">{milestone ? `${milestone.seq}. ${row.milestone}` : row.milestone}</Fact>
+        <Fact label="Milestone">{row.milestone}</Fact>
         <Fact label="Contract">{row.contract}</Fact>
         {contract && (
           <>
@@ -71,11 +80,10 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
             <Fact label="Freelancer">{contract.freelancerName}</Fact>
           </>
         )}
-        <Fact label="Money moved">
-          {row.from} to {row.to.toLowerCase()}
+        <Fact label="Payment flow">{FLOW[row.type]}</Fact>
+        <Fact label="Recorded on">
+          <span className="tabular">{stampLine(row.createdAt)}</span>
         </Fact>
-        {fund && <Fact label="Locked on">{formatWhenFull(fund.createdAt)}</Fact>}
-        {settle && <Fact label={settle.type === 'RELEASE' ? 'Released on' : 'Refunded on'}>{formatWhenFull(settle.createdAt)}</Fact>}
         {settledBy && <Fact label="Settled by">{settledBy}</Fact>}
         {milestone?.latestDeliverableName && (
           <Fact label="Deliverable">
@@ -85,7 +93,10 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
         )}
       </dl>
 
-      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Payments are simulated. Amounts in Indian rupees. Generated {formatWhenFull(generated)}.</p>
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground print:mt-8">Payments are simulated. Amounts in Indian rupees.</p>
+      <p className="print-only mt-1 hidden text-xs leading-relaxed text-muted-foreground print:block">
+        {reference && `Reference ${reference} identifies this milestone in Milestone Escrow. `}Generated {stampLine(generated)}.
+      </p>
     </div>
   )
 }
@@ -99,12 +110,12 @@ export function ReceiptDrawer({ row, data, open, onClose }: { row: TxRow | null;
         <div className="min-h-0 flex-1 overflow-y-auto">{row && <Statement key={row.id} row={row} data={data} />}</div>
         {row && (
           <div className="no-print flex items-center justify-between gap-3 border-t border-foreground/[0.07] px-6 py-4 sm:px-8">
-            <Button asChild variant="ghost" className={cn(PRESS, '-ml-2.5 h-9 text-muted-foreground')}>
+            <Button asChild variant="outline" className={cn(PRESS, 'h-9 rounded-lg bg-transparent px-3')}>
               <Link to="/contracts" state={{ contractId: data.contracts.find((c) => c.title === row.contract)?.id, milestoneId: row.milestoneId }}>
-                Open contract
+                Open contract <ArrowRight strokeWidth={1.5} aria-hidden />
               </Link>
             </Button>
-            <Button className={cn(CTA, PRESS)} onClick={() => window.print()}>
+            <Button className={cn(CTA, PRESS, 'rounded-lg')} onClick={() => window.print()}>
               <Printer aria-hidden /> Print or save PDF
             </Button>
           </div>

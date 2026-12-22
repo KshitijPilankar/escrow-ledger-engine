@@ -4,10 +4,11 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, Search } from 'lucide-react'
+import { Download, FileText, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, formatInrShort, isApiError, type LedgerTxType, type SessionUser, type WalletEntryRow } from '@/lib/api'
 import { TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
@@ -15,7 +16,7 @@ import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { plural } from './overview/model'
 import { ErrorBanner, RULE, Rupees, Segmented, STROKE, SURFACE } from './overview/parts'
 import { CTA, PRESS } from './workspace/press'
-import { amountText, downloadCsv, ledgerRows, STATUS, walletRows, type Source, type TxRow } from './payments/model'
+import { amountText, downloadCsv, ledgerRows, stamp, STATUS, walletRows, type Source, type TxRow } from './payments/model'
 import { ReceiptDrawer } from './payments/ReceiptDrawer'
 
 type Filter = 'ALL' | LedgerTxType
@@ -26,8 +27,6 @@ const SOURCES: { id: Source; label: string }[] = [
   { id: 'ledger', label: 'Escrow ledger' },
   { id: 'wallet', label: 'My wallet' },
 ]
-
-const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
 const SUBTITLE: Record<SessionUser['role'], string> = {
   CLIENT: 'Every rupee you have locked, released or had refunded.',
@@ -44,7 +43,7 @@ function Figures({ user, data }: { user: SessionUser; data: WorkspaceData }) {
   const wallets = (data.accounts ?? []).filter((a) => a.type === 'WALLET')
   const admin = user.role === 'ADMIN'
   const figures = [
-    { label: 'Total volume', paise: held + t.released + t.refunded, note: t.refunded ? `${formatInrShort(t.refunded)} refunded` : 'Everything ever locked' },
+    { label: 'Total funded', paise: held + t.released + t.refunded, note: 'Locked across all contracts' },
     { label: 'Held in escrow', paise: held, note: t.disputed ? `${formatInrShort(t.disputed)} under dispute` : 'Until approval or decision' },
     { label: 'Released', paise: t.released, note: user.role === 'FREELANCER' ? 'Paid out to you' : 'Paid out to freelancers' },
     admin
@@ -77,6 +76,7 @@ const HEAD = 'px-3 py-2.5 text-left font-medium first:pl-5 last:pr-5'
 
 function Row({ r, onOpen }: { r: TxRow; onOpen: (r: TxRow) => void }) {
   const { word, tone } = STATUS[r.type]
+  const at = stamp(r.createdAt)
   return (
     <tr
       role="row"
@@ -87,7 +87,10 @@ function Row({ r, onOpen }: { r: TxRow; onOpen: (r: TxRow) => void }) {
       )}
     >
       <td role="cell" className={cn(CELL, 'order-5 self-center text-[13.5px] whitespace-nowrap text-muted-foreground tabular')}>
-        <time dateTime={r.createdAt}>{day.format(new Date(r.createdAt))}</time>
+        <time dateTime={r.createdAt}>
+          <span className="block">{at.day}</span>
+          <span className="block text-xs">{at.time}</span>
+        </time>
       </td>
       <td role="cell" className={cn(CELL, 'order-1 min-w-0')}>
         {/* The button's hit area is the whole row. */}
@@ -112,10 +115,11 @@ function Row({ r, onOpen }: { r: TxRow; onOpen: (r: TxRow) => void }) {
         <Button
           variant="ghost"
           size="sm"
-          className={cn(PRESS, 'relative -mr-2.5 h-8 text-[13px] text-muted-foreground')}
+          className={cn(PRESS, 'relative -mr-2.5 h-8 gap-1.5 text-[13px] text-muted-foreground hover:bg-slate-900/[0.05] hover:text-foreground dark:hover:bg-white/[0.08]')}
           aria-label={`Receipt: ${word} ${amountText(r)}, ${r.milestone}`}
           onClick={() => onOpen(r)}
         >
+          <FileText className="size-[13px]" strokeWidth={STROKE} aria-hidden />
           Receipt
         </Button>
       </td>
@@ -124,7 +128,8 @@ function Row({ r, onOpen }: { r: TxRow; onOpen: (r: TxRow) => void }) {
 }
 
 function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data: WorkspaceData; entries: WalletEntryRow[] | null; entriesError: boolean }) {
-  const hasWallet = user.role !== 'ADMIN' && entries !== null
+  // Decided by role, not by whether entries have arrived, so the tab bar never pops in late.
+  const hasWallet = user.role !== 'ADMIN'
   const [picked, setPicked] = useState<Source>('ledger')
   const source: Source = hasWallet ? picked : 'ledger'
   const [query, setQuery] = useState('')
@@ -138,10 +143,13 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
     [source, entries, data.ledger, data.contracts],
   )
 
-  // Only statuses that have rows; a single status leaves nothing to filter.
-  const present = (['FUND', 'RELEASE', 'REFUND'] as const).filter((t) => rows.some((r) => r.type === t))
-  const options = [{ id: 'ALL' as Filter, label: 'All' }, ...present.map((t) => ({ id: t as Filter, label: STATUS[t].word }))]
-  const active: Filter = options.some((o) => o.id === filter) && present.length > 1 ? filter : 'ALL'
+  // Only statuses that have rows; a single status leaves nothing to filter. The control then stays in
+  // place but invisible (sized from the ledger), so nothing around it moves between views.
+  const typesIn = (list: { type: LedgerTxType }[]) => (['FUND', 'RELEASE', 'REFUND'] as const).filter((t) => list.some((r) => r.type === t))
+  const present = typesIn(rows)
+  const filterable = present.length > 1
+  const options = [{ id: 'ALL' as Filter, label: 'All' }, ...(filterable ? present : typesIn(data.ledger ?? [])).map((t) => ({ id: t as Filter, label: STATUS[t].word }))]
+  const active: Filter = filterable && present.some((t) => t === filter) ? filter : 'ALL'
   const q = query.trim().toLowerCase()
   const filtered = rows.filter((r) => (active === 'ALL' || r.type === active) && (!q || [r.milestone, r.contract, TX_LABEL[r.type], STATUS[r.type].word].some((s) => s.toLowerCase().includes(q))))
 
@@ -150,8 +158,8 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
     setReceiptOpen(true)
   }
 
-  return (
-    <section aria-label={source === 'wallet' ? 'My wallet transactions' : 'Escrow ledger transactions'}>
+  const view = (
+    <>
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <div className="relative w-full sm:w-auto sm:min-w-44 sm:max-w-xs sm:flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={STROKE} aria-hidden />
@@ -168,25 +176,14 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
             className="h-9 w-full rounded-lg border border-slate-900/[0.1] bg-white pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:border-white/[0.1] dark:bg-[#101015]"
           />
         </div>
-        {present.length > 1 && (
-          <Segmented
-            label="Filter by status"
-            options={options}
-            value={active}
-            onChange={(next) => {
-              setFilter(next)
-              setLimit(PAGE)
-            }}
-          />
-        )}
-        {hasWallet && (
-          <div className="order-last sm:order-none">
+        {options.length > 2 && (
+          <div className={cn(!filterable && 'invisible')}>
             <Segmented
-              label="Source"
-              options={SOURCES}
-              value={source}
+              label="Filter by status"
+              options={options}
+              value={active}
               onChange={(next) => {
-                setPicked(next)
+                setFilter(next)
                 setLimit(PAGE)
               }}
             />
@@ -248,8 +245,8 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
                 <th role="columnheader" scope="col" className={cn(HEAD, 'w-32 text-right')}>
                   Amount
                 </th>
-                <th role="columnheader" scope="col" className={cn(HEAD, 'w-24 text-right')}>
-                  <span className="sr-only">Receipt</span>
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-28 text-right')}>
+                  Receipt
                 </th>
               </tr>
             </thead>
@@ -260,17 +257,42 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
             </tbody>
           </table>
         )}
+        {filtered.length > 0 && (
+          <div className={cn('flex min-h-11 items-center justify-between border-t px-5 py-1.5 text-xs text-muted-foreground tabular', RULE)}>
+            <span>Showing {filtered.length > limit ? `${limit} of ${filtered.length}` : plural(filtered.length, 'transaction')}</span>
+            {filtered.length > limit && (
+              <Button variant="ghost" size="sm" className={PRESS} onClick={() => setLimit((l) => l + PAGE)}>
+                Show more
+              </Button>
+            )}
+          </div>
+        )}
       </div>
+    </>
+  )
 
-      {filtered.length > 0 && (
-        <div className="mt-3 flex min-h-8 items-center justify-between text-xs text-muted-foreground tabular">
-          <span>{filtered.length > limit ? `Showing ${limit} of ${filtered.length}` : plural(filtered.length, 'transaction')}</span>
-          {filtered.length > limit && (
-            <Button variant="ghost" size="sm" className={PRESS} onClick={() => setLimit((l) => l + PAGE)}>
-              Show more
-            </Button>
-          )}
-        </div>
+  return (
+    <section aria-label={source === 'wallet' ? 'My wallet transactions' : 'Escrow ledger transactions'}>
+      {hasWallet ? (
+        <Tabs
+          value={source}
+          onValueChange={(next) => {
+            setPicked(next as Source)
+            setLimit(PAGE)
+          }}
+          className="gap-4"
+        >
+          <TabsList variant="line" aria-label="Transaction source" className={cn('w-full justify-start gap-6 border-b p-0 group-data-horizontal/tabs:h-10', RULE)}>
+            {SOURCES.map((s) => (
+              <TabsTrigger key={s.id} value={s.id} className="h-full flex-none rounded-none px-0 group-data-horizontal/tabs:after:bottom-[-1px]">
+                {s.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value={source}>{view}</TabsContent>
+        </Tabs>
+      ) : (
+        view
       )}
 
       <ReceiptDrawer row={receipt} data={data} open={receiptOpen} onClose={() => setReceiptOpen(false)} />
@@ -321,7 +343,7 @@ export default function PaymentsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div data-page="payments" className="space-y-6">
       <header>
         <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Payments &amp; Receipts</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">{SUBTITLE[user.role]}</p>

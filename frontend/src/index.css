@@ -424,8 +424,18 @@
     color: var(--warning);
 }
 
-/* Printing the Payments receipt drawer: only the statement, on white, whichever theme is on screen. */
+/* Payments: the scrollbar's lane is always reserved, so switching to a short view never shifts the page
+   sideways. The scroll lock must then not add its own compensating margin. */
+html:has([data-page="payments"]) { scrollbar-gutter: stable; }
+html:has([data-page="payments"]) body[data-scroll-locked] { margin-right: 0 !important; }
+
+/* Printing the Payments receipt drawer: only the statement, on a white A4 sheet, whichever theme is on screen.
+   The page is named so the Contracts certificate keeps its own margins. */
+@page receipt { size: A4; margin: 18mm; }
+
 @media print {
+    html:has(.print-statement) { page: receipt; }
+    html body:has(.print-statement) { margin: 0 !important; padding: 0 !important; overflow: visible !important; min-height: 0 !important; }
     [data-slot="sheet-overlay"] { display: none !important; }
     [data-slot="sheet-content"]:has(.print-statement) {
         --foreground: #1f1e1a;
@@ -440,9 +450,14 @@
         background: #fff !important;
         color: #1f1e1a !important;
         transform: none !important;
+        translate: none;
+        opacity: 1 !important;
         animation: none !important;
     }
     [data-slot="sheet-content"]:has(.print-statement) > :not(:has(.print-statement)) { display: none !important; }
     [data-slot="sheet-content"]:has(.print-statement) > div { overflow: visible !important; }
+    .print-statement { padding: 0 !important; }
     .print-statement span { background: transparent !important; color: inherit !important; }
+    .print-statement span.rounded-full { padding-left: 0; }
+    .print-fact { break-inside: avoid; padding-block: 3.2mm; font-size: 11pt; }
 }
