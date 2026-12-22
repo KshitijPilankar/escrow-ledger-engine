@@ -12,7 +12,6 @@ import {
   MessageCircle,
   Printer,
   Scale,
-  Undo2,
   Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -48,6 +47,7 @@ import {
 import { fileKind, formatBytes, receiptReference } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
+import { stampLine } from '../payments/model'
 
 /* ================================================================ request types */
 
@@ -973,9 +973,9 @@ function DisputesSheet({ contract, milestone }: { contract: ContractDetail; mile
   return (
     <SheetContent className="w-full gap-0 sm:max-w-md">
       <SheetHeader className="border-b p-5">
-        <SheetTitle className="text-lg font-semibold">Dispute history</SheetTitle>
+        <SheetTitle className="font-serif text-2xl leading-tight font-normal">Dispute history</SheetTitle>
         <SheetDescription>
-          {milestone.seq}. {milestone.title} · {contract.title}
+          {milestone.title} · {contract.title}
         </SheetDescription>
       </SheetHeader>
       <div className="flex-1 overflow-y-auto p-5">
@@ -986,27 +986,20 @@ function DisputesSheet({ contract, milestone }: { contract: ContractDetail; mile
           </div>
         )}
         {rows && rows.length === 0 && <p className="text-sm text-muted-foreground">No disputes on this milestone.</p>}
-        <ol className="relative space-y-6 border-l pl-5">
-          {rows?.map((d) => (
-            <li key={d.id} className="relative">
-              <span className={cn('absolute top-1 -left-[27px] grid size-4 place-items-center rounded-full ring-4 ring-card', d.status === 'OPEN' ? 'bg-amber-400' : 'bg-emerald-500')} aria-hidden />
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{statusLabel(d.status)}</span>
-                <span className="text-xs text-muted-foreground" title={formatWhenFull(d.openedAt)}>
-                  Opened by {d.openedByName} · {formatWhen(d.openedAt)}
-                </span>
-              </div>
-              <p className="mt-2 rounded-lg bg-muted/60 p-3 text-sm leading-relaxed">{d.reason}</p>
-              {d.status === 'RESOLVED' && (
-                <div className="mt-3 rounded-lg border p-3 text-sm">
-                  <p className="flex items-center gap-1.5 font-semibold">
-                    {d.resolution === 'RELEASE' ? <Check className="size-4 text-emerald-600" aria-hidden /> : <Undo2 className="size-4 text-rose-600" aria-hidden />}
-                    {d.resolution === 'RELEASE' ? `Released to ${contract.freelancerName}` : `Refunded to ${contract.clientName}`}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground" title={formatWhenFull(d.resolvedAt)}>
-                    Decided by {d.resolvedByName ?? 'the arbitrator'} · {formatWhen(d.resolvedAt)}
-                  </p>
-                  {d.notes && <p className="mt-2 leading-relaxed">{d.notes}</p>}
+        <ol>
+          {rows?.map((d, i) => (
+            <li key={d.id} className="relative pb-7 pl-6 last:pb-0">
+              {i < rows.length - 1 && <span className="absolute top-2 -bottom-2 left-[3px] w-px bg-foreground/15" aria-hidden />}
+              <span className="absolute top-[5px] left-0 size-[7px] rounded-full bg-zinc-400 dark:bg-zinc-600" aria-hidden />
+              <p className="text-xs text-muted-foreground tabular">{stampLine(d.openedAt)}</p>
+              <p className="mt-1.5 text-sm font-medium">{d.openedByName} raised a dispute</p>
+              <p className="mt-1 text-sm leading-relaxed text-pretty break-words">{d.reason}</p>
+              {d.status === 'RESOLVED' && d.resolvedAt && (
+                <div className="mt-4">
+                  <p className="text-xs text-muted-foreground tabular">{stampLine(d.resolvedAt)}</p>
+                  <p className="mt-1.5 text-sm font-medium">{d.resolution === 'RELEASE' ? `Released to ${contract.freelancerName}` : `Refunded to ${contract.clientName}`}</p>
+                  <p className="text-[13px] text-muted-foreground">Decided by {d.resolvedByName ?? 'the arbitrator'}</p>
+                  {d.notes && <p className="mt-1 text-sm leading-relaxed text-pretty break-words">{d.notes}</p>}
                 </div>
               )}
             </li>
