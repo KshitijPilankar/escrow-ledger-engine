@@ -151,29 +151,24 @@ export function plainStatus(m: MilestoneResponse, role: UserRole, c: ContractDet
 }
 
 export interface ContractLine {
-  total: number
   who: string
-  /** "1 of 4 released · 12%" (the share is by value, like the meter); a draft says it is not accepted yet. */
+  /** "1 of 4 released"; a draft says it is not accepted yet. */
   progress: string
-  /** Released value as a share of the contract, 0 to 1. Null before there is anything to measure. */
-  released: number | null
+  /** The contract's value by state, in display order; together they are 100 % of it. */
+  slices: { state: MilestoneState; paise: number }[]
   disputed: boolean
   /** The milestone that decides what happens next: "Next: Logo and brand guidelines" + "Waiting for your review". */
   focus: { milestone: string | null; status: string }
-  /** The quiet escrow balance: "₹77,000 in escrow", "₹28,000 held". */
-  held: string | null
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** Everything one Active contracts row says. */
+/** Everything one Active contracts card says. */
 export function contractLine(c: ContractDetail, role: UserRole): ContractLine {
   const ms = liveMilestones(c)
-  const sum = (s: MilestoneState) => ms.filter((m) => stateOf(m) === s).reduce((t, m) => t + m.amountPaise, 0)
-  const total = ms.reduce((t, m) => t + m.amountPaise, 0)
-  const released = total > 0 ? sum('released') / total : null
+  const slices = STATE_ORDER.map((state) => ({ state, paise: ms.filter((m) => stateOf(m) === state).reduce((t, m) => t + m.amountPaise, 0) })).filter((s) => s.paise > 0)
   const count = ms.filter((m) => m.status === 'RELEASED').length
-  const progress = c.status === 'DRAFT' ? 'Not accepted yet' : released === null ? 'No milestones yet' : `${count} of ${ms.length} released · ${Math.round(released * 100)}%`
+  const progress = c.status === 'DRAFT' ? 'Not accepted yet' : ms.length === 0 ? 'No milestones yet' : `${count} of ${ms.length} released`
 
   let focus: ContractLine['focus'] = { milestone: null, status: 'Nothing left to do' }
   const disputed = ms.find((m) => m.status === 'DISPUTED')
@@ -187,20 +182,7 @@ export function contractLine(c: ContractDetail, role: UserRole): ContractLine {
     }
   }
 
-  const inDispute = sum('disputed')
-  const locked = sum('locked')
-  const pending = sum('pending')
-  const held = inDispute
-    ? `${formatInrShort(inDispute + locked)} held`
-    : locked
-      ? `${formatInrShort(locked)} in escrow`
-      : pending
-        ? `${formatInrShort(pending)} to fund`
-        : sum('released')
-          ? `${formatInrShort(sum('released'))} released`
-          : null
-
-  return { total, who: counterparty(c, role), progress, released, disputed: !!disputed, focus, held }
+  return { who: counterparty(c, role), progress, slices, disputed: !!disputed, focus }
 }
 
 export function counterparty(c: ContractDetail, role: UserRole): string {
