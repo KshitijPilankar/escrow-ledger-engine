@@ -1,380 +1,279 @@
+/*
+ * Payments & receipts (/app/payments): editorial header, a hairline figure strip, then one ledger.
+ * A row (or its Receipt button) opens the receipt drawer. Arbitrators hold no money and get a short note.
+ */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Download, Landmark, Lock, Scale, Search, Undo2, Wallet } from 'lucide-react'
-import { toast } from 'sonner'
+import { Download, Search } from 'lucide-react'
 import { cn } from 'cn'
-import { AnimatedInr } from '@/components/animated-inr'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  api,
-  formatInr,
-  formatInrSigned,
-  formatRelative,
-  formatWhenFull,
-  isApiError,
-  type ContractDetail,
-  type LedgerTxType,
-  type MilestoneResponse,
-  type SessionUser,
-  type WalletEntryRow,
-} from '@/lib/api'
-import { GLIDE } from '@/lib/motion'
-import { ACCOUNT_TYPE_LABEL, TX_LABEL } from '@/lib/domain'
+import { api, formatInrShort, isApiError, type LedgerTxType, type SessionUser, type WalletEntryRow } from '@/lib/api'
+import { TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
-import { PageHeader } from './page-header'
-import { useActions } from './workspace/actions'
+import { plural } from './overview/model'
+import { ErrorBanner, RULE, Rupees, Segmented, STROKE, SURFACE } from './overview/parts'
+import { CTA, PRESS } from './workspace/press'
+import { amountText, downloadCsv, ledgerRows, STATUS, walletRows, type Source, type TxRow } from './payments/model'
+import { ReceiptDrawer } from './payments/ReceiptDrawer'
 
-type Source = 'wallet' | 'ledger'
-type TypeFilter = 'ALL' | LedgerTxType
+type Filter = 'ALL' | LedgerTxType
 
-/** One row of the history table, whichever source it came from. */
-interface TxRow {
-  id: string
-  type: LedgerTxType
-  milestoneId: number
-  milestone: string
-  contract: string
-  /** Signed for wallet entries (− left the wallet); unsigned for ledger rows. */
-  amountPaise: number
-  signed: boolean
-  from: string
-  to: string
-  createdAt: string
+const PAGE = 20
+
+const SOURCES: { id: Source; label: string }[] = [
+  { id: 'ledger', label: 'Escrow ledger' },
+  { id: 'wallet', label: 'My wallet' },
+]
+
+const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
+const SUBTITLE: Record<SessionUser['role'], string> = {
+  CLIENT: 'Every rupee you have locked, released or had refunded.',
+  FREELANCER: 'Money held for you, and every payout that has reached you.',
+  ARBITRATOR: 'Arbitrators decide disputes; they never hold money.',
+  ADMIN: 'Every escrow movement across the platform.',
 }
 
-const TX_ICON: Record<LedgerTxType, typeof ArrowDownLeft> = { FUND: Lock, RELEASE: ArrowUpRight, REFUND: Undo2 }
-const TX_TONE: Record<LedgerTxType, string> = {
-  FUND: 'bg-accent text-accent-foreground',
-  RELEASE: 'bg-emerald-50 text-emerald-700',
-  REFUND: 'bg-rose-50 text-rose-700',
-}
+/* ================================================================ figures */
 
-function contractIndex(contracts: ContractDetail[]) {
-  const byMilestone = new Map<number, { contract: ContractDetail; milestone: MilestoneResponse }>()
-  for (const c of contracts) for (const m of c.milestones) byMilestone.set(m.id, { contract: c, milestone: m })
-  return byMilestone
-}
-
-function csvEscape(v: string | number): string {
-  const s = String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-/** Local time as "2026-12-13 18:05": readable, and spreadsheets still sort it as a date. */
-function csvDate(iso: string): string {
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-function downloadCsv(rows: TxRow[], source: Source) {
-  const header = ['Date', 'Type', 'Milestone', 'Contract', 'From', 'To', 'Amount (INR)']
-  const lines = rows.map((r) => [csvDate(r.createdAt), TX_LABEL[r.type], r.milestone, r.contract, r.from, r.to, (r.amountPaise / 100).toFixed(2)].map(csvEscape).join(','))
-  // BOM so spreadsheet apps read ₹ and names as UTF-8.
-  const blob = new Blob(['﻿' + [header.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  const d = new Date()
-  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  a.download = `milestone-escrow-${source === 'wallet' ? 'wallet' : 'ledger'}-${day}.csv`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  toast.success('CSV downloaded', { description: `${rows.length} transaction${rows.length === 1 ? '' : 's'}` })
-}
-
-/* ================================================================ wallet summary */
-
-/** Money is never cut short: long amounts step down in size instead. */
-function moneySize(paise: number): string {
-  const length = formatInr(paise).length
-  return length <= 14 ? 'text-[1.6rem]' : length <= 17 ? 'text-[1.3rem]' : 'text-base'
-}
-
-function WalletSummaryCard({ user, data }: { user: SessionUser; data: WorkspaceData }) {
+function Figures({ user, data }: { user: SessionUser; data: WorkspaceData }) {
   const t = escrowTotals(data.contracts)
-  const isAdmin = user.role === 'ADMIN'
-  const accounts = data.accounts ?? []
-  const wallets = accounts.filter((a) => a.type === 'WALLET')
-  const balance = isAdmin ? wallets.reduce((s, a) => s + a.balancePaise, 0) : (data.wallet?.balancePaise ?? 0)
-  const tiles = [
-    {
-      label: isAdmin ? 'Member wallets' : 'Wallet balance',
-      paise: balance,
-      icon: Wallet,
-      note: user.role === 'CLIENT' ? 'Refunds and reclaims land here' : user.role === 'FREELANCER' ? 'Every release lands here, in full' : `${wallets.length} wallets on the platform`,
-    },
-    { label: user.role === 'FREELANCER' ? 'Locked for you' : 'Locked in escrow', paise: t.locked + t.disputed, icon: Landmark, note: 'Held until approval or decision' },
-    { label: user.role === 'FREELANCER' ? 'Released to you' : 'Released', paise: t.released, icon: ArrowUpRight, note: 'Paid out to freelancers' },
-    { label: user.role === 'CLIENT' ? 'Refunded to you' : 'Refunded', paise: t.refunded, icon: Undo2, note: 'Returned to clients' },
+  const held = t.locked + t.disputed
+  const wallets = (data.accounts ?? []).filter((a) => a.type === 'WALLET')
+  const admin = user.role === 'ADMIN'
+  const figures = [
+    { label: 'Total volume', paise: held + t.released + t.refunded, note: t.refunded ? `${formatInrShort(t.refunded)} refunded` : 'Everything ever locked' },
+    { label: 'Held in escrow', paise: held, note: t.disputed ? `${formatInrShort(t.disputed)} under dispute` : 'Until approval or decision' },
+    { label: 'Released', paise: t.released, note: user.role === 'FREELANCER' ? 'Paid out to you' : 'Paid out to freelancers' },
+    admin
+      ? { label: 'Member wallets', paise: wallets.reduce((s, a) => s + a.balancePaise, 0), note: plural(wallets.length, 'wallet') }
+      : { label: 'Wallet balance', paise: data.wallet?.balancePaise ?? 0, note: user.role === 'CLIENT' ? 'Refunds land here' : 'Payouts land here' },
   ]
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {tiles.map((x, i) => (
-        <motion.div
-          key={x.label}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.04 * i, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-xs"
+    <dl className={cn('grid grid-cols-2 border-y lg:grid-cols-4', RULE)}>
+      {figures.map((f, i) => (
+        <div
+          key={f.label}
+          className={cn('min-w-0 py-4 sm:py-5', RULE, i % 2 === 1 && 'border-l pl-4 sm:pl-6', i > 1 && 'border-t lg:border-t-0', i === 2 && 'lg:border-l lg:pl-6', i % 2 === 0 && 'pr-4')}
         >
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <x.icon className="size-4" aria-hidden /> {x.label}
-          </p>
-          <AnimatedInr paise={x.paise} className={cn('mt-4 block leading-tight font-medium tracking-[-0.025em] tabular', moneySize(x.paise))} />
-          <p className="mt-1 text-xs text-muted-foreground">{x.note}</p>
-        </motion.div>
+          <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
+          <dd className="mt-1.5">
+            <Rupees text={formatInrShort(f.paise)} className="block text-[26px] leading-tight sm:text-[32px]" />
+            <span className="mt-1 block text-xs text-muted-foreground">{f.note}</span>
+          </dd>
+        </div>
       ))}
-    </div>
+    </dl>
   )
 }
 
-/* ================================================================ history */
+/* ================================================================ ledger */
 
-function History({ user, data, entries, entriesError }: { user: SessionUser; data: WorkspaceData; entries: WalletEntryRow[] | null; entriesError: boolean }) {
-  const hasWallet = entries !== null && user.role !== 'ADMIN'
-  const [picked, setSource] = useState<Source | null>(null)
+/** Stacked by default, a real table row from @2xl (672 px of card). */
+const CELL = '@2xl:table-cell @2xl:px-3 @2xl:py-3.5 @2xl:align-middle @2xl:first:pl-5 @2xl:last:pr-5'
+const HEAD = 'px-3 py-2.5 text-left font-medium first:pl-5 last:pr-5'
+
+function Row({ r, onOpen }: { r: TxRow; onOpen: (r: TxRow) => void }) {
+  const { word, tone } = STATUS[r.type]
+  return (
+    <tr
+      role="row"
+      className={cn(
+        'relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-t px-5 py-3.5 transition-colors duration-150 ease-out first:border-t-0 @2xl:table-row @2xl:p-0',
+        'hover:bg-slate-900/[0.025] has-[:focus-visible]:bg-slate-900/[0.04] dark:hover:bg-white/[0.025] dark:has-[:focus-visible]:bg-white/[0.045]',
+        RULE,
+      )}
+    >
+      <td role="cell" className={cn(CELL, 'order-5 self-center text-[13.5px] whitespace-nowrap text-muted-foreground tabular')}>
+        <time dateTime={r.createdAt}>{day.format(new Date(r.createdAt))}</time>
+      </td>
+      <td role="cell" className={cn(CELL, 'order-1 min-w-0')}>
+        {/* The button's hit area is the whole row. */}
+        <button
+          type="button"
+          onClick={() => onOpen(r)}
+          className="cursor-pointer rounded-sm text-left text-[14.5px] font-medium text-pretty outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {r.milestone}
+        </button>
+      </td>
+      <td role="cell" className={cn(CELL, 'order-3 min-w-0 text-[13.5px] text-pretty text-muted-foreground')}>
+        {r.contract}
+      </td>
+      <td role="cell" className={cn(CELL, 'order-4 self-start justify-self-end @2xl:text-center')}>
+        <span className={cn('inline-block rounded-full px-2.5 py-1 text-xs leading-4 font-medium', tone)}>{word}</span>
+      </td>
+      <td role="cell" className={cn(CELL, 'order-2 text-right text-[14.5px] font-medium whitespace-nowrap tabular', r.signed && r.amountPaise > 0 && 'text-emerald-700 dark:text-emerald-300')}>
+        {amountText(r)}
+      </td>
+      <td role="cell" className={cn(CELL, 'order-6 self-center justify-self-end @2xl:text-right')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(PRESS, 'relative -mr-2.5 h-8 text-[13px] text-muted-foreground')}
+          aria-label={`Receipt: ${word} ${amountText(r)}, ${r.milestone}`}
+          onClick={() => onOpen(r)}
+        >
+          Receipt
+        </Button>
+      </td>
+    </tr>
+  )
+}
+
+function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data: WorkspaceData; entries: WalletEntryRow[] | null; entriesError: boolean }) {
+  const hasWallet = user.role !== 'ADMIN' && entries !== null
+  const [picked, setPicked] = useState<Source>('ledger')
+  const source: Source = hasWallet ? picked : 'ledger'
   const [query, setQuery] = useState('')
-  const [type, setType] = useState<TypeFilter>('ALL')
-  const [limit, setLimit] = useState(20)
-  const index = useMemo(() => contractIndex(data.contracts), [data.contracts])
-  // A client's wallet stays empty until something is refunded, so open on whichever list has rows.
-  const effectiveSource: Source = !hasWallet ? 'ledger' : (picked ?? (entries?.length ? 'wallet' : 'ledger'))
-  // With one contract its name would repeat on every row, so it moves to the hover title.
-  const nameContracts = data.contracts.length > 1
+  const [filter, setFilter] = useState<Filter>('ALL')
+  const [limit, setLimit] = useState(PAGE)
+  const [receipt, setReceipt] = useState<TxRow | null>(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
-  const rows = useMemo<TxRow[]>(() => {
-    if (effectiveSource === 'wallet') {
-      return (entries ?? []).map((e) => {
-        const hit = index.get(e.milestoneId)
-        return {
-          id: `w-${e.transactionId}-${e.milestoneId}`,
-          type: e.transactionType,
-          milestoneId: e.milestoneId,
-          milestone: e.milestoneTitle,
-          contract: hit?.contract.title ?? '',
-          amountPaise: e.amountPaise,
-          signed: true,
-          from: e.amountPaise < 0 ? 'Wallet' : 'Escrow',
-          to: e.amountPaise < 0 ? 'Escrow' : 'Wallet',
-          createdAt: e.createdAt,
-        }
-      })
-    }
-    return [...(data.ledger ?? [])]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.transactionId - a.transactionId)
-      .map((r) => ({
-        id: `l-${r.transactionId}`,
-        type: r.type,
-        milestoneId: r.milestoneId,
-        milestone: r.milestoneTitle,
-        contract: data.contracts.find((c) => c.id === r.contractId)?.title ?? '',
-        amountPaise: r.amountPaise,
-        signed: false,
-        from: ACCOUNT_TYPE_LABEL[r.debitAccountType],
-        to: ACCOUNT_TYPE_LABEL[r.creditAccountType],
-        createdAt: r.createdAt,
-      }))
-  }, [effectiveSource, entries, data.ledger, data.contracts, index])
+  const rows = useMemo(
+    () => (source === 'wallet' ? walletRows(entries ?? [], data.contracts) : ledgerRows(data.ledger ?? [], data.contracts)),
+    [source, entries, data.ledger, data.contracts],
+  )
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return rows.filter((r) => (type === 'ALL' || r.type === type) && (!q || [r.milestone, r.contract, TX_LABEL[r.type]].some((s) => s.toLowerCase().includes(q))))
-  }, [rows, query, type])
+  // Only statuses that have rows; a single status leaves nothing to filter.
+  const present = (['FUND', 'RELEASE', 'REFUND'] as const).filter((t) => rows.some((r) => r.type === t))
+  const options = [{ id: 'ALL' as Filter, label: 'All' }, ...present.map((t) => ({ id: t as Filter, label: STATUS[t].word }))]
+  const active: Filter = options.some((o) => o.id === filter) && present.length > 1 ? filter : 'ALL'
+  const q = query.trim().toLowerCase()
+  const filtered = rows.filter((r) => (active === 'ALL' || r.type === active) && (!q || [r.milestone, r.contract, TX_LABEL[r.type], STATUS[r.type].word].some((s) => s.toLowerCase().includes(q))))
+
+  const openReceipt = (r: TxRow) => {
+    setReceipt(r)
+    setReceiptOpen(true)
+  }
 
   return (
-    <section className="rounded-2xl border bg-card shadow-xs" aria-labelledby="history-title">
-      <div className="flex flex-wrap items-center gap-3 border-b p-5">
-        <h2 id="history-title" className="mr-auto text-base font-medium">
-          Transaction history
-        </h2>
+    <section aria-label={source === 'wallet' ? 'My wallet transactions' : 'Escrow ledger transactions'}>
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="relative w-full sm:w-auto sm:min-w-44 sm:max-w-xs sm:flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={STROKE} aria-hidden />
+          <input
+            type="search"
+            name="transaction-search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setLimit(PAGE)
+            }}
+            placeholder="Search milestone or contract"
+            aria-label="Search transactions"
+            className="h-9 w-full rounded-lg border border-slate-900/[0.1] bg-white pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:border-white/[0.1] dark:bg-[#101015]"
+          />
+        </div>
+        {present.length > 1 && (
+          <Segmented
+            label="Filter by status"
+            options={options}
+            value={active}
+            onChange={(next) => {
+              setFilter(next)
+              setLimit(PAGE)
+            }}
+          />
+        )}
         {hasWallet && (
-          <div className="inline-grid grid-cols-2 gap-0.5 rounded-full bg-muted p-0.5 text-xs" role="radiogroup" aria-label="Source">
-            {(
-              [
-                ['wallet', 'My wallet'],
-                ['ledger', 'Escrow ledger'],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={effectiveSource === k}
-                onClick={() => {
-                  setSource(k)
-                  setLimit(20)
-                }}
-                className={cn('relative rounded-full px-3 py-1.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50', effectiveSource === k ? 'text-foreground' : 'text-muted-foreground')}
-              >
-                {effectiveSource === k && <motion.span layoutId="source-pill" transition={GLIDE} className="absolute inset-0 rounded-full bg-card shadow-sm ring-1 ring-border dark:bg-white/10" />}
-                <span className="relative">{label}</span>
-              </button>
-            ))}
+          <div className="order-last sm:order-none">
+            <Segmented
+              label="Source"
+              options={SOURCES}
+              value={source}
+              onChange={(next) => {
+                setPicked(next)
+                setLimit(PAGE)
+              }}
+            />
           </div>
         )}
-        <Button size="sm" variant="outline" className="h-8 rounded-full" disabled={filtered.length === 0} onClick={() => downloadCsv(filtered, effectiveSource)}>
-          <Download aria-hidden /> Download CSV
+        <Button
+          variant="outline"
+          className={cn(PRESS, 'ml-auto h-9 rounded-lg bg-white px-2.5 dark:bg-[#101015]')}
+          disabled={filtered.length === 0}
+          onClick={() => downloadCsv(filtered, source)}
+          aria-label="Export CSV"
+        >
+          <Download strokeWidth={STROKE} aria-hidden /> <span className="hidden md:inline">Export CSV</span>
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
-        <div className="relative min-w-56 flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search milestone or contract" aria-label="Search transactions" className="h-9 rounded-full pl-9" />
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Type">
-          {(['ALL', 'FUND', 'RELEASE', 'REFUND'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="radio"
-              aria-checked={type === t}
-              onClick={() => setType(t)}
-              className={cn('h-8 rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50', type === t ? 'border-foreground bg-foreground text-background' : 'bg-card text-muted-foreground hover:text-foreground')}
-            >
-              {t === 'ALL' ? 'All' : t === 'FUND' ? 'Locked' : t === 'RELEASE' ? 'Released' : 'Refunded'}
-            </button>
-          ))}
-        </div>
-      </div>
+      {entriesError && <p className="mt-3 text-xs text-destructive">We could not load your wallet entries.</p>}
 
-      {entriesError && effectiveSource === 'wallet' && <p className="px-5 pt-3 text-xs text-destructive">We could not load your wallet entries. Showing what we have.</p>}
-
-      {filtered.length === 0 ? (
-        <p className="p-10 text-center text-sm text-muted-foreground">{rows.length > 0 ? 'No transaction matches these filters.' : effectiveSource === 'wallet' && data.ledger?.length ? 'Nothing has reached your wallet yet. The escrow ledger shows what is locked and released.' : 'No money has moved yet. Lock a milestone to see it here.'}</p>
-      ) : (
-        <>
-          <div className="mt-3 hidden grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_7.5rem_9.5rem] gap-4 border-y bg-muted/40 px-5 py-2 text-xs text-muted-foreground md:grid">
-            <span>Description</span>
-            <span>Route</span>
-            <span>Date</span>
-            <span className="text-right">Amount</span>
-          </div>
-          <ul className="divide-y">
-            {filtered.slice(0, limit).map((r) => {
-              const Icon = TX_ICON[r.type]
-              return (
-                <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_7.5rem_9.5rem]">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {/* A refund that lands in your own wallet is good news, so it gets the positive tone. */}
-                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', r.signed && r.amountPaise > 0 ? TX_TONE.RELEASE : TX_TONE[r.type])}>
-                      <Icon className="size-4" aria-hidden />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="line-clamp-2 text-sm font-medium" title={r.contract || undefined}>{r.milestone}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {TX_LABEL[r.type]}
-                        {nameContracts && r.contract ? ` · ${r.contract}` : ''}
-                      </span>
-                    </span>
-                  </div>
-                  <span className="order-last col-span-2 truncate pl-11 text-xs text-muted-foreground md:order-none md:col-span-1 md:pl-0">
-                    {r.from} → {r.to}
-                    <span className="md:hidden"> · {formatRelative(r.createdAt)}</span>
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground md:block" title={formatWhenFull(r.createdAt)}>
-                    {formatRelative(r.createdAt)}
-                  </span>
-                  <span className={cn('text-right text-sm font-medium whitespace-nowrap tabular', r.signed && (r.amountPaise < 0 ? 'text-foreground' : 'text-emerald-700'))}>
-                    {r.signed ? formatInrSigned(r.amountPaise) : formatInr(r.amountPaise)}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-          <div className="flex items-center justify-between border-t px-5 py-3 text-xs text-muted-foreground">
-            <span>
-              Showing {Math.min(limit, filtered.length)} of {filtered.length}
-            </span>
-            {filtered.length > limit && (
-              <Button size="sm" variant="ghost" className="h-7" onClick={() => setLimit((l) => l + 20)}>
-                Show more
-              </Button>
+      <div className={cn(SURFACE, '@container mt-3 overflow-hidden')}>
+        {filtered.length === 0 ? (
+          <div className="px-5 py-14 text-center text-sm text-muted-foreground">
+            {rows.length > 0 ? (
+              <>
+                <p>No transaction matches.</p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(PRESS, 'mt-2')}
+                  onClick={() => {
+                    setQuery('')
+                    setFilter('ALL')
+                  }}
+                >
+                  Clear search and filter
+                </Button>
+              </>
+            ) : source === 'wallet' && data.ledger?.length ? (
+              <p>Nothing has reached your wallet yet. The escrow ledger shows what is locked and released.</p>
+            ) : (
+              <p>No money has moved yet. Lock a milestone to see it here.</p>
             )}
           </div>
-        </>
-      )}
-    </section>
-  )
-}
-
-/* ================================================================ receipts archive */
-
-function ReceiptsArchive({ data }: { data: WorkspaceData }) {
-  const { open } = useActions()
-  const [query, setQuery] = useState('')
-  const settled = useMemo(() => {
-    const settledAt = new Map<number, string>()
-    for (const r of data.ledger ?? []) if (r.type !== 'FUND') settledAt.set(r.milestoneId, r.createdAt)
-    return data.contracts
-      .flatMap((c) => c.milestones.filter((m) => m.status === 'RELEASED' || m.status === 'REFUNDED').map((m) => ({ c, m, at: settledAt.get(m.id) ?? null })))
-      .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
-  }, [data])
-  const q = query.trim().toLowerCase()
-  const shown = settled.filter(({ c, m }) => !q || [m.title, c.title, c.clientName, c.freelancerName].some((s) => s.toLowerCase().includes(q)))
-
-  return (
-    <section aria-labelledby="receipts-title">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="receipts-title" className="text-lg font-medium">
-            Escrow receipts archive
-          </h2>
-          <p className="text-sm text-muted-foreground">Bank-statement style certificates for every released or refunded milestone.</p>
-        </div>
-        {settled.length > 0 && (
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a receipt" aria-label="Find a receipt" className="h-9 rounded-full bg-card pl-9" />
-          </div>
+        ) : (
+          <table role="table" className="block w-full @2xl:table">
+            <thead role="rowgroup" className="sr-only @2xl:not-sr-only @2xl:table-header-group">
+              <tr role="row" className="text-xs font-medium text-muted-foreground">
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-32')}>
+                  Date
+                </th>
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-[30%]')}>
+                  Milestone
+                </th>
+                <th role="columnheader" scope="col" className={HEAD}>
+                  Contract
+                </th>
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-28 text-center')}>
+                  Status
+                </th>
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-32 text-right')}>
+                  Amount
+                </th>
+                <th role="columnheader" scope="col" className={cn(HEAD, 'w-24 text-right')}>
+                  <span className="sr-only">Receipt</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" className={cn('block @2xl:table-row-group @2xl:border-t', RULE)}>
+              {filtered.slice(0, limit).map((r) => (
+                <Row key={r.id} r={r} onOpen={openReceipt} />
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
-      {settled.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">Receipts appear here once a milestone is released or refunded.</div>
-      ) : shown.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No receipt matches “{query}”.</p>
-      ) : (
-        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map(({ c, m, at }, i) => {
-            const released = m.status === 'RELEASED'
-            return (
-              <motion.li key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }} className="min-w-0">
-                {/* The whole card opens the receipt; no competing solid buttons. */}
-                <button
-                  type="button"
-                  onClick={() => open({ kind: 'receipt', contract: c, milestone: m })}
-                  aria-label={`View receipt: ${m.title}, ${formatInr(m.amountPaise)}`}
-                  className="group flex w-full min-w-0 flex-col rounded-2xl border bg-card p-5 text-left transition-colors outline-none hover:border-foreground/15 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 dark:hover:bg-white/[0.03]"
-                >
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className={cn('size-1.5 rounded-full', released ? 'bg-emerald-500' : 'bg-rose-400')} aria-hidden />
-                    {released ? 'Released' : 'Refunded'}
-                  </span>
-                  <span className="mt-4 block text-[1.35rem] font-medium tracking-[-0.02em] tabular">{formatInr(m.amountPaise)}</span>
-                  <span className="mt-1 line-clamp-2 w-full text-sm font-medium" title={c.title}>{m.title}</span>
-                  <span className="block w-full truncate text-xs text-muted-foreground">
-                    {data.contracts.length > 1 && `${c.title} · `}
-                    {released ? `to ${c.freelancerName}` : `to ${c.clientName}`}
-                  </span>
-                  <span className="mt-4 flex w-full items-center justify-between border-t pt-3 text-xs">
-                    <span className="text-muted-foreground">{at ? `Settled ${formatRelative(at)}` : 'Settled'}</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-foreground/80 transition-colors group-hover:text-foreground">
-                      View receipt <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                    </span>
-                  </span>
-                </button>
-              </motion.li>
-            )
-          })}
-        </ul>
+
+      {filtered.length > 0 && (
+        <div className="mt-3 flex min-h-8 items-center justify-between text-xs text-muted-foreground tabular">
+          <span>{filtered.length > limit ? `Showing ${limit} of ${filtered.length}` : plural(filtered.length, 'transaction')}</span>
+          {filtered.length > limit && (
+            <Button variant="ghost" size="sm" className={PRESS} onClick={() => setLimit((l) => l + PAGE)}>
+              Show more
+            </Button>
+          )}
+        </div>
       )}
+
+      <ReceiptDrawer row={receipt} data={data} open={receiptOpen} onClose={() => setReceiptOpen(false)} />
     </section>
   )
 }
@@ -383,7 +282,7 @@ function ReceiptsArchive({ data }: { data: WorkspaceData }) {
 
 export default function PaymentsPage() {
   const { user } = useSession() as { user: SessionUser }
-  const { data, loading, lastUpdated } = useWorkspace()
+  const { data, loading, error, refresh, lastUpdated } = useWorkspace()
   const [entries, setEntries] = useState<WalletEntryRow[] | null>(null)
   const [entriesError, setEntriesError] = useState(false)
   const holdsMoney = user.role !== 'ARBITRATOR'
@@ -411,40 +310,41 @@ export default function PaymentsPage() {
   if (loading && !data) {
     return (
       <div className="space-y-6" aria-busy>
-        <Skeleton className="h-12 w-72" />
-        <Skeleton className="h-44 rounded-2xl" />
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-72" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <Skeleton className="h-28 rounded-xl" />
         <Skeleton className="h-96 rounded-2xl" />
       </div>
     )
   }
 
-  if (!holdsMoney) {
-    return (
-      <div className="space-y-6">
-        <PageHeader eyebrow="Money hub" title="Payments & receipts" />
-        <div className="rounded-2xl border bg-card p-10 text-center shadow-xs">
-          <Scale className="mx-auto size-7 text-amber-600" aria-hidden />
-          <p className="mt-3 text-lg font-medium">Arbitrators don’t hold money</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Payments &amp; Receipts</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">{SUBTITLE[user.role]}</p>
+      </header>
+
+      {error && <ErrorBanner error={error} onRetry={() => void refresh()} />}
+
+      {!holdsMoney ? (
+        <div className={cn('border-t py-12', RULE)}>
+          <p className="max-w-md text-sm leading-relaxed text-pretty text-muted-foreground">
             Wallets, the ledger and receipts belong to the people whose money it is. You move money only by deciding a dispute, and every decision is recorded.
           </p>
-          <Button asChild className="mt-5 h-9 rounded-full">
+          <Button asChild className={cn(CTA, PRESS, 'mt-5')}>
             <Link to="/disputes">Open the decision queue</Link>
           </Button>
         </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="Money hub" title="Payments & receipts" aside={<span className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">Simulated · Indian rupees</span>} />
-      {data && (
-        <>
-          <WalletSummaryCard user={user} data={data} />
-          <History key={user.id} user={user} data={data} entries={entries} entriesError={entriesError} />
-          <ReceiptsArchive data={data} />
-        </>
+      ) : (
+        data && (
+          <>
+            <Figures user={user} data={data} />
+            <Ledger key={user.id} user={user} data={data} entries={entries} entriesError={entriesError} />
+          </>
+        )
       )}
     </div>
   )

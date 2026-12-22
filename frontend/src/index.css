@@ -399,3 +399,50 @@
     [data-slot="dialog-content"]:has(.print-receipt) > :not(.print-receipt) { display: none !important; }
     .print-receipt { box-shadow: none !important; }
 }
+
+/* Toasts: one theme surface with a hairline, and a short ease-out in place of sonner's 400 ms. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+    border: 1px solid var(--border);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 8px 24px -12px rgb(15 23 42 / 0.22);
+    transition: transform 180ms ease-out, opacity 180ms ease-out, height 180ms ease-out;
+}
+[data-sonner-toaster] [data-sonner-toast][data-removed="true"] {
+    transition-duration: 150ms;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-description] {
+    color: var(--muted-foreground);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
+    color: var(--success);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
+    color: var(--destructive);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
+    color: var(--warning);
+}
+
+/* Printing the Payments receipt drawer: only the statement, on white, whichever theme is on screen. */
+@media print {
+    [data-slot="sheet-overlay"] { display: none !important; }
+    [data-slot="sheet-content"]:has(.print-statement) {
+        --foreground: #1f1e1a;
+        --muted-foreground: #5f5e57;
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        color: #1f1e1a !important;
+        transform: none !important;
+        animation: none !important;
+    }
+    [data-slot="sheet-content"]:has(.print-statement) > :not(:has(.print-statement)) { display: none !important; }
+    [data-slot="sheet-content"]:has(.print-statement) > div { overflow: visible !important; }
+    .print-statement span { background: transparent !important; color: inherit !important; }
+}

@@ -1,18 +1,18 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { useAppliedTheme } from "@/lib/theme"
-import { useMedia } from "@/lib/use-media"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// On phones toasts sit at the top, clear of the buttons they confirm.
+// Bottom edge, so a toast never covers the top bar, page titles or the header actions.
 // Follows the workspace theme (lib/theme.ts); marketing pages always get the light toast.
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppliedTheme()
-  const phone = useMedia("(max-width: 639px)")
   return (
     <Sonner
       theme={theme}
-      position={phone ? "top-center" : "bottom-right"}
-      duration={2800}
+      position="bottom-center"
+      offset={20}
+      mobileOffset={12}
+      duration={3200}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

@@ -24,7 +24,7 @@ createRoot(document.getElementById('root')!).render(
         <SessionProvider>
           <TooltipProvider delayDuration={300}>
             <App />
-            <Toaster richColors closeButton />
+            <Toaster />
           </TooltipProvider>
         </SessionProvider>
       </MotionConfig>
