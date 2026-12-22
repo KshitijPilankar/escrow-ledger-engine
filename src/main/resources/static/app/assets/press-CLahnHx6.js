@@ -1,0 +1,1 @@
+import"./shell-kit-DbQ4eqni.js";var e=`transition-[color,background-color,border-color,opacity,scale] duration-150 ease-out active:not-aria-[haspopup]:translate-y-0 active:scale-[0.98] motion-reduce:transition-none`;export{e as t};
