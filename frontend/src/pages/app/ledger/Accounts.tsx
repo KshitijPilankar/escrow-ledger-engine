@@ -43,8 +43,11 @@ export function Accounts({
   // Every closed milestone leaves an empty escrow account behind; wallets always show.
   const isEmpty = (a: AccountRow) => a.type === 'ESCROW' && a.balancePaise === 0
   const empty = ofType.filter(isEmpty).length
+  const isMine = (a: AccountRow) => a.type === 'WALLET' && a.userId === user.id
+  const hidden = showEmpty ? 0 : empty
+  // Your own wallet stays last, whether or not the empty escrows are unfolded.
   const rows = (showEmpty ? ofType : ofType.filter((a) => !isEmpty(a))).sort(
-    (a, b) => Number(isEmpty(a)) - Number(isEmpty(b)) || ORDER[a.type] - ORDER[b.type] || b.balancePaise - a.balancePaise,
+    (a, b) => Number(isMine(a)) - Number(isMine(b)) || Number(isEmpty(a)) - Number(isEmpty(b)) || ORDER[a.type] - ORDER[b.type] || b.balancePaise - a.balancePaise,
   )
 
   // The gateway is where money came from, not money held.
@@ -95,7 +98,7 @@ export function Accounts({
               const title = escrow ? nameBook.milestone(a.milestoneId ?? -1) || 'A milestone' : accountName(a, user)
               const contract = escrow ? contractOf(a.milestoneId) : undefined
               return (
-                <tr key={a.id} className={cn('group relative border-t transition-colors duration-150 ease-out hover:bg-slate-50/80 dark:hover:bg-white/[0.03]', RULE)}>
+                <tr key={a.id} className={cn('relative border-t', escrow && 'group transition-colors duration-150 ease-out hover:bg-slate-50/80 dark:hover:bg-white/[0.03]', RULE)}>
                   <td className={cn(CELL, 'break-words')}>
                     {escrow ? (
                       <button
@@ -135,8 +138,9 @@ export function Accounts({
         </table>
         <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-5 py-2 text-xs text-muted-foreground tabular', RULE)}>
           <span role="status">
-            {rows.length < accounts.length ? `Showing ${rows.length} of ` : ''}
-            {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
+            {hidden > 0
+              ? `${rows.length} active ${rows.length === 1 ? 'account' : 'accounts'} · ${hidden} zero-balance hidden`
+              : `${rows.length < accounts.length ? `Showing ${rows.length} of ` : ''}${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}`}
           </span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {narrowed && (

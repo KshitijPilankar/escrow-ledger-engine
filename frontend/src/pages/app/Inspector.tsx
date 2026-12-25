@@ -72,12 +72,16 @@ function Figures({ entries, drift, health, admin }: { entries: Entry[]; drift: n
 
 /* ================================================================ page */
 
+// The last read, so coming back to the page shows it at once while it is read again.
+let cache: { userId: number; accounts: AccountRow[]; ledger: LedgerViewRow[]; health: HealthStatus | null } | null = null
+
 export default function Inspector() {
   const { user } = useSession() as { user: SessionUser }
   const { data } = useWorkspace()
-  const [accounts, setAccounts] = useState<AccountRow[] | null>(null)
-  const [ledger, setLedger] = useState<LedgerViewRow[] | null>(null)
-  const [health, setHealth] = useState<HealthStatus | null>(null)
+  const cached = cache?.userId === user.id ? cache : null
+  const [accounts, setAccounts] = useState<AccountRow[] | null>(cached?.accounts ?? null)
+  const [ledger, setLedger] = useState<LedgerViewRow[] | null>(cached?.ledger ?? null)
+  const [health, setHealth] = useState<HealthStatus | null>(cached?.health ?? null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState<View>('entries')
@@ -87,7 +91,7 @@ export default function Inspector() {
   const [refreshing, setRefreshing] = useState(false)
   const holdsMoney = user.role !== 'ARBITRATOR'
   const isAdmin = user.role === 'ADMIN'
-  const audit = useAuditFeed(holdsMoney)
+  const audit = useAuditFeed(holdsMoney, user.id)
 
   /** Re-reads the books. Returns the health check (admin only), or undefined if the read failed. */
   const load = useCallback(async () => {
@@ -99,6 +103,7 @@ export default function Inspector() {
       setLedger(led)
       setHealth(hl)
       setError('')
+      cache = { userId: user.id, accounts: acc, ledger: led, health: hl }
       return hl
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the inspector.')
@@ -106,19 +111,20 @@ export default function Inspector() {
     } finally {
       setLoading(false)
     }
-  }, [isAdmin])
+  }, [isAdmin, user.id])
 
   useEffect(() => {
     if (holdsMoney) void load()
   }, [load, holdsMoney])
 
-  const verify = async () => {
+  /** `report` announces the health check's verdict; a plain refresh only says it happened. */
+  const reread = async (report: boolean) => {
     setRefreshing(true)
     // Held for half a second at least, so a fast read still shows that something happened.
     const [hl] = await Promise.all([load(), audit.refresh(), new Promise((done) => window.setTimeout(done, 500))])
     setRefreshing(false)
     if (hl === undefined) return
-    if (!hl) toast.success('Ledger refreshed')
+    if (!report || !hl) toast.success('Ledger refreshed')
     else if (hl.healthy) toast.success('Books balanced', { description: 'No unbalanced transactions, no mismatched accounts.' })
     else toast.error('Books need attention', { description: `${hl.unbalancedTransactions} unbalanced transactions, ${hl.mismatchedAccounts} mismatched accounts.` })
   }
@@ -143,15 +149,13 @@ export default function Inspector() {
     )
   }
 
-  // Non-admins cannot call the health check; each of their entries is one amount with two legs.
-  const state = !isAdmin ? 'Balanced' : !health ? 'Checking…' : health.healthy ? 'Balanced' : 'Needs attention'
   const drift = isAdmin ? (accounts ?? []).reduce((s, a) => s + a.balancePaise, 0) : 0
 
   return (
     <div data-page="ledger" className="space-y-6">
       <header>
         <h1 className={TITLE}>Ledger Inspector</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">Double-entry audit log · {state}</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">Double-entry escrow and wallet ledger</p>
       </header>
 
       {error && <ErrorBanner error={error} onRetry={() => void load()} />}
@@ -176,7 +180,7 @@ export default function Inspector() {
             </TabsList>
             {/* Entries stay mounted so search and filter survive a look at another view. */}
             <TabsContent value="entries" forceMount className="data-[state=inactive]:hidden">
-              <Entries key={picks} entries={entries} account={account} onClearAccount={() => setAccount(null)} verify={{ admin: isAdmin, busy: refreshing || loading, run: () => void verify() }} />
+              <Entries key={picks} entries={entries} account={account} onClearAccount={() => setAccount(null)} verify={{ admin: isAdmin, busy: refreshing || loading, run: () => void reread(true) }} />
             </TabsContent>
             <TabsContent value="accounts">
               <Accounts
@@ -193,7 +197,7 @@ export default function Inspector() {
               />
             </TabsContent>
             <TabsContent value="audit">
-              <AuditTrail feed={audit} names={data} busy={refreshing} />
+              <AuditTrail feed={audit} names={data} busy={refreshing} onRefresh={() => void reread(false)} />
             </TabsContent>
           </Tabs>
         </>

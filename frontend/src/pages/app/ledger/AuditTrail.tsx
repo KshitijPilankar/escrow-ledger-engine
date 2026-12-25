@@ -4,7 +4,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, Download, Search } from 'lucide-react'
+import { ArrowRight, Download, RefreshCw, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -80,11 +80,14 @@ export interface AuditFeed {
   refresh: () => Promise<void>
 }
 
+// The last read, so coming back to the page shows the trail at once while it is read again.
+let cache: { userId: number; rows: AuditViewRow[] } | null = null
+
 /** Lives at page level so the trail keeps up to date whichever tab is showing. */
-export function useAuditFeed(enabled: boolean): AuditFeed {
-  const [rows, setRows] = useState<AuditViewRow[] | null>(null)
+export function useAuditFeed(enabled: boolean, userId: number): AuditFeed {
+  const [rows, setRows] = useState<AuditViewRow[] | null>(() => (cache?.userId === userId ? cache.rows : null))
   const [error, setError] = useState('')
-  const seen = useRef<Set<number> | null>(null)
+  const seen = useRef<Set<number> | null>(rows && new Set(rows.map((r) => r.id)))
   const [freshIds, setFreshIds] = useState<Set<number>>(new Set())
 
   const poll = useCallback(async () => {
@@ -105,11 +108,12 @@ export function useAuditFeed(enabled: boolean): AuditFeed {
         if (added.length) setFreshIds(new Set(added))
       }
       seen.current = new Set(sorted.map((r) => r.id))
+      cache = { userId, rows: sorted }
       setError('')
     } catch (err) {
       if (!(isApiError(err) && err.code === 'WRITES_LOCKED')) setError(err instanceof Error ? err.message : 'Could not load the audit trail.')
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     if (!enabled) return
@@ -134,7 +138,7 @@ const SEARCH =
   'h-9 w-full rounded-lg border border-slate-900/[0.1] bg-white pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:border-white/[0.1] dark:bg-[#101015]'
 const OUTLINE = 'h-9 rounded-lg bg-white px-2.5 dark:bg-[#101015]'
 
-export function AuditTrail({ feed: { rows, freshIds, error }, names, busy }: { feed: AuditFeed; names: object | null; busy: boolean }) {
+export function AuditTrail({ feed: { rows, freshIds, error }, names, busy, onRefresh }: { feed: AuditFeed; names: object | null; busy: boolean; onRefresh: () => void }) {
   const [limit, setLimit] = useState(PAGE)
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<Category>('ALL')
@@ -203,9 +207,14 @@ export function AuditTrail({ feed: { rows, freshIds, error }, names, busy }: { f
             }}
           />
         </div>
-        <Button variant="outline" className={cn(PRESS, OUTLINE, 'ml-auto')} disabled={count === 0} onClick={exportCsv} aria-label="Export CSV">
-          <Download strokeWidth={STROKE} aria-hidden /> <span className="hidden md:inline">Export CSV</span>
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          <Button variant="outline" className={cn(PRESS, OUTLINE)} disabled={busy} onClick={onRefresh} aria-label="Refresh audit trail">
+            <RefreshCw strokeWidth={STROKE} className={cn(busy && 'animate-spin')} aria-hidden /> <span className="hidden md:inline">Refresh</span>
+          </Button>
+          <Button variant="outline" className={cn(PRESS, OUTLINE)} disabled={count === 0} onClick={exportCsv} aria-label="Export CSV">
+            <Download strokeWidth={STROKE} aria-hidden /> <span className="hidden md:inline">Export CSV</span>
+          </Button>
+        </div>
       </div>
 
       <ActivityChart rows={filtered} />

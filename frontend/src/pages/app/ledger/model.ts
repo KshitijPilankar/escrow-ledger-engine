@@ -37,6 +37,12 @@ function legName(row: LedgerViewRow, side: 'debit' | 'credit', accounts: Map<num
   return ownerId !== undefined ? `${nameBook.person(ownerId)}’s wallet` : 'A member’s wallet'
 }
 
+/** A leg's name where the milestone is already shown beside it. */
+export const legLabel = (account: string) => (account.startsWith('Escrow · ') ? 'Milestone escrow' : account)
+
+// Exported names drop a leading "6. " so they match the titles people know.
+const unnumbered = (name: string) => name.replace(/^(Escrow · )?\d+\.\s+/, '$1')
+
 /** Newest first. The reference is the one printed on the milestone's receipt. */
 export function ledgerEntries(ledger: LedgerViewRow[], accounts: AccountRow[], contracts: ContractDetail[], me: SessionUser): Entry[] {
   const byAccount = new Map(accounts.map((a) => [a.id, a]))
@@ -93,7 +99,7 @@ export function downloadLedgerCsv(entries: Entry[]) {
     ['Date', 'Reference', 'Type', 'Milestone', 'Contract', 'Debit account', 'Credit account', 'Amount (INR)'],
     entries.map((e) => {
       const amount = e.amountPaise % 100 === 0 ? String(e.amountPaise / 100) : (e.amountPaise / 100).toFixed(2)
-      return [csvStamp(e.createdAt), e.reference ?? '', TX_LABEL[e.type], e.milestone, e.contract, e.debit, e.credit, amount]
+      return [csvStamp(e.createdAt), e.reference ?? '', TX_LABEL[e.type], unnumbered(e.milestone), e.contract, unnumbered(e.debit), unnumbered(e.credit), amount]
     }),
     `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`,
   )

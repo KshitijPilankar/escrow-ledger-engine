@@ -3,7 +3,7 @@
  * so an amount sits in exactly one of the two money columns on each line. A row opens the drawer.
  */
 import { useRef, useState } from 'react'
-import { ChevronRight, Download, RefreshCw, Search, ShieldCheck, X } from 'lucide-react'
+import { ChevronRight, Download, RefreshCw, Search, ShieldCheck } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { formatInrShort, type LedgerTxType } from '@/lib/api'
@@ -11,7 +11,7 @@ import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
 import { stamp, STATUS } from '../payments/model'
 import { PRESS } from '../workspace/press'
 import { EntryDrawer, StatusBadge } from './EntryDrawer'
-import { downloadLedgerCsv, matches, type Entry } from './model'
+import { downloadLedgerCsv, legLabel, matches, type Entry } from './model'
 
 type Filter = 'ALL' | LedgerTxType
 
@@ -29,9 +29,6 @@ function Dash({ label }: { label: string }) {
     </span>
   )
 }
-
-/** The milestone has its own column, so a leg only names the kind of escrow account. */
-const legLabel = (account: string) => (account.startsWith('Escrow · ') ? 'Milestone escrow' : account)
 
 function Leg({ side, account }: { side: 'Dr' | 'Cr'; account: string }) {
   return (
@@ -136,11 +133,6 @@ export function Entries({
             }}
           />
         )}
-        {account && (
-          <Button variant="outline" className={cn(PRESS, OUTLINE, 'max-w-full min-w-0')} onClick={onClearAccount} aria-label={`Remove account filter: ${account.label}`}>
-            <span className="truncate">{account.label}</span> <X strokeWidth={STROKE} aria-hidden />
-          </Button>
-        )}
         <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" className={cn(PRESS, OUTLINE)} disabled={verify.busy} onClick={verify.run} aria-label={verify.admin ? 'Verify integrity' : 'Refresh ledger'}>
             {verify.admin && !verify.busy ? <ShieldCheck strokeWidth={STROKE} aria-hidden /> : <RefreshCw strokeWidth={STROKE} className={cn(verify.busy && 'animate-spin')} aria-hidden />}
@@ -153,8 +145,28 @@ export function Entries({
       </div>
 
       <div className={cn(SURFACE, '@container mt-3 overflow-hidden')}>
+        {account && (
+          <div className={cn('flex items-center justify-between gap-3 border-b bg-slate-50/70 py-1.5 pr-2.5 pl-5 text-xs dark:bg-white/[0.02]', RULE)}>
+            <p className="min-w-0 truncate text-muted-foreground" title={account.label}>
+              Account: <span className="font-medium text-foreground">{account.label}</span>
+            </p>
+            <Button variant="ghost" size="sm" className={PRESS} onClick={onClearAccount} aria-label={`Clear account filter: ${account.label}`}>
+              Clear
+            </Button>
+          </div>
+        )}
         {filtered.length === 0 ? (
-          <p className="px-5 py-14 text-center text-sm text-muted-foreground">{entries.length > 0 ? 'No entry matches.' : 'No money has moved yet. Lock a milestone to see it here.'}</p>
+          entries.length > 0 ? (
+            <div className="px-5 py-12 text-center text-sm">
+              <p className="font-medium">No matching ledger entries</p>
+              <p className="mt-1 text-pretty text-muted-foreground">Clear the account or status filter to view all entries.</p>
+              <Button variant="outline" size="sm" className={cn(PRESS, 'mt-4')} onClick={reset}>
+                Reset filters
+              </Button>
+            </div>
+          ) : (
+            <p className="px-5 py-14 text-center text-sm text-muted-foreground">No money has moved yet. Lock a milestone to see it here.</p>
+          )
         ) : (
           <>
             {/* Fixed layout: column widths stay put whatever the filter leaves. */}
@@ -266,7 +278,7 @@ export function Entries({
               {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
             </span>
             <div className="-mr-2.5 flex items-center gap-1">
-              {narrowed && (
+              {narrowed && filtered.length > 0 && (
                 <Button variant="ghost" size="sm" className={PRESS} onClick={reset}>
                   Reset filters
                 </Button>

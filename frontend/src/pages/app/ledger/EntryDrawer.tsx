@@ -13,7 +13,7 @@ import { TX_LABEL } from '@/lib/domain'
 import { Rupees, STROKE } from '../overview/parts'
 import { stampLine, STATUS } from '../payments/model'
 import { PRESS } from '../workspace/press'
-import type { Entry } from './model'
+import { legLabel, type Entry } from './model'
 
 const HAIR = 'border-foreground/[0.08]'
 
@@ -77,11 +77,11 @@ function Detail({ entry }: { entry: Entry }) {
       <p className="mt-6 text-sm">{TX_LABEL[entry.type]}</p>
       <Rupees text={amount} className="mt-1 block text-[40px] leading-none" />
       <section aria-label="Double-entry breakdown" className={cn('mt-7 rounded-xl border', HAIR)}>
-        <Leg side="Debit" account={entry.debit} amount={amount} />
+        <Leg side="Debit" account={legLabel(entry.debit)} amount={amount} />
         <div className={cn('relative border-t', HAIR)}>
           <ArrowUpDown className={cn('absolute top-1/2 right-1/2 size-6 translate-x-1/2 -translate-y-1/2 rounded-full border bg-white p-1 text-muted-foreground dark:bg-[#101015]', HAIR)} strokeWidth={STROKE} aria-hidden />
         </div>
-        <Leg side="Credit" account={entry.credit} amount={amount} />
+        <Leg side="Credit" account={legLabel(entry.credit)} amount={amount} />
         <div className={cn('flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs', HAIR)}>
           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
             <Check className="size-3.5" aria-hidden /> Balanced
@@ -99,7 +99,7 @@ function Detail({ entry }: { entry: Entry }) {
         <Fact label="Recorded by">{entry.actor}</Fact>
       </dl>
 
-      <p className="mt-4 text-xs leading-relaxed text-pretty text-muted-foreground">Ledger entries are append-only: they cannot be edited or deleted.</p>
+      <p className="mt-4 text-xs leading-relaxed text-pretty text-muted-foreground">Immutable append-only record.</p>
     </div>
   )
 }
