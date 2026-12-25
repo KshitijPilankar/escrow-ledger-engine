@@ -12,7 +12,7 @@ import { RULE } from '../overview/parts'
 export const HINT = 'text-[13px] leading-relaxed text-pretty text-muted-foreground'
 
 /** 40 px controls, hairline border, the same on inputs and the state picker. */
-export const CONTROL = 'h-10 rounded-lg border-slate-900/[0.12] bg-white dark:border-white/[0.12] dark:bg-white/[0.02]'
+export const CONTROL = 'h-10 rounded-lg border-slate-900/[0.12] bg-white dark:border-white/[0.12] dark:bg-white/[0.02] placeholder:text-slate-400/75 dark:placeholder:text-zinc-500'
 
 export function Section({ id, title, badge, description, tight, children }: { id: string; title: string; badge?: ReactNode; description?: ReactNode; tight?: boolean; children: ReactNode }) {
   return (
@@ -98,7 +98,7 @@ export function TextField({
 
 export function ToggleRow({ id, title, description, checked, disabled, onChange }: { id: string; title: string; description: ReactNode; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="flex items-start justify-between gap-6 py-4 first:pt-0 last:pb-0">
+    <div className="-mx-3 flex items-start justify-between gap-6 px-3 py-3.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
       <div className="min-w-0">
         <label htmlFor={id} className="block text-sm font-medium">
           {title}
@@ -165,7 +165,7 @@ export function Combobox({ a11y, value, options, placeholder, search, onChange }
           {...a11y}
           className={cn(CONTROL, 'flex w-full items-center justify-between gap-2 border px-3 text-left text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm')}
         >
-          <span className={cn('truncate', !value && 'text-muted-foreground')}>{value || placeholder}</span>
+          <span className={cn('truncate', !value && 'text-slate-400/75 dark:text-zinc-500')}>{value || placeholder}</span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         </button>
       </PopoverTrigger>
