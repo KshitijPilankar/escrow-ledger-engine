@@ -2,6 +2,7 @@ package com.example.escrow.web;
 
 import com.example.escrow.idempotency.IdempotencyStore;
 import com.example.escrow.idempotency.IdempotentExecutor;
+import com.example.escrow.payment.RazorpayProperties;
 import com.example.escrow.security.SessionConstants;
 import com.example.escrow.service.DeliverableService;
 import com.example.escrow.service.EscrowService;
@@ -29,13 +30,16 @@ public class MilestoneController {
     private final EscrowService escrowService;
     private final DeliverableService deliverableService;
     private final IdempotentExecutor idempotentExecutor;
+    private final RazorpayProperties razorpay;
 
     public MilestoneController(EscrowService escrowService,
                                DeliverableService deliverableService,
-                               IdempotentExecutor idempotentExecutor) {
+                               IdempotentExecutor idempotentExecutor,
+                               RazorpayProperties razorpay) {
         this.escrowService = escrowService;
         this.deliverableService = deliverableService;
         this.idempotentExecutor = idempotentExecutor;
+        this.razorpay = razorpay;
     }
 
     @PostMapping("/{id}/fund")
@@ -43,6 +47,10 @@ public class MilestoneController {
                                                 @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                                 @RequestBody(required = false) String rawBody,
                                                 HttpServletRequest request) {
+        // With Razorpay on, this simulated route would fund milestones for free.
+        if (razorpay.enabled()) {
+            throw ApiException.conflict("CHECKOUT_REQUIRED", "Pay through Razorpay Checkout to fund this milestone");
+        }
         return executeIdempotent(id, idempotencyKey, "FUND", rawBody, request,
                 (userId, validKey, requestHash) -> escrowService.fundMilestone(userId, id, validKey, requestHash));
     }

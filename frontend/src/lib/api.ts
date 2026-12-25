@@ -96,6 +96,27 @@ export interface DeliverableDto {
   reviewDeadline: Instant | null
 }
 
+export interface PaymentsConfig {
+  /** False: funding is simulated and there is no Checkout. */
+  enabled: boolean
+  keyId: string | null
+  testMode: boolean
+}
+
+export interface PaymentOrder {
+  orderId: string
+  amountPaise: number
+  currency: string
+  keyId: string
+  milestoneId: number
+  testMode: boolean
+}
+
+export interface PaymentOutcome {
+  status: 'FUNDED' | 'PENDING_CAPTURE' | 'REFUND_PENDING' | 'REFUNDED'
+  milestoneId: number
+}
+
 export interface DisputeRow {
   id: number
   milestoneId: number
@@ -591,6 +612,18 @@ export const api = {
   deliverables: {
     /** Plain link target; the session cookie goes with it. */
     downloadUrl: (id: number) => `/api/deliverables/${id}/download`,
+  },
+
+  payments: {
+    config: () => request<PaymentsConfig>('/api/payments/razorpay/config'),
+    order: (milestoneId: number, key?: string) =>
+      request<PaymentOrder>('/api/payments/razorpay/order', {
+        method: 'POST',
+        body: { milestoneId },
+        idempotencyKey: key,
+      }),
+    verify: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+      request<PaymentOutcome>('/api/payments/razorpay/verify', { method: 'POST', body: response, idempotent: false }),
   },
 
   wallet: {

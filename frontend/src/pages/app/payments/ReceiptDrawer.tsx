@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatInrShort } from '@/lib/api'
 import { formatBytes } from '@/lib/domain'
+import { paymentsNote, usePaymentsConfig } from '@/lib/razorpay'
 import type { WorkspaceData } from '@/lib/workspace'
 import { Rupees } from '../overview/parts'
 import { CTA, PRESS } from '../workspace/press'
@@ -82,6 +83,7 @@ function LedgerNote({ row }: { row: TxRow }) {
 }
 
 function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
+  const note = paymentsNote(usePaymentsConfig())
   const [printedAt, setPrintedAt] = useState(() => new Date())
   // Stamp the moment of printing, not of opening the drawer; flushed before the browser lays the page out.
   useEffect(() => {
@@ -155,7 +157,7 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
 
       <LedgerNote row={row} />
 
-      <p className="mt-4 text-xs leading-relaxed text-muted-foreground print:mt-8">Payments are simulated. Amounts in Indian rupees.</p>
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground print:mt-8">{note && `${note}. `}Amounts in Indian rupees.</p>
       <p className="print-only mt-1 hidden text-xs leading-relaxed text-muted-foreground print:block">
         Printed {stampLine(printedAt)}
       </p>

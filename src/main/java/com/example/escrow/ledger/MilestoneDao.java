@@ -68,6 +68,15 @@ public class MilestoneDao {
         return ids.get(0);
     }
 
+    public long findContractClientId(long contractId) {
+        return jdbcTemplate.queryForObject("SELECT client_id FROM contracts WHERE id = ?", Long.class, contractId);
+    }
+
+    public ContractStatus findContractStatus(long contractId) {
+        return ContractStatus.valueOf(
+                jdbcTemplate.queryForObject("SELECT status FROM contracts WHERE id = ?", String.class, contractId));
+    }
+
     public LockedContract lockContract(long contractId) {
         List<LockedContract> rows = jdbcTemplate.query(
                 "SELECT id, client_id, freelancer_id, title, status, review_window_hours " +

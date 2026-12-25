@@ -12,6 +12,7 @@ import com.example.escrow.ledger.AccountRow;
 import com.example.escrow.ledger.LedgerPoster;
 import com.example.escrow.ledger.LedgerTransactionType;
 import com.example.escrow.ledger.MilestoneDao;
+import com.example.escrow.payment.PaymentOrderDao;
 import com.example.escrow.ledger.WalletEntryRow;
 import com.example.escrow.web.ApiException;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -63,17 +64,20 @@ public class EscrowService {
     private final MilestoneDao milestoneDao;
     private final AccountDao accountDao;
     private final LedgerPoster ledgerPoster;
+    private final PaymentOrderDao paymentOrderDao;
     private final ObjectMapper objectMapper;
 
     public EscrowService(IdempotencyStore idempotencyStore,
                          MilestoneDao milestoneDao,
                          AccountDao accountDao,
                          LedgerPoster ledgerPoster,
+                         PaymentOrderDao paymentOrderDao,
                          ObjectMapper objectMapper) {
         this.idempotencyStore = idempotencyStore;
         this.milestoneDao = milestoneDao;
         this.accountDao = accountDao;
         this.ledgerPoster = ledgerPoster;
+        this.paymentOrderDao = paymentOrderDao;
         this.objectMapper = objectMapper;
     }
 
@@ -108,21 +112,63 @@ public class EscrowService {
         TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.FUNDED);
 
         // 4. Post double-entry FUND transaction and update milestone status via JDBC
-        ledgerPoster.post(
-                LedgerTransactionType.FUND,
-                milestoneId,
-                userId,
-                external.id(),
-                escrow.id(),
-                milestone.amountPaise());
-
-        milestoneDao.updateMilestoneStatus(milestoneId, MilestoneStatus.FUNDED);
-        AuditContext.record(userId, milestoneId, milestone.status().name(), MilestoneStatus.FUNDED.name());
+        postFunding(userId, milestone, external.id(), escrow.id());
 
         MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
         String bodyJson = toJson(MilestoneDto.from(updated));
         idempotencyStore.storeResponse(userId, idemKey, 200, bodyJson);
         return new IdempotencyStore.IdempotentResponse(200, bodyJson);
+    }
+
+    /**
+     * Locks a captured Razorpay payment into escrow. Checkout's callback and the webhook both land
+     * here; the payment order lock makes the second one a no-op. Money that can no longer be used
+     * (milestone cancelled or already funded) is marked for refund instead of touching the ledger.
+     *
+     * @return the order's status afterwards: PAID, REFUND_PENDING or REFUNDED
+     */
+    @RetryOnDeadlock
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Audited(action = "FUND", entityType = "MILESTONE")
+    public String fundFromGateway(long paymentOrderId, String paymentId) {
+        PaymentOrderDao.PaymentOrder order = paymentOrderDao.lock(paymentOrderId);
+        if (!"CREATED".equals(order.status())) {
+            return order.status();
+        }
+
+        long milestoneId = order.milestoneId();
+        long contractId = milestoneDao.findContractIdForMilestone(milestoneId);
+        MilestoneDao.LockedContract contract = milestoneDao.lockContract(contractId);
+        MilestoneDao.LockedMilestone milestone = milestoneDao.lockMilestone(milestoneId);
+        AccountRow external = accountDao.findExternalAccount();
+        AccountRow escrow = accountDao.findEscrowByMilestoneId(milestoneId);
+        accountDao.lockByIdsAscending(external.id(), escrow.id());
+
+        if (contract.status() != ContractStatus.ACTIVE
+                || milestone.status() != MilestoneStatus.PENDING_FUNDING
+                || milestone.amountPaise() != order.amountPaise()) {
+            paymentOrderDao.markRefundPending(order.id(), paymentId,
+                    "Milestone was " + milestone.status() + " when the payment arrived");
+            return "REFUND_PENDING";
+        }
+
+        long transactionId = postFunding(order.clientId(), milestone, external.id(), escrow.id());
+        paymentOrderDao.markPaid(order.id(), paymentId, transactionId);
+        return "PAID";
+    }
+
+    /** Dr payment gateway, Cr milestone escrow. The caller holds the locks. */
+    private long postFunding(long actorId, MilestoneDao.LockedMilestone milestone, long externalId, long escrowId) {
+        long transactionId = ledgerPoster.post(
+                LedgerTransactionType.FUND,
+                milestone.id(),
+                actorId,
+                externalId,
+                escrowId,
+                milestone.amountPaise());
+        milestoneDao.updateMilestoneStatus(milestone.id(), MilestoneStatus.FUNDED);
+        AuditContext.record(actorId, milestone.id(), milestone.status().name(), MilestoneStatus.FUNDED.name());
+        return transactionId;
     }
 
     @RetryOnDeadlock

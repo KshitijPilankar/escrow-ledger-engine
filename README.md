@@ -202,6 +202,20 @@ SPRING_DATASOURCE_PASSWORD=${{MySQL.MYSQLPASSWORD}}
 
 The URL must start with `jdbc:mysql://`; Railway's own `MYSQL_URL` does not. Flyway creates the schema on first start. The `prod` profile seeds no accounts, and registration only creates clients and freelancers.
 
+### Razorpay (optional)
+
+With none of these set, funding is simulated. With all three set, clients fund milestones through Razorpay Checkout. Setting only one or two stops startup, and so do live keys on the `dev` profile.
+
+```
+RAZORPAY_KEY_ID=rzp_test_...
+RAZORPAY_KEY_SECRET=...
+RAZORPAY_WEBHOOK_SECRET=...
+```
+
+In the Razorpay dashboard (in the same test or live mode as the keys): keep automatic payment capture on, and add a webhook for `https://<your-host>/api/webhooks/razorpay` with the same webhook secret and the events `payment.captured`, `order.paid`, `payment.failed` and `refund.processed`. The webhook needs a public URL, so on `localhost` only the browser callback runs.
+
+Not ready for other people's money: there are no payouts, escrow refunds and reclaims only credit the in-app wallet, chargebacks and dashboard refunds are not tracked, and holding funds for a third party needs Razorpay's and regulatory clearance. Use test keys until those are settled.
+
 ### Seeded `dev` accounts
 
 | Role | Email | Password |

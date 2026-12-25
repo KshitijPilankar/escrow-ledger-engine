@@ -47,6 +47,7 @@ import {
 } from '@/lib/api'
 import { fileKind, formatBytes, receiptReference } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
+import { loadCheckout, openCheckout, paymentsNote, usePaymentsConfig } from '@/lib/razorpay'
 import { useWorkspace } from '@/lib/workspace'
 import { stampLine } from '../payments/model'
 
@@ -60,6 +61,8 @@ export interface ConfirmSpec {
   tone?: 'destructive' | 'success'
   /** Receives the idempotency key for this intent (reused on a retryable failure). */
   run: (key: string) => Promise<unknown>
+  /** Set on funding: with Razorpay on, Checkout takes the place of `run`. */
+  checkout?: { milestoneId: number; title: string }
   successTitle: string
   successBody?: string
   /** Show the animated check-ring before closing (approve & release). */
@@ -213,15 +216,31 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
 
 function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => void }) {
   const { refresh } = useWorkspace()
+  const { user } = useSession()
   const intent = useIntentKey()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const payments = usePaymentsConfig()
+  const viaRazorpay = !!spec.checkout && !!payments?.enabled
+
+  /** False when Razorpay is off, so the caller funds the simulated way. */
+  async function payThroughRazorpay(): Promise<boolean> {
+    if (!spec.checkout || !user || !(await api.payments.config()).enabled) return false
+    const order = await api.payments.order(spec.checkout.milestoneId, intent.current())
+    await loadCheckout()
+    const milestoneTitle = spec.checkout.title
+    onClose()
+    // Once the dialog has finished closing, or its focus trap blocks Checkout.
+    window.setTimeout(() => openCheckout({ order, milestoneTitle, customer: user, onSettled: () => void refresh() }), 350)
+    return true
+  }
 
   async function confirm() {
     setBusy(true)
     setError('')
     try {
+      if (await payThroughRazorpay()) return
       await spec.run(intent.current())
       void refresh()
       if (spec.celebrate) {
@@ -263,6 +282,11 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
           <p className="text-xs font-medium text-muted-foreground">Amount</p>
           <p className="font-heading text-2xl font-medium tabular">{formatInrShort(spec.amountPaise)}</p>
         </div>
+      )}
+      {viaRazorpay && (
+        <p className="text-sm text-muted-foreground">
+          You’ll pay through Razorpay next.{payments.testMode && ' Test mode: no real money moves.'}
+        </p>
       )}
       <InlineError message={error} />
       <DialogFooter className="-mx-5 p-4">
@@ -823,6 +847,7 @@ function ShareInviteDialog({ contract, onClose }: { contract: ContractDetail; on
 /* ================================================================ printable receipt */
 
 function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDetail; milestone: MilestoneResponse; onClose: () => void }) {
+  const note = paymentsNote(usePaymentsConfig())
   const { data } = useWorkspace()
   const released = milestone.status === 'RELEASED'
   const tx = data?.ledger?.find((r) => r.milestoneId === milestone.id && r.type === (released ? 'RELEASE' : 'REFUND')) ?? null
@@ -889,7 +914,7 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
           </dl>
         </div>
         <div className="border-t bg-slate-50 px-6 py-3 text-xs text-muted-foreground">
-          Payments are simulated · Amounts in Indian rupees · Generated {formatWhenFull(generated)}
+          {note && `${note} · `}Amounts in Indian rupees · Generated {formatWhenFull(generated)}
         </div>
       </div>
       <DialogFooter className="no-print -mx-5 p-4">
