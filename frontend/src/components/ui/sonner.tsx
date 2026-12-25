@@ -14,7 +14,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       mobileOffset={{ bottom: 20, right: 12, left: 12 }}
       duration={2500}
       closeButton
-      className="toaster group !fixed !z-50"
+      className="toaster group !fixed !z-[60]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
