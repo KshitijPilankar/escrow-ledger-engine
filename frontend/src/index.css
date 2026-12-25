@@ -411,6 +411,35 @@
 [data-sonner-toaster] [data-sonner-toast][data-removed="true"] {
     transition-duration: 150ms;
 }
+/* A pill as wide as its text, up to the toaster's 300px, with a quiet dismiss at the end. */
+@media (min-width: 601px) {
+    [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+        width: max-content;
+        max-width: var(--width);
+    }
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+    gap: 6px;
+    padding: 8px 8px 8px 14px;
+    border-radius: 999px;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-description]) {
+    border-radius: 14px;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+    position: static;
+    order: 1;
+    flex-shrink: 0;
+    margin-left: auto;
+    transform: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+    background: var(--muted);
+    color: var(--popover-foreground);
+}
 [data-sonner-toaster] [data-sonner-toast] [data-description] {
     color: var(--muted-foreground);
 }

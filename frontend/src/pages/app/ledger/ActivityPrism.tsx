@@ -95,15 +95,22 @@ const HEADROOM = 16
 const GUTTER = 24
 const CALLOUT_W = 232
 
-function Callout({ bucket, left, bottom }: { bucket: Bucket; left: number; bottom: number }) {
+/** Sits beside its bar, level with the bar's top, and never leaves the plot box (so never the controls above it). */
+function Callout({ bucket, left, top: anchor }: { bucket: Bucket; left: number; top: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) el.style.top = `${Math.max(0, Math.min(anchor, PLOT + AXIS - el.offsetHeight))}px`
+  }, [anchor, bucket])
   const top = bucket.actions.slice(0, 3)
   const rest = bucket.count - top.reduce((s, [, n]) => s + n, 0)
   return (
     <div
+      ref={ref}
       data-slot="activity-tooltip"
       aria-hidden
-      className="pointer-events-none absolute z-20 animate-in rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-xs text-slate-900 shadow-md duration-150 fade-in motion-reduce:animate-none dark:border-white/10 dark:bg-[#181822] dark:text-white dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]"
-      style={{ left, bottom, width: CALLOUT_W }}
+      className="pointer-events-none absolute z-30 animate-in rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-xs text-slate-900 shadow-md duration-150 fade-in motion-reduce:animate-none dark:border-white/10 dark:bg-[#181822] dark:text-white dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]"
+      style={{ left, width: CALLOUT_W }}
     >
       <p className="text-[11px] text-slate-500 tabular dark:text-zinc-400">{bucket.title}</p>
       <p className="editorial-serif mt-0.5 text-[20px] leading-tight tabular">{events(bucket.count)}</p>
@@ -255,8 +262,9 @@ function Plot({ buckets, mode }: { buckets: Bucket[]; mode: Mode }) {
           {on && (
             <Callout
               bucket={on.bucket}
-              left={Math.max(0, Math.min(on.x + (barW + dx) / 2 - CALLOUT_W / 2, width - CALLOUT_W))}
-              bottom={PLOT + AXIS - (on.top - dy - 10)}
+              // Right half of the chart opens leftwards, left half rightwards.
+              left={Math.max(0, Math.min(on.x + (barW + dx) / 2 > width / 2 ? on.x - CALLOUT_W - 8 : on.x + barW + dx + 8, width - CALLOUT_W))}
+              top={on.top - dy}
             />
           )}
         </>

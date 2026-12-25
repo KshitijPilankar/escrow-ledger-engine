@@ -125,7 +125,7 @@ export default function Inspector() {
     setRefreshing(false)
     if (hl === undefined) return
     if (!report || !hl) toast.success('Ledger refreshed')
-    else if (hl.healthy) toast.success('Books balanced', { description: 'No unbalanced transactions, no mismatched accounts.' })
+    else if (hl.healthy) toast.success('Books balanced')
     else toast.error('Books need attention', { description: `${hl.unbalancedTransactions} unbalanced transactions, ${hl.mismatchedAccounts} mismatched accounts.` })
   }
 

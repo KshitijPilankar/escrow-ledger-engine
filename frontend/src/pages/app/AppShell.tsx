@@ -143,7 +143,7 @@ function ShellLayout({ user }: { user: SessionUser }) {
 
       <div className="lg:pl-60">
         <TopBar user={user} onOpenMenu={() => setDrawerOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
-        <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto max-w-[1240px] px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-8">
           {/* No fade and no key: pages swap in one frame, and the current one stays up while the next one loads. */}
           <Suspense fallback={<WorkspacePageSkeleton path={location.pathname} />}>
             <Outlet />

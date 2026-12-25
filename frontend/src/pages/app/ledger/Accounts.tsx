@@ -153,10 +153,12 @@ export function Accounts({
                 Reset filters
               </Button>
             )}
-            <label className={cn('flex items-center gap-2', empty === 0 && 'opacity-50')}>
-              <Switch checked={showEmpty && empty > 0} disabled={empty === 0} onCheckedChange={setShowEmpty} />
-              Show zero-balance escrows
-            </label>
+            {filter !== 'WALLET' && (
+              <label className={cn('flex items-center gap-2', empty === 0 && 'opacity-50')}>
+                <Switch checked={showEmpty && empty > 0} disabled={empty === 0} onCheckedChange={setShowEmpty} />
+                Show zero-balance escrows
+              </label>
+            )}
             <span className="text-[13px] font-medium text-foreground">Total balance · {money(held)}</span>
           </div>
         </div>

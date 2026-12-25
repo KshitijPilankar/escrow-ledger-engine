@@ -3,7 +3,7 @@
  */
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ArrowUpDown, Check, Copy } from 'lucide-react'
+import { ArrowDown, ArrowRight, Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -79,7 +79,7 @@ function Detail({ entry }: { entry: Entry }) {
       <section aria-label="Double-entry breakdown" className={cn('mt-7 rounded-xl border', HAIR)}>
         <Leg side="Debit" account={legLabel(entry.debit)} amount={amount} />
         <div className={cn('relative border-t', HAIR)}>
-          <ArrowUpDown className={cn('absolute top-1/2 right-1/2 size-6 translate-x-1/2 -translate-y-1/2 rounded-full border bg-white p-1 text-muted-foreground dark:bg-[#101015]', HAIR)} strokeWidth={STROKE} aria-hidden />
+          <ArrowDown className={cn('absolute top-1/2 right-1/2 size-6 translate-x-1/2 -translate-y-1/2 rounded-full border bg-white p-1 text-muted-foreground dark:bg-[#101015]', HAIR)} strokeWidth={STROKE} aria-hidden />
         </div>
         <Leg side="Credit" account={legLabel(entry.credit)} amount={amount} />
         <div className={cn('flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs', HAIR)}>

@@ -189,7 +189,7 @@ export function Entries({
                   <th scope="col" className={HEAD}>
                     Entry / Account
                   </th>
-                  <th scope="col" className={cn(HEAD, 'w-[25%]')}>
+                  <th scope="col" className={cn(HEAD, 'w-[31%]')}>
                     Contract / Milestone
                   </th>
                   <th scope="col" className={cn(HEAD, 'w-24 text-right')}>
@@ -288,7 +288,8 @@ export function Entries({
               {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
             </span>
             <div className="-mr-2.5 flex items-center gap-1">
-              {narrowed && filtered.length > 0 && (
+              {/* An account filter on its own is cleared from the strip above. */}
+              {(q !== '' || active !== 'ALL') && filtered.length > 0 && (
                 <Button variant="ghost" size="sm" className={PRESS} onClick={reset}>
                   Reset filters
                 </Button>
