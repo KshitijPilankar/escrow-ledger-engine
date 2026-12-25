@@ -3,7 +3,7 @@
  * so an amount sits in exactly one of the two money columns on each line. A row opens the drawer.
  */
 import { useRef, useState } from 'react'
-import { ChevronRight, Download, RefreshCw, Search, ShieldCheck } from 'lucide-react'
+import { ChevronRight, Download, RefreshCw, Search, ShieldCheck, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { formatInrShort, type LedgerTxType } from '@/lib/api'
@@ -147,8 +147,18 @@ export function Entries({
       <div className={cn(SURFACE, '@container mt-3 overflow-hidden')}>
         {account && (
           <div className={cn('flex items-center justify-between gap-3 border-b bg-slate-50/70 py-1.5 pr-2.5 pl-5 text-xs dark:bg-white/[0.02]', RULE)}>
-            <p className="min-w-0 truncate text-muted-foreground" title={account.label}>
-              Account: <span className="font-medium text-foreground">{account.label}</span>
+            <p className="flex min-w-0 items-center gap-1 text-muted-foreground" title={account.label}>
+              <span className="min-w-0 truncate">
+                Account: <span className="font-medium text-foreground">{account.label}</span>
+              </span>
+              <button
+                type="button"
+                onClick={onClearAccount}
+                aria-label={`Remove account filter: ${account.label}`}
+                className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <X className="size-3.5" strokeWidth={STROKE} aria-hidden />
+              </button>
             </p>
             <Button variant="ghost" size="sm" className={PRESS} onClick={onClearAccount} aria-label={`Clear account filter: ${account.label}`}>
               Clear

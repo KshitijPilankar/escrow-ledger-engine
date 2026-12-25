@@ -10,11 +10,11 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, isApiError, nameBook, statusLabel, type AuditViewRow } from '@/lib/api'
 import { auditActionLabel, STATUS_TONE, TONE_CLASS } from '@/lib/domain'
-import { ActivityChart } from '../ActivityChart'
 import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
 import { stampLine } from '../payments/model'
 import { PRESS } from '../workspace/press'
-import { csvStamp, downloadCsv } from './model'
+import { ActivityPrism } from './ActivityPrism'
+import { csvStamp, downloadCsv, unnumbered } from './model'
 
 function auditItem(row: AuditViewRow): string {
   if (row.entityType === 'MILESTONE') return nameBook.milestone(row.entityId) || 'A milestone'
@@ -169,7 +169,7 @@ export function AuditTrail({ feed: { rows, freshIds, error }, names, busy, onRef
     downloadCsv(
       'audit-trail',
       ['Date', 'Who', 'Action', 'Item', 'From', 'To'],
-      (filtered ?? []).map((r) => [csvStamp(r.createdAt), who(r), auditActionLabel(r.action), auditItem(r), statusLabel(r.fromStatus), statusLabel(r.toStatus)]),
+      (filtered ?? []).map((r) => [csvStamp(r.createdAt), who(r), auditActionLabel(r.action), unnumbered(auditItem(r)), statusLabel(r.fromStatus), statusLabel(r.toStatus)]),
       `${count} ${noun(count)}`,
     )
 
@@ -217,7 +217,7 @@ export function AuditTrail({ feed: { rows, freshIds, error }, names, busy, onRef
         </div>
       </div>
 
-      <ActivityChart rows={filtered} />
+      <ActivityPrism rows={filtered} />
 
       <section className={cn(SURFACE, 'min-w-0 overflow-hidden')} aria-labelledby="audit-title">
         <h2 id="audit-title" className="px-5 py-3.5 text-sm font-medium">

@@ -41,7 +41,7 @@ function legName(row: LedgerViewRow, side: 'debit' | 'credit', accounts: Map<num
 export const legLabel = (account: string) => (account.startsWith('Escrow · ') ? 'Milestone escrow' : account)
 
 // Exported names drop a leading "6. " so they match the titles people know.
-const unnumbered = (name: string) => name.replace(/^(Escrow · )?\d+\.\s+/, '$1')
+export const unnumbered = (name: string) => name.replace(/^(Escrow · )?\d+\.\s*(?!\d)/, '$1')
 
 /** Newest first. The reference is the one printed on the milestone's receipt. */
 export function ledgerEntries(ledger: LedgerViewRow[], accounts: AccountRow[], contracts: ContractDetail[], me: SessionUser): Entry[] {
