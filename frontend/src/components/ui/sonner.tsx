@@ -2,18 +2,18 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { useAppliedTheme } from "@/lib/theme"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// Bottom edge, so a toast never covers the top bar, page titles or the header actions.
+// Bottom-right corner, so a toast never covers titles, header actions or the reading column of a table.
 // Follows the workspace theme (lib/theme.ts); marketing pages always get the light toast.
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppliedTheme()
   return (
     <Sonner
       theme={theme}
-      position="bottom-center"
+      position="bottom-right"
       offset={20}
       mobileOffset={12}
       duration={3200}
-      className="toaster group"
+      className="toaster group !z-[60]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -32,7 +32,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast !shadow-sm",
         },
       }}
       {...props}

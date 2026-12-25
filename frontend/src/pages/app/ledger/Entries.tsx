@@ -30,6 +30,9 @@ function Dash({ label }: { label: string }) {
   )
 }
 
+/** The milestone has its own column, so a leg only names the kind of escrow account. */
+const legLabel = (account: string) => (account.startsWith('Escrow · ') ? 'Milestone escrow' : account)
+
 function Leg({ side, account }: { side: 'Dr' | 'Cr'; account: string }) {
   return (
     <span className="flex min-w-0 items-baseline gap-2">
@@ -37,7 +40,7 @@ function Leg({ side, account }: { side: 'Dr' | 'Cr'; account: string }) {
         {side}
       </abbr>
       <span className="min-w-0 truncate" title={account}>
-        {account}
+        {legLabel(account)}
       </span>
     </span>
   )
@@ -259,7 +262,8 @@ export function Entries({
         {entries.length > 0 && (
           <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-t px-5 py-1.5 text-xs text-muted-foreground tabular', RULE)}>
             <span role="status">
-              Showing {visible.length} of {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+              {narrowed || visible.length < entries.length ? `Showing ${visible.length} of ` : ''}
+              {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
             </span>
             <div className="-mr-2.5 flex items-center gap-1">
               {narrowed && (

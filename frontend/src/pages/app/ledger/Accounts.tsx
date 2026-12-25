@@ -1,5 +1,5 @@
 /*
- * Accounts and balances, filtered by kind. Empty accounts stay folded away until asked for.
+ * Accounts and balances, filtered by kind. Zero-balance escrows stay folded away until asked for.
  */
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -9,9 +9,10 @@ import { Switch } from '@/components/ui/switch'
 import { formatInrShort, nameBook, type AccountRow, type AccountType, type ContractDetail, type SessionUser } from '@/lib/api'
 import { ACCOUNT_TYPE_LABEL } from '@/lib/domain'
 import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
+import { stampLine } from '../payments/model'
 import { PRESS } from '../workspace/press'
 import type { PickedAccount } from './Entries'
-import { accountName } from './model'
+import { accountName, type Entry } from './model'
 
 type AccountFilter = 'ALL' | 'WALLET' | 'ESCROW'
 
@@ -23,12 +24,14 @@ const money = (paise: number) => `${paise < 0 ? '−' : ''}${formatInrShort(Math
 
 export function Accounts({
   accounts,
+  entries,
   contracts,
   user,
   busy,
   onOpen,
 }: {
   accounts: AccountRow[]
+  entries: Entry[]
   contracts: ContractDetail[]
   user: SessionUser
   busy: boolean
@@ -37,8 +40,8 @@ export function Accounts({
   const [filter, setFilter] = useState<AccountFilter>('ALL')
   const [showEmpty, setShowEmpty] = useState(false)
   const ofType = accounts.filter((a) => filter === 'ALL' || a.type === filter)
-  // Every closed milestone leaves an empty escrow account behind; your own wallet always shows.
-  const isEmpty = (a: AccountRow) => a.balancePaise === 0 && a.userId !== user.id
+  // Every closed milestone leaves an empty escrow account behind; wallets always show.
+  const isEmpty = (a: AccountRow) => a.type === 'ESCROW' && a.balancePaise === 0
   const empty = ofType.filter(isEmpty).length
   const rows = (showEmpty ? ofType : ofType.filter((a) => !isEmpty(a))).sort(
     (a, b) => Number(isEmpty(a)) - Number(isEmpty(b)) || ORDER[a.type] - ORDER[b.type] || b.balancePaise - a.balancePaise,
@@ -46,7 +49,10 @@ export function Accounts({
 
   // The gateway is where money came from, not money held.
   const held = rows.reduce((s, a) => s + (a.type === 'EXTERNAL' ? 0 : a.balancePaise), 0)
-  const narrowed = filter !== 'ALL' || showEmpty
+  const narrowed = filter !== 'ALL'
+  // Entries arrive newest first, so the first one seen for an account is its latest.
+  const lastSeen = new Map<number, string>()
+  for (const e of entries) for (const id of [e.debitId, e.creditId]) if (!lastSeen.has(id)) lastSeen.set(id, e.createdAt)
   const contractOf = (milestoneId: number | null) => contracts.find((c) => c.milestones.some((m) => m.id === milestoneId))?.title
 
   return (
@@ -71,6 +77,9 @@ export function Accounts({
             <tr>
               <th scope="col" className={HEAD}>
                 Account
+              </th>
+              <th scope="col" className={cn(HEAD, 'hidden w-52 md:table-cell')}>
+                Last activity
               </th>
               <th scope="col" className={cn(HEAD, 'hidden w-32 sm:table-cell')}>
                 Type
@@ -102,6 +111,9 @@ export function Accounts({
                     )}
                     {contract && <span className="block text-muted-foreground">{contract}</span>}
                   </td>
+                  <td className={cn(CELL, 'hidden whitespace-nowrap text-muted-foreground tabular md:table-cell')}>
+                    {lastSeen.has(a.id) ? <time dateTime={lastSeen.get(a.id)}>{stampLine(lastSeen.get(a.id)!)}</time> : <span aria-label="no activity">—</span>}
+                  </td>
                   <td className={cn(CELL, 'hidden text-muted-foreground sm:table-cell')}>{ACCOUNT_TYPE_LABEL[a.type]}</td>
                   <td className={cn(CELL, 'text-right font-medium whitespace-nowrap tabular')}>
                     {money(a.balancePaise)}
@@ -114,7 +126,7 @@ export function Accounts({
             })}
             {rows.length === 0 && (
               <tr className={cn('border-t', RULE)}>
-                <td colSpan={3} className="px-5 py-12 text-center text-muted-foreground">
+                <td colSpan={4} className="px-5 py-12 text-center text-muted-foreground">
                   {empty > 0 ? 'No account of this kind holds money right now.' : 'No accounts of this kind yet.'}
                 </td>
               </tr>
@@ -123,7 +135,8 @@ export function Accounts({
         </table>
         <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-5 py-2 text-xs text-muted-foreground tabular', RULE)}>
           <span role="status">
-            Showing {rows.length} of {accounts.length} accounts
+            {rows.length < accounts.length ? `Showing ${rows.length} of ` : ''}
+            {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
           </span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {narrowed && (
@@ -131,17 +144,14 @@ export function Accounts({
                 variant="ghost"
                 size="sm"
                 className={PRESS}
-                onClick={() => {
-                  setFilter('ALL')
-                  setShowEmpty(false)
-                }}
+                onClick={() => setFilter('ALL')}
               >
                 Reset filters
               </Button>
             )}
             <label className={cn('flex items-center gap-2', empty === 0 && 'opacity-50')}>
               <Switch checked={showEmpty && empty > 0} disabled={empty === 0} onCheckedChange={setShowEmpty} />
-              Show empty accounts
+              Show zero-balance escrows
             </label>
             <span className="text-[13px] font-medium text-foreground">Total balance · {money(held)}</span>
           </div>

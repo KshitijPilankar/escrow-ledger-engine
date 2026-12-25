@@ -33,11 +33,15 @@ function State({ status }: { status: string }) {
   return <span className={cn('inline-block rounded-full px-2 py-0.5 text-xs leading-4 font-medium whitespace-nowrap ring-1 ring-inset', TONE_CLASS[STATUS_TONE[status] ?? 'neutral'])}>{statusLabel(status)}</span>
 }
 
+/** Creation events carry no transition; they show the status the new item starts in. */
+const STARTS_AS: Record<string, string> = { CREATE_CONTRACT: 'DRAFT', ADD_MILESTONE: 'PENDING_FUNDING' }
+
 /** One grid for every row, so people, events and statuses line up down the page. */
 const GRID = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-5 lg:grid-cols-[11rem_9rem_minmax(0,1fr)_16rem] lg:items-center'
 
 // `names` is only a change signal: nameBook fills when the workspace loads, after the first poll may have rendered.
 const Row = memo(function Row({ row, fresh }: { row: AuditViewRow; fresh: boolean; names: object | null }) {
+  const to = row.toStatus || STARTS_AS[row.action]
   return (
     <motion.li
       initial={fresh ? { backgroundColor: 'rgba(59,91,230,0.10)' } : false}
@@ -52,11 +56,11 @@ const Row = memo(function Row({ row, fresh }: { row: AuditViewRow; fresh: boolea
       <span className="order-3 col-span-2 min-w-0 text-pretty lg:order-none lg:col-span-1">
         <span className="font-medium">{auditActionLabel(row.action)}</span> <span className="text-muted-foreground">· {auditItem(row)}</span>
       </span>
-      {(row.fromStatus || row.toStatus) && (
+      {(row.fromStatus || to) && (
         <span className="order-4 col-span-2 flex flex-wrap items-center gap-1.5 lg:order-none lg:col-span-1">
           {row.fromStatus && <span className="text-xs text-muted-foreground">{statusLabel(row.fromStatus)}</span>}
-          {row.fromStatus && row.toStatus && <ArrowRight className="size-3 text-muted-foreground" strokeWidth={STROKE} aria-label="to" />}
-          {row.toStatus && <State status={row.toStatus} />}
+          {row.fromStatus && to && <ArrowRight className="size-3 text-muted-foreground" strokeWidth={STROKE} aria-label="to" />}
+          {to && <State status={to} />}
         </span>
       )}
     </motion.li>
@@ -167,8 +171,6 @@ export function AuditTrail({ feed: { rows, freshIds, error }, names, busy }: { f
 
   return (
     <div className="space-y-3">
-      <ActivityChart rows={filtered} />
-
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <div className="relative min-w-0 flex-1 sm:min-w-44 sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={STROKE} aria-hidden />
@@ -205,6 +207,8 @@ export function AuditTrail({ feed: { rows, freshIds, error }, names, busy }: { f
           <Download strokeWidth={STROKE} aria-hidden /> <span className="hidden md:inline">Export CSV</span>
         </Button>
       </div>
+
+      <ActivityChart rows={filtered} />
 
       <section className={cn(SURFACE, 'min-w-0 overflow-hidden')} aria-labelledby="audit-title">
         <h2 id="audit-title" className="px-5 py-3.5 text-sm font-medium">

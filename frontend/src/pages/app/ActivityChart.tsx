@@ -26,6 +26,12 @@ function startOfDay(t: number) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 }
 
+/** Calendar days from the oldest event to today, never fewer than the 14 the day view draws. */
+function daysCovered(rows: AuditViewRow[], now = Date.now()) {
+  const oldest = rows.reduce((m, r) => Math.min(m, new Date(r.createdAt).getTime()), now)
+  return Math.max(14, Math.round((startOfDay(now) - startOfDay(oldest)) / 86_400_000) + 1)
+}
+
 /**
  * Buckets for exactly the rows given, so the bars always add up to the table's count. By day covers
  * at least the last 14 days and reaches back to the oldest event; by hour is the hour of the day.
@@ -96,6 +102,15 @@ export function ActivityChart({ rows, className }: { rows: AuditViewRow[] | null
   const buckets = useMemo(() => (rows ? bucketize(rows, mode) : []), [rows, mode])
   const total = rows?.length ?? 0
   const peak = buckets.reduce<Bucket | null>((m, b) => (b.count > (m?.count ?? 0) ? b : m), null)
+  const active = buckets.filter((b) => b.count > 0).length
+  const count = `${total} ${total === 1 ? 'event' : 'events'}`
+  // By hour folds several dates into one day, so it says how far back it reaches.
+  const scope = `last ${daysCovered(rows ?? [])} days`
+  // "Busiest" only means something when there is more than one bar to compare.
+  const summary =
+    !peak ? count
+    : active === 1 ? `${count} · ${peak.label}${mode === 'HOUR' ? ` (${scope})` : ''}`
+    : `${count}${mode === 'HOUR' ? ` by hour of day (${scope})` : ''} · busiest ${peak.label}`
 
   return (
     <section className={cn(SURFACE, 'min-w-0 px-5 py-4', className)} aria-labelledby="activity-title">
@@ -105,7 +120,7 @@ export function ActivityChart({ rows, className }: { rows: AuditViewRow[] | null
             Escrow activity
           </h2>
           <p data-slot="activity-summary" className="text-xs text-muted-foreground tabular">
-            {rows === null ? 'Reading the audit trail…' : `${total} ${total === 1 ? 'event' : 'events'}${peak ? ` · busiest ${peak.label}` : ''}`}
+            {rows === null ? 'Reading the audit trail…' : summary}
           </p>
         </div>
         <Segmented

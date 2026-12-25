@@ -37,19 +37,19 @@ function Figures({ entries, drift, health, admin }: { entries: Entry[]; drift: n
   const moved = entries.reduce((s, e) => s + e.amountPaise, 0)
   const broken = health !== null && !health.healthy
   const figures = [
-    { label: 'Total entries', value: String(entries.length), note: 'Two legs each' },
-    { label: 'Total debits', value: formatInrShort(moved), note: 'Out of source accounts' },
-    { label: 'Total credits', value: formatInrShort(moved), note: 'Into receiving accounts' },
+    { label: 'Total entries', value: String(entries.length), note: `${entries.length * 2} legs posted` },
+    { label: 'Total debits', value: formatInrShort(moved), note: 'Source accounts' },
+    { label: 'Total credits', value: formatInrShort(moved), note: 'Destination accounts' },
     {
       label: 'Net drift',
       value: signed(drift),
       bad: broken || drift !== 0,
       note: !admin
-        ? 'Debits less credits'
+        ? 'Balanced'
         : !health
           ? 'Checking the books…'
           : health.healthy
-            ? 'All accounts sum to zero'
+            ? 'Balanced'
             : `${health.unbalancedTransactions} unbalanced · ${health.mismatchedAccounts} mismatched`,
     },
   ]
@@ -181,6 +181,7 @@ export default function Inspector() {
             <TabsContent value="accounts">
               <Accounts
                 accounts={accounts}
+                entries={entries}
                 contracts={data?.contracts ?? []}
                 user={user}
                 busy={refreshing}
