@@ -10,6 +10,7 @@ import { WorkspaceSkeleton } from '@/components/page-skeleton'
 import { Button } from '@/components/ui/button'
 import { api, roleLabel, wasSignedIn, type UserRole } from '@/lib/api'
 import { DEV_ACCOUNTS, useDemoAvailable } from '@/lib/dev'
+import { demoMoneyNote, usePaymentsConfig } from '@/lib/razorpay'
 import { useSession } from '@/lib/session-context'
 import { useWorkspaceTheme } from '@/lib/theme'
 
@@ -49,6 +50,7 @@ const FOOTER_LINK = 'rounded-md py-2 transition-colors outline-none hover:text-z
 
 /** /demo: one-click sign-in to the seeded accounts. They exist only while the server runs the dev profile. */
 export default function DemoAccessPage() {
+  const config = usePaymentsConfig()
   const { user, status } = useSession()
   const available = useDemoAvailable()
   useWorkspaceTheme()
@@ -114,7 +116,8 @@ export default function DemoAccessPage() {
             Try Milestone Escrow
           </h1>
           <p id="demo-hint" className="mt-1.5 text-sm text-balance text-zinc-400">
-            Pick a demo role to explore a <span className="whitespace-nowrap">pre-loaded</span> workspace with simulated rupees.
+            Pick a demo role to explore a <span className="whitespace-nowrap">pre-loaded</span> workspace.
+            {config && ` ${demoMoneyNote(config)}.`}
           </p>
 
           <RadioGroup.Root

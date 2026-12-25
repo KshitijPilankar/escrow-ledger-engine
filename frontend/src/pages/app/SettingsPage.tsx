@@ -11,15 +11,16 @@ import { cn } from 'cn'
 import { FilterTabs } from '@/components/filter-tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { api, formatInrShort, roleLabel, type SessionUser } from '@/lib/api'
 import { useDevMode } from '@/lib/dev'
 import { displayName, initials } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useTheme, type ThemePreference } from '@/lib/theme'
 import { DemoToolsDialog } from './DemoTools'
-import { DIVIDE, RULE, SURFACE } from './overview/parts'
+import { DIVIDE, ErrorBanner, RULE, SURFACE } from './overview/parts'
 import { CTA, STROKE } from './shell-kit'
-import { defaults, FIELD_TAB, forget, load, PHONE, STATES, store, TABS, validate, type Field as Key, type Settings, type TabKey } from './settings/model'
+import { FIELD_TAB, PHONE, resetSettings, saveSettings, STATES, TABS, useSettings, validate, type Field as Key, type Settings, type TabKey } from './settings/model'
 import { Badge, Combobox, CONTROL, Field, Grid, HINT, Section, Segmented, TextField, ToggleRow } from './settings/parts'
 
 /* Unsaved edits outlive a trip to another page (not a reload, which the browser warns about). */
@@ -64,16 +65,31 @@ function ConfirmButton({ label, confirm, onConfirm }: { label: string; confirm: 
   )
 }
 
+/** Reads the server's copy first: the form must never start from blanks and save over it. */
 export default function SettingsPage() {
   const { user } = useSession() as { user: SessionUser }
+  const { settings, error, reload } = useSettings(user.id, user.fullName)
+  if (settings) return <SettingsForm key={user.id} user={user} initial={settings} />
+  return error ? (
+    <ErrorBanner error={error} onRetry={reload} />
+  ) : (
+    <div className="space-y-6" aria-busy>
+      <Skeleton className="h-10 w-48" />
+      <Skeleton className="h-96 rounded-2xl" />
+    </div>
+  )
+}
+
+function SettingsForm({ user, initial }: { user: SessionUser; initial: Settings }) {
   const [params, setParams] = useSearchParams()
   const tab: TabKey = TABS.find((t) => t.key === params.get('tab'))?.key ?? 'profile'
   const setTab = (next: TabKey) => setParams(next === 'profile' ? {} : { tab: next }, { replace: true })
 
-  const [saved, setSaved] = useState(() => load(user.id, user.fullName))
+  const [saved, setSaved] = useState(initial)
   const [draft, setDraft] = useState(() => drafts.get(user.id) ?? saved)
   const [touched, setTouched] = useState<Partial<Record<Key, boolean>>>({})
   const [attempted, setAttempted] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
   const [phoneFocused, setPhoneFocused] = useState(false)
   const focusNext = useRef<Key | null>(null)
@@ -86,7 +102,7 @@ export default function SettingsPage() {
 
   const set = <K extends Key>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   /** Everything a text input needs, for the plain string fields. */
-  const bind = (k: Exclude<Key, 'method' | 'reviewDays' | `notify${string}` | `channel${string}`>, clean: (v: string) => string = (v) => v) => ({
+  const bind = (k: Exclude<Key, 'persisted' | 'method' | 'reviewDays' | `notify${string}` | `channel${string}`>, clean: (v: string) => string = (v) => v) => ({
     id: `s-${k}`,
     value: draft[k],
     error: shown(k),
@@ -117,9 +133,9 @@ export default function SettingsPage() {
     focusNext.current = null
   })
 
-  function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (!dirty) return
+    if (!dirty || saving) return
     if (invalid.length) {
       const [field, where] = invalid.find(([, t]) => t === tab) ?? invalid[0]
       setAttempted(true)
@@ -129,15 +145,20 @@ export default function SettingsPage() {
     }
     // WhatsApp can't stay on without a number to send to.
     const next: Settings = { ...draft, fullName: draft.fullName.trim(), billingName: draft.billingName.trim(), upi: draft.upi.trim(), channelWhatsapp: !!draft.phone && draft.channelWhatsapp }
-    if (!store(user.id, next)) {
-      toast.error('This browser is blocking storage, so the changes weren’t saved.', { duration: 6000 })
-      return
+    setSaving(true)
+    try {
+      const stored = await saveSettings(user.id, user.fullName, next)
+      setSaved(stored)
+      setDraft(stored)
+      setTouched({})
+      setAttempted(false)
+      toast.success('Settings saved', { id: 'settings-saved' })
+    } catch (err) {
+      // The draft stays, so nothing typed is lost.
+      toast.error(err instanceof Error ? err.message : 'Your changes weren’t saved. Try again.', { duration: 6000 })
+    } finally {
+      setSaving(false)
     }
-    setSaved(next)
-    setDraft(next)
-    setTouched({})
-    setAttempted(false)
-    toast.success('Settings saved', { id: 'settings-saved' })
   }
 
   function discard() {
@@ -146,14 +167,17 @@ export default function SettingsPage() {
     setAttempted(false)
   }
 
-  function clearSaved() {
-    forget(user.id)
-    const fresh = defaults(user.fullName)
-    setSaved(fresh)
-    setDraft(fresh)
-    setTouched({})
-    setAttempted(false)
-    toast.success('Preferences reset', { id: 'settings-cleared' })
+  async function clearSaved() {
+    try {
+      const fresh = await resetSettings(user.id, user.fullName)
+      setSaved(fresh)
+      setDraft(fresh)
+      setTouched({})
+      setAttempted(false)
+      toast.success('Preferences reset', { id: 'settings-cleared' })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not reset. Try again.', { duration: 6000 })
+    }
   }
 
   const whatsappReady = PHONE.test(saved.phone)
@@ -287,7 +311,13 @@ export default function SettingsPage() {
                       ['accountConfirm', 'Confirm account number', 'Re-enter account number'],
                     ] as const
                   ).map(([k, label, sample]) => (
-                    <Field key={k} id={`s-${k}`} label={label} error={shown(k)}>
+                    <Field
+                      key={k}
+                      id={`s-${k}`}
+                      label={label}
+                      error={shown(k)}
+                      hint={k === 'account' && saved.accountLast4 ? `Ends ${saved.accountLast4}. Leave blank to keep it.` : undefined}
+                    >
                       {(a11y) => (
                         <div className="relative">
                           <Input
@@ -295,7 +325,7 @@ export default function SettingsPage() {
                             type={showAccount ? 'text' : 'password'}
                             inputMode="numeric"
                             autoComplete="off"
-                            placeholder={sample}
+                            placeholder={k === 'account' && saved.accountLast4 ? `Saved · ••••${saved.accountLast4}` : sample}
                             value={draft[k]}
                             onChange={(e) => set(k, digits(e.target.value, 18))}
                             onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
@@ -318,13 +348,13 @@ export default function SettingsPage() {
                 </Grid>
               </Section>
 
-              <Section id="threshold-title" title="Payout threshold" description="The smallest balance worth sending out.">
+              <Section id="threshold-title" title="Minimum withdrawal" description="The smallest amount worth sending out.">
                 <Field
                   id="s-minPayout"
-                  label="Minimum auto-payout"
+                  label="Minimum amount"
                   className="max-w-sm"
                   error={shown('minPayout')}
-                  hint="Minimum wallet balance before automatic payouts trigger."
+                  hint="Applies when you withdraw from Payments &amp; Receipts."
                 >
                   {(a11y) => (
                     <div className="relative">
@@ -426,7 +456,8 @@ export default function SettingsPage() {
                 <Button type="button" variant="outline" className="h-9 rounded-lg" onClick={discard}>
                   Discard
                 </Button>
-                <Button type="submit" form="settings-form" className={CTA}>
+                <Button type="submit" form="settings-form" className={CTA} disabled={saving}>
+                  {saving && <Loader2 className="animate-spin" aria-hidden />}
                   Save changes
                 </Button>
               </div>

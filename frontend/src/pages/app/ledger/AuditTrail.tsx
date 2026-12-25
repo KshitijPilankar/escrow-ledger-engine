@@ -20,6 +20,7 @@ function auditItem(row: AuditViewRow): string {
   if (row.entityType === 'MILESTONE') return nameBook.milestone(row.entityId) || 'A milestone'
   if (row.entityType === 'CONTRACT') return nameBook.contract(row.entityId) || 'A contract'
   if (row.entityType === 'DISPUTE') return 'A dispute'
+  if (row.entityType === 'PAYOUT') return 'A withdrawal'
   return 'An item'
 }
 

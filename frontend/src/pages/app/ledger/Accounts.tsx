@@ -18,7 +18,7 @@ type AccountFilter = 'ALL' | 'WALLET' | 'ESCROW'
 
 const HEAD = 'px-3 py-2.5 text-left text-xs font-medium text-muted-foreground first:pl-5 last:pr-5'
 const CELL = 'px-3 py-3.5 first:pl-5 last:pr-5'
-const ORDER: Record<AccountType, number> = { EXTERNAL: 0, ESCROW: 1, WALLET: 2 }
+const ORDER: Record<AccountType, number> = { EXTERNAL: 0, SETTLEMENT: 1, ESCROW: 2, WALLET: 3 }
 
 const money = (paise: number) => `${paise < 0 ? '−' : ''}${formatInrShort(Math.abs(paise))}`
 
@@ -50,8 +50,8 @@ export function Accounts({
     (a, b) => Number(isMine(a)) - Number(isMine(b)) || Number(isEmpty(a)) - Number(isEmpty(b)) || ORDER[a.type] - ORDER[b.type] || b.balancePaise - a.balancePaise,
   )
 
-  // The gateway is where money came from, not money held.
-  const held = rows.reduce((s, a) => s + (a.type === 'EXTERNAL' ? 0 : a.balancePaise), 0)
+  // The gateway is where money came from and settlement is where it left to; neither is money held.
+  const held = rows.reduce((s, a) => s + (a.type === 'EXTERNAL' || a.type === 'SETTLEMENT' ? 0 : a.balancePaise), 0)
   const narrowed = filter !== 'ALL'
   // Entries arrive newest first, so the first one seen for an account is its latest.
   const lastSeen = new Map<number, string>()
@@ -71,7 +71,7 @@ export function Accounts({
           value={filter}
           onChange={setFilter}
         />
-        {user.role === 'ADMIN' && <p className="text-xs text-muted-foreground">The gateway is negative by exactly what it paid in.</p>}
+        {user.role === 'ADMIN' && <p className="text-xs text-muted-foreground">The gateway is negative by exactly what it paid in; payout settlement holds what was withdrawn.</p>}
       </div>
 
       <div className={cn(SURFACE, 'mt-3 overflow-hidden')}>

@@ -330,3 +330,21 @@ These are local test accounts only (the `.test` TLD is reserved). Run with
 
 `/` redirects to `/app/`. The JSP routes (`/login`, `/register`, `/dashboard`, `/inspector`, `/health-ui`, `/dev/ui-kit`)
 are untouched and keep working side by side.
+
+## Settings and payouts
+
+All need a session; writes need `X-CSRF-Token`.
+
+- `GET /api/settings` — the caller's settings; `updatedAt: null` until the first save. The bank account
+  is only ever `bankAccountLast4` + `hasBankAccount`.
+- `PUT /api/settings` — full replacement. `bankAccountNumber: null` keeps the saved number. Bad PAN,
+  GSTIN, IFSC, UPI, PIN or phone: `422 VALIDATION_ERROR`. No `ESCROW_ENCRYPTION_KEY` on the server and a
+  number sent: `503 BANK_STORAGE_UNAVAILABLE`.
+- `DELETE /api/settings` — back to defaults.
+- `GET /api/payouts` — `{ balancePaise, thresholdPaise, destination, payouts[] }`.
+- `POST /api/payouts/withdraw` `{ amountPaise }` + `Idempotency-Key` — `409 PAYOUT_METHOD_MISSING`,
+  `422 BELOW_THRESHOLD`, `409 INSUFFICIENT_BALANCE`, `409 PAYOUTS_UNAVAILABLE` (live Razorpay keys).
+
+Ledger and wallet rows can now be `PAYOUT`: `milestoneId` and `contractId` are null,
+`payoutReference` is set, and `payoutDestination` is filled only for the owner's own rows.
+`GET /api/payments/razorpay/config` is public.

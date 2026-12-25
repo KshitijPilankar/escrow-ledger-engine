@@ -43,7 +43,9 @@ public class SessionFilter extends OncePerRequestFilter {
 
         // Razorpay calls the webhook from its own servers; its signature is checked instead
         if ("/api/auth/register".equals(path) || "/api/auth/login".equals(path)
-                || "/api/webhooks/razorpay".equals(path)) {
+                || "/api/webhooks/razorpay".equals(path)
+                // Public so the signed-out pages can say whether payments are simulated or Razorpay
+                || ("/api/payments/razorpay/config".equals(path) && "GET".equals(request.getMethod()))) {
             filterChain.doFilter(request, response);
             return;
         }

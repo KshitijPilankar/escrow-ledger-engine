@@ -14,16 +14,18 @@ public class InspectorDao {
     public record LedgerViewRow(
             long transactionId,
             String type,
-            long milestoneId,
+            Long milestoneId,
             String milestoneTitle,
-            long contractId,
+            Long contractId,
             long debitAccountId,
             String debitAccountType,
             long creditAccountId,
             String creditAccountType,
             long amountPaise,
             Long actorId,
-            Instant createdAt
+            Instant createdAt,
+            String payoutReference,
+            String payoutDestination
     ) {
     }
 
@@ -53,16 +55,18 @@ public class InspectorDao {
         return new LedgerViewRow(
                 rs.getLong("transaction_id"),
                 rs.getString("type"),
-                rs.getLong("milestone_id"),
+                rs.getObject("milestone_id", Long.class),
                 rs.getString("milestone_title"),
-                rs.getLong("contract_id"),
+                rs.getObject("contract_id", Long.class),
                 rs.getLong("debit_account_id"),
                 rs.getString("debit_account_type"),
                 rs.getLong("credit_account_id"),
                 rs.getString("credit_account_type"),
                 rs.getLong("amount_paise"),
                 actorId,
-                ts != null ? ts.toInstant() : null);
+                ts != null ? ts.toInstant() : null,
+                rs.getString("reference_code"),
+                rs.getString("destination_summary"));
     };
 
     private static final RowMapper<AuditViewRow> AUDIT_MAPPER = (rs, rowNum) -> {
@@ -104,7 +108,7 @@ public class InspectorDao {
                 SELECT lt.id AS transaction_id,
                        lt.type,
                        lt.milestone_id,
-                       m.title AS milestone_title,
+                       COALESCE(m.title, 'Withdrawal') AS milestone_title,
                        m.contract_id,
                        de.account_id AS debit_account_id,
                        da.type AS debit_account_type,
@@ -112,9 +116,12 @@ public class InspectorDao {
                        ca.type AS credit_account_type,
                        ce.amount_paise,
                        lt.actor_id,
-                       lt.created_at
+                       lt.created_at,
+                       pr.reference_code,
+                       NULL AS destination_summary
                 FROM ledger_transactions lt
-                JOIN milestones m ON m.id = lt.milestone_id
+                LEFT JOIN milestones m ON m.id = lt.milestone_id
+                LEFT JOIN payout_requests pr ON pr.ledger_transaction_id = lt.id
                 JOIN ledger_entries de ON de.transaction_id = lt.id AND de.amount_paise < 0
                 JOIN accounts da ON da.id = de.account_id
                 JOIN ledger_entries ce ON ce.transaction_id = lt.id AND ce.amount_paise > 0
@@ -129,7 +136,7 @@ public class InspectorDao {
                 SELECT lt.id AS transaction_id,
                        lt.type,
                        lt.milestone_id,
-                       m.title AS milestone_title,
+                       COALESCE(m.title, 'Withdrawal') AS milestone_title,
                        m.contract_id,
                        de.account_id AS debit_account_id,
                        da.type AS debit_account_type,
@@ -137,18 +144,21 @@ public class InspectorDao {
                        ca.type AS credit_account_type,
                        ce.amount_paise,
                        lt.actor_id,
-                       lt.created_at
+                       lt.created_at,
+                       pr.reference_code,
+                       pr.destination_summary AS destination_summary
                 FROM ledger_transactions lt
-                JOIN milestones m ON m.id = lt.milestone_id
-                JOIN contracts c ON c.id = m.contract_id
+                LEFT JOIN milestones m ON m.id = lt.milestone_id
+                LEFT JOIN payout_requests pr ON pr.ledger_transaction_id = lt.id
+                LEFT JOIN contracts c ON c.id = m.contract_id
                 JOIN ledger_entries de ON de.transaction_id = lt.id AND de.amount_paise < 0
                 JOIN accounts da ON da.id = de.account_id
                 JOIN ledger_entries ce ON ce.transaction_id = lt.id AND ce.amount_paise > 0
                 JOIN accounts ca ON ca.id = ce.account_id
-                WHERE c.client_id = ? OR c.freelancer_id = ?
+                WHERE c.client_id = ? OR c.freelancer_id = ? OR pr.user_id = ?
                 ORDER BY lt.created_at DESC, lt.id DESC
                 """;
-        return jdbcTemplate.query(sql, LEDGER_MAPPER, userId, userId);
+        return jdbcTemplate.query(sql, LEDGER_MAPPER, userId, userId, userId);
     }
 
     public List<AuditViewRow> findAllAudit() {
@@ -180,10 +190,10 @@ public class InspectorDao {
                         JOIN contracts c ON c.id = m.contract_id
                         WHERE d.id = a.entity_id AND (c.client_id = ? OR c.freelancer_id = ?)
                     )
-                )
+                ) OR (a.entity_type = 'PAYOUT' AND a.actor_id = ?)
                 ORDER BY a.created_at DESC, a.id DESC
                 """;
-        return jdbcTemplate.query(sql, AUDIT_MAPPER, userId, userId, userId, userId, userId, userId);
+        return jdbcTemplate.query(sql, AUDIT_MAPPER, userId, userId, userId, userId, userId, userId, userId);
     }
 
     public List<AccountRow> findAllAccounts() {

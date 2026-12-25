@@ -91,8 +91,14 @@ function Detail({ entry }: { entry: Entry }) {
       </section>
 
       <dl className={cn('mt-6 divide-y divide-foreground/[0.07] border-y', HAIR)}>
-        <Fact label="Milestone">{entry.milestone}</Fact>
-        <Fact label="Contract">{entry.contract}</Fact>
+        {entry.type === 'PAYOUT' ? (
+          <Fact label="Destination">{entry.contract}</Fact>
+        ) : (
+          <>
+            <Fact label="Milestone">{entry.milestone}</Fact>
+            <Fact label="Contract">{entry.contract}</Fact>
+          </>
+        )}
         <Fact label="Recorded on">
           <span className="tabular">{stampLine(entry.createdAt)}</span>
         </Fact>
@@ -122,10 +128,10 @@ export function EntryDrawer({ entry, open, onClose, returnFocus }: { entry: Entr
         <SheetTitle className="sr-only">Ledger entry</SheetTitle>
         <SheetDescription className="sr-only">{entry ? `${TX_LABEL[entry.type]}: ${entry.milestone}` : ''}</SheetDescription>
         <div className="min-h-0 flex-1 overflow-y-auto">{entry && <Detail key={entry.id} entry={entry} />}</div>
-        {entry && (
+        {entry && entry.type !== 'PAYOUT' && (
           <div className={cn('border-t px-6 py-4 sm:px-8', HAIR)}>
             <Button asChild variant="outline" className={cn(PRESS, 'h-10 w-full rounded-lg')}>
-              <Link to="/contracts" state={{ contractId: entry.contractId, milestoneId: entry.milestoneId }}>
+              <Link to="/contracts" state={{ contractId: entry.contractId ?? undefined, milestoneId: entry.milestoneId ?? undefined }}>
                 Open contract <ArrowRight strokeWidth={STROKE} aria-hidden />
               </Link>
             </Button>

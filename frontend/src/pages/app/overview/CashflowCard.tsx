@@ -11,7 +11,7 @@ import type { SessionUser } from '@/lib/api'
 import type { WorkspaceData } from '@/lib/workspace'
 import { Quickstart } from '../Insights'
 import { EscrowPrismChart } from './EscrowPrismChart'
-import { liveMilestones } from './model'
+import { liveMilestones, isEscrowRow } from './model'
 import { SURFACE } from './parts'
 
 /** Three steps to the first protected payment, in the slot the chart will take once money moves. */
@@ -36,7 +36,7 @@ export function CashflowCard({ user, data, firstRun, className }: { user: Sessio
 
   return (
     <section className={cn(SURFACE, 'min-w-0 px-4 pt-5 pb-5 sm:px-6 sm:pt-6', className)} aria-labelledby="overview-escrow">
-      <EscrowPrismChart scope="overall" role={user.role} milestones={milestones} transactions={data.ledger ?? []} headingId="overview-escrow" />
+      <EscrowPrismChart scope="overall" role={user.role} milestones={milestones} transactions={(data.ledger ?? []).filter(isEscrowRow)} headingId="overview-escrow" />
     </section>
   )
 }

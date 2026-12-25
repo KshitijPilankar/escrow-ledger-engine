@@ -35,6 +35,16 @@ public class AccountDao {
         return rows.get(0);
     }
 
+    public AccountRow findSettlementAccount() {
+        List<AccountRow> rows = jdbcTemplate.query(
+                "SELECT id, type, user_id, milestone_id, balance_paise FROM accounts WHERE type = 'SETTLEMENT'",
+                ACCOUNT_MAPPER);
+        if (rows.isEmpty()) {
+            throw ApiException.notFound("ACCOUNT_NOT_FOUND", "Payout settlement account not found");
+        }
+        return rows.get(0);
+    }
+
     public AccountRow findWalletByUserId(long userId) {
         List<AccountRow> rows = jdbcTemplate.query(
                 "SELECT id, type, user_id, milestone_id, balance_paise FROM accounts WHERE type = 'WALLET' AND user_id = ?",
@@ -100,13 +110,16 @@ public class AccountDao {
                 SELECT le.transaction_id,
                        lt.type AS transaction_type,
                        lt.milestone_id,
-                       m.title AS milestone_title,
+                       COALESCE(m.title, 'Withdrawal') AS milestone_title,
+                       pr.reference_code,
+                       pr.destination_summary,
                        le.amount_paise,
                        lt.actor_id,
                        lt.created_at
                 FROM ledger_entries le
                 JOIN ledger_transactions lt ON lt.id = le.transaction_id
-                JOIN milestones m ON m.id = lt.milestone_id
+                LEFT JOIN milestones m ON m.id = lt.milestone_id
+                LEFT JOIN payout_requests pr ON pr.ledger_transaction_id = lt.id
                 WHERE le.account_id = ?
                 ORDER BY lt.created_at DESC, lt.id DESC
                 """;
@@ -117,11 +130,13 @@ public class AccountDao {
             return new WalletEntryRow(
                     rs.getLong("transaction_id"),
                     rs.getString("transaction_type"),
-                    rs.getLong("milestone_id"),
+                    rs.getObject("milestone_id", Long.class),
                     rs.getString("milestone_title"),
                     rs.getLong("amount_paise"),
                     actorId,
-                    createdTs.toInstant());
+                    createdTs.toInstant(),
+                    rs.getString("reference_code"),
+                    rs.getString("destination_summary"));
         }, accountId);
     }
 

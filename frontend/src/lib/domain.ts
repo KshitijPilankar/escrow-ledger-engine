@@ -44,12 +44,14 @@ export const TX_LABEL: Record<LedgerTxType, string> = {
   FUND: 'Locked in escrow',
   RELEASE: 'Released to freelancer',
   REFUND: 'Refunded to client',
+  PAYOUT: 'Withdrawn from wallet',
 }
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   EXTERNAL: 'Gateway',
   WALLET: 'Wallet',
   ESCROW: 'Escrow',
+  SETTLEMENT: 'Payout',
 }
 
 /** "APPROVE" → "Approved", "OPEN_DISPUTE" → "Opened a dispute": never a raw constant. */
@@ -65,6 +67,7 @@ const AUDIT_ACTION: Record<string, string> = {
   RECLAIM: 'Reclaimed the escrow',
   OPEN_DISPUTE: 'Opened a dispute',
   RESOLVE_DISPUTE: 'Decided the dispute',
+  WITHDRAW: 'Withdrew from wallet',
   AUTO_RELEASE: 'Auto-released after the review window',
   DEMO_EXPIRE: 'Deadline moved forward (demo)',
 }

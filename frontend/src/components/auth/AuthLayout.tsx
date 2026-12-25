@@ -12,6 +12,7 @@ import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { UserRole } from '@/lib/api'
 import { GOOGLE_SIGN_IN_URL } from '@/lib/google-auth'
+import { demoMoneyNote, usePaymentsConfig } from '@/lib/razorpay'
 
 // The sign-in and create-account screen. One milestone's money, followed from funding to payout, fills the left
 // panel. On the right the form stands alone. The demo accounts have their own page, /demo.
@@ -288,6 +289,7 @@ function EscrowShowcase({ className }: { className?: string }) {
 }
 
 function StoryPanel() {
+  const config = usePaymentsConfig()
   return (
     <aside className="hidden px-10 py-10 lg:flex lg:flex-col">
       {/* Everything in this column starts on the same left edge. */}
@@ -314,7 +316,7 @@ function StoryPanel() {
           </ul>
         </div>
         {/* As tall as the brand row, so the showcase centres on the same line as the form. */}
-        <p className="flex h-8 items-end text-xs text-zinc-400">Payments are simulated · Amounts in Indian rupees</p>
+        <p className="flex h-8 items-end text-xs text-zinc-400">{demoMoneyNote(config)} · Amounts in Indian rupees</p>
       </div>
     </aside>
   )

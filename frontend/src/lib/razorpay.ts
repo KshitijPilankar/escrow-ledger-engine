@@ -63,6 +63,12 @@ export function usePaymentsConfig(): PaymentsConfig | null {
   return config
 }
 
+/** How the demo and sign-in screens describe the money. */
+export function demoMoneyNote(config: PaymentsConfig | null): string {
+  if (config?.enabled) return config.testMode ? 'Razorpay test mode, no real money moves' : 'Payments by Razorpay'
+  return config ? 'Payments are simulated' : 'No real money in this demo'
+}
+
 /** The receipt's footnote about where the money is. */
 export function paymentsNote(config: PaymentsConfig | null): string {
   if (!config) return ''

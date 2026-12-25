@@ -27,7 +27,7 @@ public class LedgerPoster {
     }
 
     public long post(LedgerTransactionType type,
-                     long milestoneId,
+                     Long milestoneId,
                      Long actorId,
                      long debitAccountId,
                      long creditAccountId,
@@ -45,7 +45,7 @@ public class LedgerPoster {
                     "INSERT INTO ledger_transactions (type, milestone_id, actor_id) VALUES (?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS);
             ps.setString(1, type.name());
-            ps.setLong(2, milestoneId);
+            ps.setObject(2, milestoneId, Types.BIGINT); // null only for a PAYOUT
             if (actorId != null) {
                 ps.setLong(3, actorId);
             } else {

@@ -14,13 +14,15 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { formatInrShort } from '@/lib/api'
 import { formatBytes } from '@/lib/domain'
 import { paymentsNote, usePaymentsConfig } from '@/lib/razorpay'
+import { useSession } from '@/lib/session-context'
 import type { WorkspaceData } from '@/lib/workspace'
 import { Rupees } from '../overview/parts'
+import { useSettings } from '../settings/model'
 import { CTA, PRESS } from '../workspace/press'
 import { amountText, milestoneIndex, stampLine, STATUS, type TxRow } from './model'
 
-const HEADING = { FUND: 'Funds locked in escrow', RELEASE: 'Paid to freelancer', REFUND: 'Refunded to client' } as const
-const FLOW = { FUND: 'Client payment → Escrow', RELEASE: 'Escrow → Freelancer', REFUND: 'Escrow → Client wallet' } as const
+const HEADING = { FUND: 'Funds locked in escrow', RELEASE: 'Paid to freelancer', REFUND: 'Refunded to client', PAYOUT: 'Withdrawn from wallet' } as const
+const FLOW = { FUND: 'Client payment → Escrow', RELEASE: 'Escrow → Freelancer', REFUND: 'Escrow → Client wallet', PAYOUT: 'Wallet → Bank or UPI' } as const
 
 function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
@@ -52,6 +54,29 @@ function CopyReference({ value }: { value: string }) {
         {copied ? 'Copied' : ''}
       </span>
     </>
+  )
+}
+
+/** The reader's own tax details from Settings, on their copy of the receipt. */
+function BillingDetails() {
+  const { user } = useSession()
+  const { settings } = useSettings(user?.id, user?.fullName)
+  // An administrator reads other people's receipts, so theirs would be the wrong name to print.
+  if (!user || user.role === 'ADMIN' || !settings?.persisted) return null
+  const address = [settings.street, settings.city, settings.state, settings.pin].filter(Boolean).join(', ')
+  if (!settings.billingName && !settings.pan && !settings.gstin && !address) return null
+  return (
+    <section aria-labelledby="receipt-billing" className="mt-6">
+      <h3 id="receipt-billing" className="text-[12.5px] font-medium">
+        Your billing details
+      </h3>
+      <dl className="mt-1.5 divide-y divide-foreground/[0.07] border-y border-foreground/[0.07]">
+        {settings.billingName && <Fact label="Name">{settings.billingName}</Fact>}
+        {settings.pan && <Fact label="PAN">{settings.pan}</Fact>}
+        {settings.gstin && <Fact label="GSTIN">{settings.gstin}</Fact>}
+        {address && <Fact label="Address">{address}</Fact>}
+      </dl>
+    </section>
   )
 }
 
@@ -91,9 +116,10 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
     window.addEventListener('beforeprint', onPrint)
     return () => window.removeEventListener('beforeprint', onPrint)
   }, [])
-  const hit = milestoneIndex(data.contracts).get(row.milestoneId)
+  const payout = row.type === 'PAYOUT'
+  const hit = milestoneIndex(data.contracts).get(row.milestoneId ?? -1)
   const ledger = data.ledger ?? []
-  const settle = ledger.find((r) => r.milestoneId === row.milestoneId && r.type !== 'FUND') ?? null
+  const settle = payout ? null : (ledger.find((r) => r.milestoneId === row.milestoneId && r.type !== 'FUND') ?? null)
   const { word, tone } = STATUS[row.type]
   const contract = hit?.contract
   const milestone = hit?.milestone
@@ -134,8 +160,14 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
             <CopyReference value={reference} />
           </Fact>
         )}
-        <Fact label="Milestone">{row.milestone}</Fact>
-        <Fact label="Contract">{row.contract}</Fact>
+        {payout ? (
+          row.contract && <Fact label="Paid to">{row.contract}</Fact>
+        ) : (
+          <>
+            <Fact label="Milestone">{row.milestone}</Fact>
+            <Fact label="Contract">{row.contract}</Fact>
+          </>
+        )}
         {contract && (
           <>
             <Fact label="Client">{contract.clientName}</Fact>
@@ -154,6 +186,8 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
           </Fact>
         )}
       </dl>
+
+      <BillingDetails />
 
       <LedgerNote row={row} />
 
@@ -174,12 +208,14 @@ export function ReceiptDrawer({ row, data, open, onClose }: { row: TxRow | null;
         <div className="min-h-0 flex-1 overflow-y-auto">{row && <Statement key={row.id} row={row} data={data} />}</div>
         {row && (
           <div className="no-print flex items-center justify-between gap-3 border-t border-foreground/[0.07] px-6 py-4 sm:px-8">
+            {row.type !== 'PAYOUT' && (
             <Button asChild variant="outline" className={cn(PRESS, 'h-9 rounded-lg bg-transparent px-3')}>
-              <Link to="/contracts" state={{ contractId: data.contracts.find((c) => c.title === row.contract)?.id, milestoneId: row.milestoneId }}>
+              <Link to="/contracts" state={{ contractId: data.contracts.find((c) => c.title === row.contract)?.id, milestoneId: row.milestoneId ?? undefined }}>
                 Open contract <ArrowRight strokeWidth={1.5} aria-hidden />
               </Link>
             </Button>
-            <Button className={cn(CTA, PRESS, 'rounded-lg')} onClick={() => window.print()}>
+            )}
+            <Button className={cn(CTA, PRESS, 'ml-auto rounded-lg')} onClick={() => window.print()}>
               <Printer aria-hidden /> Print or save PDF
             </Button>
           </div>

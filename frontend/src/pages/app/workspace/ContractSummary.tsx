@@ -3,6 +3,7 @@
  * segmented arc with its linked list and one status sentence; Activity graph is the prism chart fed with this
  * contract's milestones and ledger movements only. The arbitrator cannot read the ledger, so they get no graph.
  */
+import { isEscrowRow } from '../overview/model'
 import { useMemo, useState } from 'react'
 import { cn } from 'cn'
 import type { ContractDetail, SessionUser } from '@/lib/api'
@@ -25,7 +26,7 @@ export function ContractSummary({ contract, user }: { contract: ContractDetail; 
   const [view, setView] = useState<View>('breakdown')
   const ledger = data?.ledger ?? null
   const milestones = useMemo(() => liveMilestones(contract), [contract])
-  const transactions = useMemo(() => (ledger ?? []).filter((r) => r.contractId === contract.id), [ledger, contract.id])
+  const transactions = useMemo(() => (ledger ?? []).filter(isEscrowRow).filter((r) => r.contractId === contract.id), [ledger, contract.id])
   const line = contractLine(contract, user.role)
   const note = contractNote(contract, user)
   const showing: View = ledger ? view : 'breakdown'

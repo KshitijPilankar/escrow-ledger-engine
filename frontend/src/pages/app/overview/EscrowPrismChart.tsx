@@ -21,7 +21,7 @@ import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from 'cn'
-import { formatInrAxis, formatInrShort, type LedgerViewRow, type MilestoneDto, type UserRole } from '@/lib/api'
+import { formatInrAxis, formatInrShort, type EscrowTxType, type LedgerViewRow, type MilestoneDto, type UserRole } from '@/lib/api'
 import { EASE_OUT } from '@/lib/motion'
 import { plural } from './model'
 import { Rupees, Segmented } from './parts'
@@ -32,7 +32,7 @@ export type PrismMode = '7D' | '30D' | 'OVERALL'
 
 /** The fields the chart reads; full MilestoneResponse / LedgerViewRow objects fit as they are. */
 export type PrismMilestone = Pick<MilestoneDto, 'status' | 'amountPaise' | 'contractId'>
-export type PrismTransaction = Pick<LedgerViewRow, 'type' | 'amountPaise' | 'createdAt'>
+export type PrismTransaction = Pick<LedgerViewRow, 'amountPaise' | 'createdAt'> & { type: EscrowTxType }
 
 export interface EscrowPrismChartProps {
   /** "overall" counts across contracts (Overview); "contract" is one contract (contract page). */

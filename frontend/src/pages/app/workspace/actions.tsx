@@ -27,7 +27,7 @@ import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { GLIDE } from '@/lib/motion'
-import { load } from '../settings/model'
+import { cachedSettings } from '../settings/model'
 import { CTA } from '../shell-kit'
 import {
   api,
@@ -316,7 +316,7 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
   const { user } = useSession()
   // The default saved in Settings (days), read each time the dialog opens.
   const [preset] = useState(() => {
-    const days = user ? Number(load(user.id, user.fullName).reviewDays) : 3
+    const days = user ? Number(cachedSettings(user.id)?.reviewDays ?? 3) : 3
     return String((days > 0 ? days : 3) * 24)
   })
   const [hours, setHours] = useState(preset)

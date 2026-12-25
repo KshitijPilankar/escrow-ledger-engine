@@ -16,7 +16,7 @@ import { downloadLedgerCsv, legLabel, matches, type Entry } from './model'
 type Filter = 'ALL' | LedgerTxType
 
 const PAGE = 20
-const TYPES = ['FUND', 'RELEASE', 'REFUND'] as const
+const TYPES = ['FUND', 'RELEASE', 'REFUND', 'PAYOUT'] as const
 const HEAD = 'px-3 py-2.5 text-left text-xs font-medium text-muted-foreground first:pl-5 last:pr-5'
 const CELL = 'px-3 py-3.5 align-top first:pl-5 last:pr-5'
 const HOVER = 'transition-colors duration-150 ease-out hover:bg-slate-50/80 has-[:focus-visible]:bg-slate-900/[0.04] dark:hover:bg-white/[0.03] dark:has-[:focus-visible]:bg-white/[0.045]'

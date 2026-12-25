@@ -5,10 +5,12 @@ import java.time.Instant;
 public record WalletEntryRow(
         long transactionId,
         String transactionType,
-        long milestoneId,
+        Long milestoneId,
         String milestoneTitle,
         long amountPaise,
         Long actorId,
-        Instant createdAt
+        Instant createdAt,
+        String payoutReference,
+        String payoutDestination
 ) {
 }

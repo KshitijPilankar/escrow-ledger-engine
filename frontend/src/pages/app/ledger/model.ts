@@ -8,7 +8,7 @@ import { TX_LABEL } from '@/lib/domain'
 import { ledgerRows, STATUS, type TxRow } from '../payments/model'
 
 export interface Entry extends Omit<TxRow, 'from' | 'to'> {
-  contractId: number
+  contractId: number | null
   debitId: number
   creditId: number
   debit: string
@@ -18,6 +18,7 @@ export interface Entry extends Omit<TxRow, 'from' | 'to'> {
 
 export function accountName(a: Pick<AccountRow, 'type' | 'userId' | 'milestoneId'>, me: SessionUser): string {
   if (a.type === 'EXTERNAL') return 'Payment gateway'
+  if (a.type === 'SETTLEMENT') return 'Payout settlement'
   if (a.type === 'ESCROW') return `Escrow · ${nameBook.milestone(a.milestoneId ?? -1) || 'a milestone'}`
   if (a.userId === me.id) return 'Your wallet'
   return `${nameBook.person(a.userId)}’s wallet`
@@ -30,9 +31,11 @@ function legName(row: LedgerViewRow, side: 'debit' | 'credit', accounts: Map<num
   const known = accounts.get(id)
   if (known) return accountName(known, me)
   if (type === 'EXTERNAL') return 'Payment gateway'
+  if (type === 'SETTLEMENT') return 'Payout settlement'
   if (type === 'ESCROW') return `Escrow · ${row.milestoneTitle}`
-  const c = nameBook.contractRecord(row.contractId)
-  const ownerId = row.type === 'RELEASE' ? c?.freelancerId : c?.clientId
+  const c = nameBook.contractRecord(row.contractId ?? -1)
+  // Only the owner of a wallet can withdraw from it, so a payout's actor is the owner.
+  const ownerId = row.type === 'PAYOUT' ? (row.actorId ?? undefined) : row.type === 'RELEASE' ? c?.freelancerId : c?.clientId
   if (ownerId === me.id) return 'Your wallet'
   return ownerId !== undefined ? `${nameBook.person(ownerId)}’s wallet` : 'A member’s wallet'
 }
@@ -51,7 +54,7 @@ export function ledgerEntries(ledger: LedgerViewRow[], accounts: AccountRow[], c
     const r = raw.get(row.id)!
     return {
       ...row,
-      contract: contracts.find((c) => c.id === r.contractId)?.title ?? (nameBook.contract(r.contractId) || 'A contract'),
+      contract: r.type === 'PAYOUT' ? row.contract : (contracts.find((c) => c.id === r.contractId)?.title ?? (nameBook.contract(r.contractId ?? -1) || 'A contract')),
       contractId: r.contractId,
       debitId: r.debitAccountId,
       creditId: r.creditAccountId,

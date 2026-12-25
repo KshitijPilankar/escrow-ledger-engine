@@ -4,7 +4,7 @@
  */
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { formatCountdown, formatInrShort, formatRelative, type ContractDetail, type LedgerTxType, type MilestoneResponse, type MilestoneStatus, type SessionUser, type UserRole } from '@/lib/api'
+import { formatCountdown, formatInrShort, formatRelative, type ContractDetail, type EscrowTxType, type LedgerTxType, type MilestoneResponse, type MilestoneStatus, type SessionUser, type UserRole } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { attentionItems, type AttentionItem } from '../attention'
@@ -241,11 +241,19 @@ export interface Movement {
 /** What the log can be narrowed to; refunds show under "all". */
 export type MoveFilter = 'all' | 'locked' | 'released'
 
-const KIND_OF: Record<LedgerTxType, MoveKind> = { FUND: 'locked', RELEASE: 'released', REFUND: 'refunded' }
+const KIND_OF: Record<EscrowTxType, MoveKind> = { FUND: 'locked', RELEASE: 'released', REFUND: 'refunded' }
+
+/** Withdrawals are not escrow movements, so the escrow charts and logs leave them out. */
+export function isEscrowRow<T extends { type: LedgerTxType; milestoneId: number | null; contractId: number | null }>(
+  r: T,
+): r is T & { type: EscrowTxType; milestoneId: number; contractId: number } {
+  return r.type !== 'PAYOUT'
+}
 
 function ledgerMoves(data: WorkspaceData, role: UserRole): Movement[] {
   const contracts = new Map(data.contracts.map((c) => [c.id, c]))
-  return [...(data.ledger ?? [])]
+  return (data.ledger ?? [])
+    .filter(isEscrowRow)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.transactionId - a.transactionId)
     .map((r) => {
       const c = contracts.get(r.contractId)

@@ -18,6 +18,7 @@ import { DIVIDE, ErrorBanner, RULE, Rupees, Segmented, STROKE, SURFACE } from '.
 import { CTA, PRESS } from './workspace/press'
 import { amountText, downloadCsv, ledgerRows, stamp, STATUS, walletRows, type Source, type TxRow } from './payments/model'
 import { ReceiptDrawer } from './payments/ReceiptDrawer'
+import { WithdrawDialog } from './payments/WithdrawDialog'
 
 type Filter = 'ALL' | LedgerTxType
 
@@ -37,7 +38,7 @@ const SUBTITLE: Record<SessionUser['role'], string> = {
 
 /* ================================================================ figures */
 
-function Figures({ user, data }: { user: SessionUser; data: WorkspaceData }) {
+function Figures({ user, data, onWithdraw }: { user: SessionUser; data: WorkspaceData; onWithdraw?: () => void }) {
   const t = escrowTotals(data.contracts)
   const held = t.locked + t.disputed
   const wallets = (data.accounts ?? []).filter((a) => a.type === 'WALLET')
@@ -48,17 +49,22 @@ function Figures({ user, data }: { user: SessionUser; data: WorkspaceData }) {
     { label: 'Released', paise: t.released, note: user.role === 'FREELANCER' ? 'Paid out to you' : 'Paid out to freelancers' },
     admin
       ? { label: 'Member wallets', paise: wallets.reduce((s, a) => s + a.balancePaise, 0), note: plural(wallets.length, 'wallet') }
-      : { label: 'Wallet balance', paise: data.wallet?.balancePaise ?? 0, note: user.role === 'CLIENT' ? 'Refunds land here' : 'Payouts land here' },
+      : { label: 'Wallet balance', paise: data.wallet?.balancePaise ?? 0, note: user.role === 'CLIENT' ? 'Refunds land here' : 'Payouts land here', withdraw: onWithdraw },
   ]
   return (
     <section aria-label="Balances" className={SURFACE}>
       <dl className={cn('grid divide-y md:grid-cols-4 md:divide-x md:divide-y-0', DIVIDE)}>
         {figures.map((f) => (
-          <div key={f.label} className="min-w-0 px-5 py-4 sm:py-5">
+          <div key={f.label} className="relative min-w-0 px-5 py-4 sm:py-5">
             <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
             <dd className="mt-1.5">
               <Rupees text={formatInrShort(f.paise)} className="block text-[26px] leading-tight lg:text-[32px]" />
               <span className="mt-1 block text-xs text-muted-foreground">{f.note}</span>
+              {f.withdraw && (
+                <Button size="sm" className={cn(CTA, PRESS, 'absolute top-3 right-3 h-8 rounded-lg px-3')} disabled={f.paise <= 0} onClick={f.withdraw}>
+                  Withdraw
+                </Button>
+              )}
             </dd>
           </div>
         ))}
@@ -152,7 +158,7 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
 
   // Only statuses that have rows; a single status leaves nothing to filter. The control then stays in
   // place but invisible (sized from the ledger), so nothing around it moves between views.
-  const typesIn = (list: { type: LedgerTxType }[]) => (['FUND', 'RELEASE', 'REFUND'] as const).filter((t) => list.some((r) => r.type === t))
+  const typesIn = (list: { type: LedgerTxType }[]) => (['FUND', 'RELEASE', 'REFUND', 'PAYOUT'] as const).filter((t) => list.some((r) => r.type === t))
   const present = typesIn(rows)
   const filterable = present.length > 1
   const options = [{ id: 'ALL' as Filter, label: 'All' }, ...(filterable ? present : typesIn(data.ledger ?? [])).map((t) => ({ id: t as Filter, label: STATUS[t].word }))]
@@ -319,6 +325,8 @@ export default function PaymentsPage() {
   const [entries, setEntries] = useState<WalletEntryRow[] | null>(null)
   const [entriesError, setEntriesError] = useState(false)
   const holdsMoney = user.role !== 'ARBITRATOR'
+  const canWithdraw = user.role === 'CLIENT' || user.role === 'FREELANCER'
+  const [withdrawing, setWithdrawing] = useState(false)
 
   useEffect(() => {
     if (!holdsMoney || user.role === 'ADMIN') return
@@ -374,7 +382,8 @@ export default function PaymentsPage() {
       ) : (
         data && (
           <>
-            <Figures user={user} data={data} />
+            <Figures user={user} data={data} onWithdraw={canWithdraw ? () => setWithdrawing(true) : undefined} />
+            {withdrawing && <WithdrawDialog onClose={() => setWithdrawing(false)} onDone={() => void refresh()} />}
             <Ledger key={user.id} user={user} data={data} entries={entries} entriesError={entriesError} />
           </>
         )

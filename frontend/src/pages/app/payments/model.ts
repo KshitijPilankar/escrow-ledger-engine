@@ -11,7 +11,8 @@ export type Source = 'ledger' | 'wallet'
 export interface TxRow {
   id: string
   type: LedgerTxType
-  milestoneId: number
+  /** Null for a withdrawal, which belongs to no milestone. */
+  milestoneId: number | null
   milestone: string
   contract: string
   /** Signed for wallet entries (− left the wallet); unsigned for ledger rows. */
@@ -28,6 +29,7 @@ export const STATUS: Record<LedgerTxType, { word: string; tone: string }> = {
   FUND: { word: 'Locked', tone: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-400/12 dark:text-indigo-300' },
   RELEASE: { word: 'Released', tone: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-400/12 dark:text-emerald-300' },
   REFUND: { word: 'Refunded', tone: 'bg-rose-50 text-rose-700 dark:bg-rose-400/12 dark:text-rose-300' },
+  PAYOUT: { word: 'Withdrawn', tone: 'bg-amber-50 text-amber-800 dark:bg-amber-400/12 dark:text-amber-300' },
 }
 
 const stampDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -68,13 +70,13 @@ export function ledgerRows(ledger: LedgerViewRow[], contracts: ContractDetail[])
       type: r.type,
       milestoneId: r.milestoneId,
       milestone: r.milestoneTitle,
-      contract: contracts.find((c) => c.id === r.contractId)?.title ?? `Contract ${r.contractId}`,
+      contract: r.type === 'PAYOUT' ? (r.payoutDestination ?? 'Member wallet') : (contracts.find((c) => c.id === r.contractId)?.title ?? `Contract ${r.contractId}`),
       amountPaise: r.amountPaise,
       signed: false,
       from: ACCOUNT_TYPE_LABEL[r.debitAccountType],
       to: ACCOUNT_TYPE_LABEL[r.creditAccountType],
       createdAt: r.createdAt,
-      reference: referenceOf(index.get(r.milestoneId)),
+      reference: r.type === 'PAYOUT' ? r.payoutReference : referenceOf(index.get(r.milestoneId ?? -1)),
     }))
 }
 
@@ -85,13 +87,13 @@ export function walletRows(entries: WalletEntryRow[], contracts: ContractDetail[
     type: e.transactionType,
     milestoneId: e.milestoneId,
     milestone: e.milestoneTitle,
-    contract: index.get(e.milestoneId)?.contract.title ?? '',
+    contract: e.transactionType === 'PAYOUT' ? (e.payoutDestination ?? '') : (index.get(e.milestoneId ?? -1)?.contract.title ?? ''),
     amountPaise: e.amountPaise,
     signed: true,
     from: e.amountPaise < 0 ? 'Wallet' : 'Escrow',
-    to: e.amountPaise < 0 ? 'Escrow' : 'Wallet',
+    to: e.transactionType === 'PAYOUT' ? 'Payout' : e.amountPaise < 0 ? 'Escrow' : 'Wallet',
     createdAt: e.createdAt,
-    reference: referenceOf(index.get(e.milestoneId)),
+    reference: e.transactionType === 'PAYOUT' ? e.payoutReference : referenceOf(index.get(e.milestoneId ?? -1)),
   }))
 }
 

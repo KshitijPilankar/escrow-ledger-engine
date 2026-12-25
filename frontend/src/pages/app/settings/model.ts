@@ -1,8 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { api, type ServerSettings, type SettingsUpdate } from '@/lib/api'
 
 /*
- * Settings data. The server only knows the account's name, email and role, so everything else is kept
- * in this browser (localStorage, one record per user) until the backend grows fields for it.
+ * Settings data, stored by the server (/api/settings) and cached here so the sidebar name, the New
+ * contract dialog, receipts and the Settings page all read the same copy.
  */
 
 export interface Settings {
@@ -23,6 +24,10 @@ export interface Settings {
   account: string
   accountConfirm: string
   ifsc: string
+  /** Read only: the last four digits of the saved account, or '' when none is saved. */
+  accountLast4: string
+  /** Read only: false until the first save. */
+  persisted: boolean
   minPayout: string
   reviewDays: '3' | '5' | '7' | '14'
   notifyFunded: boolean
@@ -56,6 +61,8 @@ export function defaults(fullName: string): Settings {
     account: '',
     accountConfirm: '',
     ifsc: '',
+    accountLast4: '',
+    persisted: false,
     minPayout: '500',
     reviewDays: '3',
     notifyFunded: true,
@@ -68,62 +75,135 @@ export function defaults(fullName: string): Settings {
   }
 }
 
-const key = (userId: number) => `escrow.settings.${userId}`
-
 export const PHONE = /^[6-9]\d{9}$/
 
-/* The sidebar shows the saved name, so writes are announced: here for this tab, `storage` for the others. */
+const REVIEW_DAYS: Settings['reviewDays'][] = ['3', '5', '7', '14']
+
+function fromServer(s: ServerSettings, fullName: string): Settings {
+  if (!s.updatedAt) return defaults(fullName)
+  const days = String(s.defaultReviewWindowHours / 24) as Settings['reviewDays']
+  return {
+    fullName: s.displayName ?? fullName,
+    phone: s.phone ?? '',
+    company: s.company ?? '',
+    billingName: s.billingName ?? '',
+    pan: s.pan ?? '',
+    gstin: s.gstin ?? '',
+    street: s.billingAddress ?? '',
+    city: s.city ?? '',
+    state: s.state ?? '',
+    pin: s.pincode ?? '',
+    method: s.payoutMethod,
+    upi: s.upiId ?? '',
+    holder: s.bankAccountHolder ?? '',
+    bank: s.bankName ?? '',
+    account: '',
+    accountConfirm: '',
+    ifsc: s.bankIfsc ?? '',
+    accountLast4: s.bankAccountLast4 ?? '',
+    persisted: true,
+    minPayout: String(Math.round(s.payoutThresholdPaise / 100)),
+    reviewDays: REVIEW_DAYS.includes(days) ? days : '3',
+    notifyFunded: s.notifyFunded,
+    notifySubmitted: s.notifySubmitted,
+    notifyReleased: s.notifyReleased,
+    notifyDispute: s.notifyDispute,
+    channelInApp: s.notifyInApp,
+    channelEmail: s.notifyEmail,
+    channelWhatsapp: s.notifyWhatsapp,
+  }
+}
+
+function toServer(s: Settings): SettingsUpdate {
+  return {
+    displayName: s.fullName,
+    phone: s.phone,
+    company: s.company,
+    billingName: s.billingName,
+    pan: s.pan,
+    gstin: s.gstin,
+    billingAddress: s.street,
+    state: s.state,
+    city: s.city,
+    pincode: s.pin,
+    payoutMethod: s.method,
+    upiId: s.upi,
+    bankAccountHolder: s.holder,
+    bankName: s.bank,
+    bankAccountNumber: s.account || null,
+    bankIfsc: s.ifsc,
+    payoutThresholdPaise: Number(s.minPayout) * 100,
+    defaultReviewWindowHours: Number(s.reviewDays) * 24,
+    notifyInApp: s.channelInApp,
+    notifyEmail: s.channelEmail,
+    notifyWhatsapp: s.channelWhatsapp,
+    notifyFunded: s.notifyFunded,
+    notifySubmitted: s.notifySubmitted,
+    notifyReleased: s.notifyReleased,
+    notifyDispute: s.notifyDispute,
+  }
+}
+
+const cache = new Map<number, Settings>()
+const loading = new Map<number, Promise<Settings>>()
 const listeners = new Set<() => void>()
-const announce = () => listeners.forEach((l) => l())
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  window.addEventListener('storage', listener)
   return () => {
     listeners.delete(listener)
-    window.removeEventListener('storage', listener)
   }
+}
+
+function put(userId: number, value: Settings): Settings {
+  cache.set(userId, value)
+  listeners.forEach((l) => l())
+  return value
+}
+
+/** Reads the server's copy, replacing the cached one. Concurrent callers share one request. */
+export function fetchSettings(userId: number, fullName: string): Promise<Settings> {
+  let pending = loading.get(userId)
+  if (!pending) {
+    pending = api.settings
+      .get()
+      .then((s) => {
+        // Earlier versions kept settings, account number included, in this browser. Remove that copy.
+        try {
+          localStorage.removeItem(`escrow.settings.${userId}`)
+        } catch {
+          /* storage is blocked: there is no copy to remove */
+        }
+        return put(userId, fromServer(s, fullName))
+      })
+      .finally(() => loading.delete(userId))
+    loading.set(userId, pending)
+  }
+  return pending
+}
+
+export const saveSettings = async (userId: number, fullName: string, value: Settings) => put(userId, fromServer(await api.settings.update(toServer(value)), fullName))
+
+export const resetSettings = async (userId: number, fullName: string) => put(userId, fromServer(await api.settings.reset(), fullName))
+
+/** The cached copy, if the server has answered. */
+export const cachedSettings = (userId: number) => cache.get(userId)
+
+export function useSettings(userId: number | undefined, fullName = '') {
+  const settings = useSyncExternalStore(subscribe, () => (userId === undefined ? undefined : cache.get(userId)))
+  const [error, setError] = useState('')
+  const reload = useCallback(() => {
+    if (userId === undefined) return
+    setError('')
+    fetchSettings(userId, fullName).catch((err) => setError(err instanceof Error ? err.message : 'Could not load your settings.'))
+  }, [userId, fullName])
+  useEffect(reload, [reload])
+  return { settings, error, reload }
 }
 
 /** The name saved in Settings, or the account's name when none was. */
 export function useProfileName(userId: number, fullName: string): string {
-  return useSyncExternalStore(subscribe, () => load(userId, fullName).fullName.trim() || fullName)
-}
-
-/** Stored values over the defaults; anything of the wrong type (hand-edited or from an older shape) is dropped. */
-export function load(userId: number, fullName: string): Settings {
-  const out = defaults(fullName)
-  try {
-    const raw = JSON.parse(localStorage.getItem(key(userId)) ?? 'null') as Record<string, unknown> | null
-    if (raw) {
-      for (const k of Object.keys(out) as Field[]) {
-        if (typeof raw[k] === typeof out[k]) Object.assign(out, { [k]: raw[k] })
-      }
-    }
-  } catch {
-    /* blocked or corrupt storage: start from the defaults */
-  }
-  return out
-}
-
-/** False when the browser refuses storage, so the page can say the changes were not kept. */
-export function store(userId: number, value: Settings): boolean {
-  try {
-    localStorage.setItem(key(userId), JSON.stringify(value))
-    announce()
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function forget(userId: number) {
-  try {
-    localStorage.removeItem(key(userId))
-    announce()
-  } catch {
-    /* nothing was stored */
-  }
+  return useSettings(userId, fullName).settings?.fullName.trim() || fullName
 }
 
 export function validate(s: Settings): Errors {

@@ -23,8 +23,11 @@ export type MilestoneStatus =
   | 'CANCELLED'
 export type DisputeStatus = 'OPEN' | 'RESOLVED'
 export type DisputeResolution = 'RELEASE' | 'REFUND'
-export type LedgerTxType = 'FUND' | 'RELEASE' | 'REFUND'
-export type AccountType = 'EXTERNAL' | 'WALLET' | 'ESCROW'
+/** Movements in and out of escrow. */
+export type EscrowTxType = 'FUND' | 'RELEASE' | 'REFUND'
+/** A PAYOUT moves money from a wallet out of the platform; it belongs to no milestone. */
+export type LedgerTxType = EscrowTxType | 'PAYOUT'
+export type AccountType = 'EXTERNAL' | 'WALLET' | 'ESCROW' | 'SETTLEMENT'
 export type DevDeadline = 'REVIEW' | 'DUE'
 
 export interface UserSummary {
@@ -170,20 +173,80 @@ export interface WalletSummary {
 export interface WalletEntryRow {
   transactionId: number
   transactionType: LedgerTxType
-  milestoneId: number
+  milestoneId: number | null
   milestoneTitle: string
   /** Signed: negative = money left this wallet, positive = money arrived. */
   amountPaise: number
   actorId: number | null
   createdAt: Instant
+  payoutReference: string | null
+  payoutDestination: string | null
+}
+
+export type PayoutMethod = 'UPI' | 'BANK'
+
+export interface ServerSettings {
+  displayName: string | null
+  phone: string | null
+  company: string | null
+  billingName: string | null
+  pan: string | null
+  gstin: string | null
+  billingAddress: string | null
+  state: string | null
+  city: string | null
+  pincode: string | null
+  payoutMethod: PayoutMethod
+  upiId: string | null
+  bankAccountHolder: string | null
+  bankName: string | null
+  /** The full number never comes back. */
+  bankAccountLast4: string | null
+  hasBankAccount: boolean
+  bankIfsc: string | null
+  payoutThresholdPaise: number
+  defaultReviewWindowHours: number
+  notifyEmail: boolean
+  notifyInApp: boolean
+  notifyWhatsapp: boolean
+  notifyFunded: boolean
+  notifySubmitted: boolean
+  notifyReleased: boolean
+  notifyDispute: boolean
+  /** Null until the first save. */
+  updatedAt: Instant | null
+}
+
+export type SettingsUpdate = Omit<ServerSettings, 'bankAccountLast4' | 'hasBankAccount' | 'updatedAt'> & {
+  /** Null keeps the number already saved. */
+  bankAccountNumber: string | null
+}
+
+export interface Payout {
+  id: number
+  amountPaise: number
+  payoutMethod: PayoutMethod
+  destinationSummary: string
+  status: 'PROCESSING' | 'COMPLETED' | 'FAILED'
+  ledgerTransactionId: number | null
+  referenceCode: string
+  createdAt: Instant
+  completedAt: Instant | null
+}
+
+export interface PayoutWallet {
+  balancePaise: number
+  thresholdPaise: number
+  destination: { method: PayoutMethod; summary: string } | null
+  payouts: Payout[]
 }
 
 export interface LedgerViewRow {
   transactionId: number
   type: LedgerTxType
-  milestoneId: number
+  milestoneId: number | null
   milestoneTitle: string
-  contractId: number
+  contractId: number | null
   debitAccountId: number
   debitAccountType: AccountType
   creditAccountId: number
@@ -191,6 +254,9 @@ export interface LedgerViewRow {
   amountPaise: number
   actorId: number | null
   createdAt: Instant
+  payoutReference: string | null
+  /** Only on your own withdrawals. */
+  payoutDestination: string | null
 }
 
 export interface AuditViewRow {
@@ -624,6 +690,18 @@ export const api = {
       }),
     verify: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
       request<PaymentOutcome>('/api/payments/razorpay/verify', { method: 'POST', body: response, idempotent: false }),
+  },
+
+  settings: {
+    get: () => request<ServerSettings>('/api/settings'),
+    update: (body: SettingsUpdate) => request<ServerSettings>('/api/settings', { method: 'PUT', body, idempotent: false }),
+    reset: () => request<ServerSettings>('/api/settings', { method: 'DELETE', idempotent: false }),
+  },
+
+  payouts: {
+    wallet: () => request<PayoutWallet>('/api/payouts'),
+    withdraw: (amountPaise: number, key: string) =>
+      request<Payout>('/api/payouts/withdraw', { method: 'POST', body: { amountPaise }, idempotencyKey: key }),
   },
 
   wallet: {
