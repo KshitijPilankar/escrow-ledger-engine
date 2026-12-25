@@ -43,6 +43,7 @@ import { useTheme, useWorkspaceTheme } from '@/lib/theme'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { attentionItems, upcomingEvents } from './attention'
 import { RolePicker } from './RolePicker'
+import { useProfileName } from './settings/model'
 import { CTA, STROKE, TONE_DOT } from './shell-kit'
 import { ActionsProvider, useActions } from './workspace/actions'
 
@@ -417,7 +418,7 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
   }
 
   const nav = modulesFor(user.role).map((m) => ({ ...m, badge: m.to === '/contracts' ? badges.action : m.to === '/disputes' ? badges.disputes : 0 }))
-  const name = displayName(user.fullName)
+  const name = displayName(useProfileName(user.id, user.fullName))
 
   return (
     <div className="flex h-full w-full flex-col">

@@ -27,6 +27,7 @@ import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { GLIDE } from '@/lib/motion'
+import { load } from '../settings/model'
 import { CTA } from '../shell-kit'
 import {
   api,
@@ -288,7 +289,13 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
   const { refresh } = useWorkspace()
   const [title, setTitle] = useState('')
   const [email, setEmail] = useState('')
-  const [hours, setHours] = useState('72')
+  const { user } = useSession()
+  // The default saved in Settings (days), read each time the dialog opens.
+  const [preset] = useState(() => {
+    const days = user ? Number(load(user.id, user.fullName).reviewDays) : 3
+    return String((days > 0 ? days : 3) * 24)
+  })
+  const [hours, setHours] = useState(preset)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -330,7 +337,7 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="space-y-1.5">
           <Label id="cc-hours-label">Review window</Label>
-          <ReviewWindowControl value={hours} onChange={setHours} />
+          <ReviewWindowControl value={hours} preset={preset} onChange={setHours} />
           <p className="text-xs text-muted-foreground">How long you get to review each delivery before it releases on its own.</p>
         </div>
       </div>
@@ -350,20 +357,22 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
 const REVIEW_HOURS = ['24', '48', '72', '120'] as const
 
 /** Segmented control for the review window: one hairline track, a highlight that glides to the pick, arrow keys move it. */
-function ReviewWindowControl({ value, onChange }: { value: string; onChange: (h: string) => void }) {
+function ReviewWindowControl({ value, preset, onChange }: { value: string; preset: string; onChange: (h: string) => void }) {
+  // A saved default of 7 or 14 days gets its own segment.
+  const options = [...new Set<string>([...REVIEW_HOURS, preset])].sort((a, b) => Number(a) - Number(b))
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   function onKeyDown(e: React.KeyboardEvent, i: number) {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const next = (i + step + REVIEW_HOURS.length) % REVIEW_HOURS.length
-    onChange(REVIEW_HOURS[next])
+    const next = (i + step + options.length) % options.length
+    onChange(options[next])
     refs.current[next]?.focus()
   }
   return (
     <LayoutGroup id="cc-hours">
-      <div className="grid grid-cols-4 gap-0.5 rounded-lg border bg-muted/60 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.02]" role="radiogroup" aria-labelledby="cc-hours-label">
-        {REVIEW_HOURS.map((h, i) => {
+      <div className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-lg border bg-muted/60 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.02]" role="radiogroup" aria-labelledby="cc-hours-label">
+        {options.map((h, i) => {
           const on = value === h
           return (
             <button

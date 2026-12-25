@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 /*
  * Settings data. The server only knows the account's name, email and role, so everything else is kept
  * in this browser (localStorage, one record per user) until the backend grows fields for it.
@@ -7,7 +9,6 @@ export interface Settings {
   fullName: string
   phone: string
   company: string
-  location: string
   billingName: string
   pan: string
   gstin: string
@@ -24,7 +25,6 @@ export interface Settings {
   ifsc: string
   minPayout: string
   reviewDays: '3' | '5' | '7' | '14'
-  confirmRelease: boolean
   notifyFunded: boolean
   notifySubmitted: boolean
   notifyReleased: boolean
@@ -42,7 +42,6 @@ export function defaults(fullName: string): Settings {
     fullName,
     phone: '',
     company: '',
-    location: '',
     billingName: fullName,
     pan: '',
     gstin: '',
@@ -59,7 +58,6 @@ export function defaults(fullName: string): Settings {
     ifsc: '',
     minPayout: '500',
     reviewDays: '3',
-    confirmRelease: true,
     notifyFunded: true,
     notifySubmitted: true,
     notifyReleased: true,
@@ -71,6 +69,26 @@ export function defaults(fullName: string): Settings {
 }
 
 const key = (userId: number) => `escrow.settings.${userId}`
+
+export const PHONE = /^[6-9]\d{9}$/
+
+/* The sidebar shows the saved name, so writes are announced: here for this tab, `storage` for the others. */
+const listeners = new Set<() => void>()
+const announce = () => listeners.forEach((l) => l())
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  window.addEventListener('storage', listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', listener)
+  }
+}
+
+/** The name saved in Settings, or the account's name when none was. */
+export function useProfileName(userId: number, fullName: string): string {
+  return useSyncExternalStore(subscribe, () => load(userId, fullName).fullName.trim() || fullName)
+}
 
 /** Stored values over the defaults; anything of the wrong type (hand-edited or from an older shape) is dropped. */
 export function load(userId: number, fullName: string): Settings {
@@ -92,6 +110,7 @@ export function load(userId: number, fullName: string): Settings {
 export function store(userId: number, value: Settings): boolean {
   try {
     localStorage.setItem(key(userId), JSON.stringify(value))
+    announce()
     return true
   } catch {
     return false
@@ -101,6 +120,7 @@ export function store(userId: number, value: Settings): boolean {
 export function forget(userId: number) {
   try {
     localStorage.removeItem(key(userId))
+    announce()
   } catch {
     /* nothing was stored */
   }
@@ -109,7 +129,8 @@ export function forget(userId: number) {
 export function validate(s: Settings): Errors {
   const e: Errors = {}
   if (!s.fullName.trim()) e.fullName = 'Enter your name.'
-  if (s.phone && !/^[6-9]\d{9}$/.test(s.phone)) e.phone = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.'
+  if (s.phone && !PHONE.test(s.phone)) e.phone = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.'
+  if (!s.billingName.trim()) e.billingName = 'Enter your legal billing name.'
   if (s.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(s.pan)) e.pan = 'PAN is 5 letters, 4 digits, 1 letter, like ABCDE1234F.'
   if (s.gstin) {
     if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(s.gstin)) e.gstin = 'GSTIN is 15 characters, like 27ABCDE1234F1Z5.'
@@ -138,6 +159,7 @@ export type TabKey = (typeof TABS)[number]['key']
 export const FIELD_TAB: [Field, TabKey][] = [
   ['fullName', 'profile'],
   ['phone', 'profile'],
+  ['billingName', 'profile'],
   ['pan', 'profile'],
   ['gstin', 'profile'],
   ['pin', 'profile'],

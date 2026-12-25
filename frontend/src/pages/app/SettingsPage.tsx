@@ -3,6 +3,7 @@
  * save bar for every edited field. Theme and sign out act at once; the rest is a draft until saved.
  */
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BadgeCheck, Eye, EyeOff, Loader2, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
@@ -10,16 +11,16 @@ import { cn } from 'cn'
 import { FilterTabs } from '@/components/filter-tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api, formatInrShort, roleLabel, type SessionUser } from '@/lib/api'
 import { useDevMode } from '@/lib/dev'
+import { displayName, initials } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { useTheme, type ThemePreference } from '@/lib/theme'
 import { DemoToolsDialog } from './DemoTools'
-import { DIVIDE, RULE, Segmented, SURFACE } from './overview/parts'
+import { DIVIDE, RULE, SURFACE } from './overview/parts'
 import { CTA, STROKE } from './shell-kit'
-import { defaults, FIELD_TAB, forget, load, STATES, store, TABS, validate, type Field as Key, type Settings, type TabKey } from './settings/model'
-import { CONTROL, Field, Grid, HINT, Section, TextField, ToggleRow } from './settings/parts'
+import { defaults, FIELD_TAB, forget, load, PHONE, STATES, store, TABS, validate, type Field as Key, type Settings, type TabKey } from './settings/model'
+import { Badge, Combobox, CONTROL, Field, Grid, HINT, Section, Segmented, TextField, ToggleRow } from './settings/parts'
 
 /* Unsaved edits outlive a trip to another page (not a reload, which the browser warns about). */
 const drafts = new Map<number, Settings>()
@@ -83,7 +84,7 @@ export default function SettingsPage() {
 
   const set = <K extends Key>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   /** Everything a text input needs, for the plain string fields. */
-  const bind = (k: Exclude<Key, 'method' | 'reviewDays' | `notify${string}` | `channel${string}` | 'confirmRelease'>, clean: (v: string) => string = (v) => v) => ({
+  const bind = (k: Exclude<Key, 'method' | 'reviewDays' | `notify${string}` | `channel${string}`>, clean: (v: string) => string = (v) => v) => ({
     id: `s-${k}`,
     value: draft[k],
     error: shown(k),
@@ -122,7 +123,8 @@ export default function SettingsPage() {
       setTab(where)
       return
     }
-    const next: Settings = { ...draft, fullName: draft.fullName.trim(), billingName: draft.billingName.trim(), upi: draft.upi.trim() }
+    // WhatsApp can't stay on without a number to send to.
+    const next: Settings = { ...draft, fullName: draft.fullName.trim(), billingName: draft.billingName.trim(), upi: draft.upi.trim(), channelWhatsapp: !!draft.phone && draft.channelWhatsapp }
     if (!store(user.id, next)) {
       toast.error('This browser is blocking storage, so the changes weren’t saved.', { duration: 6000 })
       return
@@ -131,7 +133,7 @@ export default function SettingsPage() {
     setDraft(next)
     setTouched({})
     setAttempted(false)
-    toast.success('Settings saved')
+    toast.success('Settings saved', { id: 'settings-saved' })
   }
 
   function discard() {
@@ -147,8 +149,15 @@ export default function SettingsPage() {
     setDraft(fresh)
     setTouched({})
     setAttempted(false)
-    toast.success('Saved details removed from this device')
+    toast.success('Saved details removed from this device', { id: 'settings-cleared' })
   }
+
+  const whatsappReady = PHONE.test(saved.phone)
+  const addNumber = () => {
+    focusNext.current = 'phone'
+    setTab('profile')
+  }
+  const primary = <Badge>Primary</Badge>
 
   return (
     <div data-page="settings" className="space-y-6">
@@ -159,7 +168,7 @@ export default function SettingsPage() {
 
       <FilterTabs id="settings" label="Settings sections" tabs={TABS} value={tab} onChange={setTab} />
 
-      <form noValidate onSubmit={save} className="space-y-4">
+      <form id="settings-form" noValidate onSubmit={save} className={cn('space-y-4', dirty && 'pb-20')}>
         <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`} className={SURFACE}>
           {tab === 'profile' && (
             <>
@@ -167,7 +176,12 @@ export default function SettingsPage() {
                 id="identity-title"
                 title="Identity & contact"
                 description={
-                  <span className={cn('mt-1 inline-flex rounded-md border px-2 py-0.5 text-xs font-medium text-foreground', RULE)}>{roleLabel(user.role)}</span>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-full border bg-muted text-xs font-semibold text-foreground dark:bg-white/[0.06]', RULE)}>
+                      {initials(displayName(saved.fullName))}
+                    </span>
+                    <Badge>{roleLabel(user.role)}</Badge>
+                  </div>
                 }
               >
                 <Grid>
@@ -176,14 +190,14 @@ export default function SettingsPage() {
                     id="s-email"
                     label="Email address"
                     hint={
-                      <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                      <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
                         <BadgeCheck className="size-3.5" strokeWidth={STROKE} aria-hidden /> Your sign-in email. It can’t be changed here.
                       </span>
                     }
                   >
                     {(a11y) => <Input {...a11y} readOnly value={user.email} className={cn(CONTROL, 'text-muted-foreground')} />}
                   </Field>
-                  <Field id="s-phone" label="Mobile number" optional error={shown('phone')}>
+                  <Field id="s-phone" label="Mobile number" error={shown('phone')}>
                     {(a11y) => (
                       <div className="relative">
                         <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-base text-muted-foreground tabular md:text-sm">+91</span>
@@ -201,35 +215,21 @@ export default function SettingsPage() {
                       </div>
                     )}
                   </Field>
-                  <TextField {...bind('company')} label="Company or studio" optional autoComplete="organization" maxLength={80} />
-                  <TextField {...bind('location')} label="City and state" optional placeholder="Mumbai, Maharashtra" maxLength={80} />
+                  <TextField {...bind('company')} label="Company or studio" autoComplete="organization" maxLength={80} />
                 </Grid>
               </Section>
 
               <Section id="tax-title" title="Tax & billing" description="The details you want on invoices.">
                 <Grid>
                   <TextField {...bind('billingName')} label="Legal billing name" className="sm:col-span-2" maxLength={120} hint="As registered with the tax department." />
-                  <TextField {...bind('pan', (v) => code(v, 10))} label="PAN" optional placeholder="ABCDE1234F" autoComplete="off" spellCheck={false} inputClassName="font-mono tabular" />
-                  <TextField {...bind('gstin', (v) => code(v, 15))} label="GSTIN" optional placeholder="27ABCDE1234F1Z5" autoComplete="off" spellCheck={false} inputClassName="font-mono tabular" hint="Needed only for GST invoices." />
-                  <TextField {...bind('street')} label="Street address" optional className="sm:col-span-2" autoComplete="street-address" maxLength={160} />
-                  <TextField {...bind('city')} label="City" optional autoComplete="address-level2" maxLength={60} />
-                  <Field id="s-state" label="State or union territory" optional>
-                    {(a11y) => (
-                      <Select value={draft.state} onValueChange={(v) => set('state', v)}>
-                        <SelectTrigger {...a11y} className={cn(CONTROL, 'w-full data-[size=default]:h-10')}>
-                          <SelectValue placeholder="Choose a state" />
-                        </SelectTrigger>
-                        <SelectContent position="popper" className="max-h-72">
-                          {STATES.map((s) => (
-                            <SelectItem key={s} value={s}>
-                              {s}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
+                  <TextField {...bind('pan', (v) => code(v, 10))} label="PAN" placeholder="ABCDE1234F" autoComplete="off" spellCheck={false} inputClassName="font-mono tabular" />
+                  <TextField {...bind('gstin', (v) => code(v, 15))} label="GSTIN" placeholder="27ABCDE1234F1Z5" autoComplete="off" spellCheck={false} inputClassName="font-mono tabular" hint="Needed only for GST invoices." />
+                  <TextField {...bind('street')} label="Street address" className="sm:col-span-2" autoComplete="street-address" maxLength={160} />
+                  <TextField {...bind('city')} label="City" autoComplete="address-level2" maxLength={60} />
+                  <Field id="s-state" label="State or union territory">
+                    {(a11y) => <Combobox a11y={a11y} value={draft.state} options={STATES} placeholder="Choose a state" search="Search states" onChange={(v) => set('state', v)} />}
                   </Field>
-                  <TextField {...bind('pin', (v) => digits(v, 6))} label="PIN code" optional inputMode="numeric" autoComplete="postal-code" placeholder="400001" inputClassName="tabular" />
+                  <TextField {...bind('pin', (v) => digits(v, 6))} label="PIN code" inputMode="numeric" autoComplete="postal-code" placeholder="400001" inputClassName="tabular" />
                 </Grid>
               </Section>
             </>
@@ -249,11 +249,11 @@ export default function SettingsPage() {
                 />
               </Section>
 
-              <Section id="upi-title" title="UPI" description={draft.method === 'UPI' ? 'Primary method' : 'Backup method'}>
+              <Section id="upi-title" title="UPI" badge={draft.method === 'UPI' && primary} description={draft.method === 'UPI' ? undefined : 'Backup method'}>
                 <TextField
                   {...bind('upi', (v) => v.replace(/\s/g, '').slice(0, 100))}
                   label="UPI ID"
-                  optional
+                 
                   className="max-w-sm"
                   placeholder="aarav@okaxis"
                   autoComplete="off"
@@ -262,37 +262,44 @@ export default function SettingsPage() {
                 />
               </Section>
 
-              <Section id="bank-title" title="Bank account" description={draft.method === 'BANK' ? 'Primary method' : 'Backup method'}>
+              <Section id="bank-title" title="Bank account" badge={draft.method === 'BANK' && primary} description={draft.method === 'BANK' ? undefined : 'Backup method'}>
                 <Grid>
-                  <TextField {...bind('holder')} label="Account holder name" optional autoComplete="off" maxLength={120} />
-                  <TextField {...bind('bank')} label="Bank name" optional autoComplete="off" placeholder="HDFC Bank" maxLength={80} />
-                  <Field id="s-account" label="Account number" optional error={shown('account')}>
-                    {(a11y) => (
-                      <div className="relative">
-                        <Input
-                          {...a11y}
-                          type={showAccount ? 'text' : 'password'}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          value={draft.account}
-                          onChange={(e) => set('account', digits(e.target.value, 18))}
-                          onBlur={() => setTouched((t) => ({ ...t, account: true }))}
-                          className={cn(CONTROL, 'pr-11 tabular')}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowAccount((v) => !v)}
-                          aria-label={showAccount ? 'Hide account number' : 'Show account number'}
-                          aria-pressed={showAccount}
-                          className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-lg text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                        >
-                          {showAccount ? <EyeOff className="size-4" strokeWidth={STROKE} aria-hidden /> : <Eye className="size-4" strokeWidth={STROKE} aria-hidden />}
-                        </button>
-                      </div>
-                    )}
-                  </Field>
-                  <TextField {...bind('accountConfirm', (v) => digits(v, 18))} label="Confirm account number" optional type={showAccount ? 'text' : 'password'} inputMode="numeric" autoComplete="off" inputClassName="tabular" />
-                  <TextField {...bind('ifsc', (v) => code(v, 11))} label="IFSC code" optional placeholder="HDFC0001234" autoComplete="off" spellCheck={false} inputClassName="font-mono tabular" />
+                  <TextField {...bind('holder')} label="Account holder name" autoComplete="off" maxLength={120} />
+                  <TextField {...bind('bank')} label="Bank name" autoComplete="off" placeholder="HDFC Bank" maxLength={80} />
+                  {(
+                    [
+                      ['account', 'Account number'],
+                      ['accountConfirm', 'Confirm account number'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <Field key={k} id={`s-${k}`} label={label} error={shown(k)}>
+                      {(a11y) => (
+                        <div className="relative">
+                          <Input
+                            {...a11y}
+                            type={showAccount ? 'text' : 'password'}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            placeholder="50100012345678"
+                            value={draft[k]}
+                            onChange={(e) => set(k, digits(e.target.value, 18))}
+                            onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
+                            className={cn(CONTROL, 'pr-11 tabular')}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowAccount((v) => !v)}
+                            aria-label={`${showAccount ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+                            aria-pressed={showAccount}
+                            className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-lg text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                          >
+                            {showAccount ? <EyeOff className="size-4" strokeWidth={STROKE} aria-hidden /> : <Eye className="size-4" strokeWidth={STROKE} aria-hidden />}
+                          </button>
+                        </div>
+                      )}
+                    </Field>
+                  ))}
+                  <TextField {...bind('ifsc', (v) => code(v, 11))} label="IFSC code" placeholder="HDFC0001234" autoComplete="off" spellCheck={false} inputClassName="font-mono tabular" />
                 </Grid>
               </Section>
 
@@ -302,11 +309,7 @@ export default function SettingsPage() {
                   label="Minimum auto-payout"
                   className="max-w-sm"
                   error={shown('minPayout')}
-                  hint={
-                    errors.minPayout
-                      ? undefined
-                      : `Hold balances under ${formatInrShort(Number(draft.minPayout) * 100)} in the wallet. Automatic payouts aren’t switched on yet.`
-                  }
+                  hint="Minimum wallet balance before automatic payouts trigger."
                 >
                   {(a11y) => (
                     <div className="relative">
@@ -341,21 +344,16 @@ export default function SettingsPage() {
                   onChange={(v) => set('reviewDays', v)}
                 />
                 <p className={cn(HINT, 'mt-3')}>
-                  If there’s no response within the window, the milestone releases to the freelancer automatically. Each contract keeps the window chosen when it was created; this default isn’t applied to new contracts yet.
+                  Default review window for new contracts. Existing contracts keep their original window. If there’s no response in time, the milestone releases to the freelancer automatically.
                 </p>
               </Section>
               <Section id="format-title" title="Currency & numbers" description="Fixed for every account.">
                 <p className="text-sm font-medium">INR · ₹ Lakhs/Crores · Whole rupees</p>
                 <p className={cn(HINT, 'mt-1 tabular')}>For example, {formatInrShort(1_250_00)} and {formatInrShort(1_05_000_00)}.</p>
               </Section>
-              <Section id="release-title" title="Releasing funds">
-                <ToggleRow
-                  id="s-confirmRelease"
-                  title="Ask me to confirm before releasing"
-                  description="A last check before money leaves escrow. Releases currently always ask."
-                  checked={draft.confirmRelease}
-                  onChange={(v) => set('confirmRelease', v)}
-                />
+              <Section id="release-title" title="Releasing funds" description="Fixed for every account.">
+                <p className="text-sm font-medium">Always ask before releasing funds · Enabled</p>
+                <p className={cn(HINT, 'mt-1')}>A last check before money leaves escrow.</p>
               </Section>
             </>
           )}
@@ -370,15 +368,24 @@ export default function SettingsPage() {
                   <ToggleRow id="s-notifyDispute" title="Dispute opened or updated" description="A case needs attention or has been decided." checked={draft.notifyDispute} onChange={(v) => set('notifyDispute', v)} />
                 </div>
               </Section>
-              <Section id="channel-title" title="Delivery channels" description="Only in-app alerts are sent today. Email and WhatsApp choices are saved for later.">
+              <Section id="channel-title" title="Delivery channels" description="Choose where escrow updates are delivered.">
                 <div className={cn('divide-y', DIVIDE)}>
                   <ToggleRow id="s-channelInApp" title="In-app" description="The bell in the top bar." checked={draft.channelInApp} onChange={(v) => set('channelInApp', v)} />
                   <ToggleRow id="s-channelEmail" title="Email" description={user.email} checked={draft.channelEmail} onChange={(v) => set('channelEmail', v)} />
                   <ToggleRow
                     id="s-channelWhatsapp"
                     title="WhatsApp"
-                    description={saved.phone ? `+91 ${spacedPhone(saved.phone)}` : 'Add a mobile number under Profile & Tax.'}
-                    checked={draft.channelWhatsapp}
+                    description={
+                      whatsappReady ? (
+                        <span className="tabular">+91 {spacedPhone(saved.phone)}</span>
+                      ) : (
+                        <button type="button" onClick={addNumber} className="rounded-sm text-left font-medium text-indigo-700 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 dark:text-indigo-300">
+                          Add a mobile number under Profile &amp; Tax →
+                        </button>
+                      )
+                    }
+                    checked={whatsappReady && draft.channelWhatsapp}
+                    disabled={!whatsappReady}
                     onChange={(v) => set('channelWhatsapp', v)}
                   />
                 </div>
@@ -389,24 +396,25 @@ export default function SettingsPage() {
           {tab === 'workspace' && <Workspace user={user} onClear={clearSaved} />}
         </div>
 
-        {dirty ? (
-          <div className={cn(SURFACE, 'sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 shadow-lg dark:bg-[#16161d]')}>
-            <p role="status" className="flex items-center gap-2 text-sm">
-              <span className={cn('size-1.5 shrink-0 rounded-full', attempted && invalid.length ? 'bg-rose-500' : 'bg-amber-500')} aria-hidden />
-              {attempted && invalid.length ? `Fix ${invalid.length === 1 ? '1 field' : `${invalid.length} fields`} to save` : 'Unsaved changes'}
-            </p>
-            <div className="ml-auto flex gap-2">
-              <Button type="button" variant="outline" className="h-9 rounded-lg" onClick={discard}>
-                Discard
-              </Button>
-              <Button type="submit" className={CTA}>
-                Save changes
-              </Button>
-            </div>
-          </div>
-        ) : (
-          tab !== 'workspace' && <p className={HINT}>Saved in this browser only. Payments and contracts don’t read these details yet.</p>
-        )}
+        {/* Portalled so `fixed` is measured from the window; centred, it stays clear of the bottom-right toasts. */}
+        {dirty &&
+          createPortal(
+            <div data-savebar className={cn(SURFACE, 'fixed bottom-5 left-1/2 z-40 flex w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center justify-between gap-3 px-4 py-3 shadow-md dark:border-white/[0.14] dark:bg-[#16161d]')}>
+              <p role="status" className="flex items-center gap-2 text-sm">
+                <span className={cn('size-1.5 shrink-0 rounded-full', attempted && invalid.length ? 'bg-rose-500' : 'bg-amber-500')} aria-hidden />
+                {attempted && invalid.length ? `Fix ${invalid.length === 1 ? '1 field' : `${invalid.length} fields`} to save` : 'Unsaved changes'}
+              </p>
+              <div className="ml-auto flex gap-2">
+                <Button type="button" variant="outline" className="h-9 rounded-lg" onClick={discard}>
+                  Discard
+                </Button>
+                <Button type="submit" form="settings-form" className={CTA}>
+                  Save changes
+                </Button>
+              </div>
+            </div>,
+            document.body,
+          )}
       </form>
     </div>
   )
@@ -431,7 +439,7 @@ function Workspace({ user, onClear }: { user: SessionUser; onClear: () => void }
     setSigningOut(true)
     try {
       await api.auth.logout()
-      toast.success('Signed out')
+      toast.success('Signed out', { id: 'signed-out' })
       navigate('/login', { replace: true })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not sign out. Try again.', { duration: 6000 })
@@ -442,39 +450,37 @@ function Workspace({ user, onClear }: { user: SessionUser; onClear: () => void }
 
   return (
     <>
-      <Section id="theme-title" title="Appearance" description="Applies at once, on this device.">
-        <div className="max-w-md [&_button]:px-1 [&_button]:whitespace-nowrap [&>div]:grid [&>div]:w-full">
-          <Segmented label="Theme" options={THEMES} value={preference} onChange={setTheme} />
-        </div>
-        <p className={cn(HINT, 'mt-3')}>System follows your device’s light or dark setting. The top-bar button switches between light and dark.</p>
+      <Section tight id="theme-title" title="Appearance" description="Applies at once, on this device.">
+        <Segmented label="Theme" options={THEMES} value={preference} onChange={setTheme} className="grid w-full max-w-md [&>button]:px-1" />
+        <p className={cn(HINT, 'mt-2')}>System matches your device theme automatically.</p>
       </Section>
 
-      <Section id="session-title" title="Session" description="Signing out ends this session in every tab.">
+      <Section tight id="session-title" title="Session" description="Signing out ends this session in every tab.">
         <dl className={cn('divide-y border-y text-sm', DIVIDE, RULE)}>
-          <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3">
+          <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2.5">
             <dt className="text-muted-foreground">Browser</dt>
             <dd className="font-medium">{browserName()}</dd>
           </div>
-          <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3">
+          <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2.5">
             <dt className="text-muted-foreground">Signed in as</dt>
             <dd className="min-w-0 font-medium break-all">{user.email}</dd>
           </div>
         </dl>
-        <Button type="button" variant="outline" className="mt-4 h-9 rounded-lg" onClick={() => void signOut()} disabled={signingOut}>
+        <Button type="button" variant="outline" className="mt-3 h-9 rounded-lg" onClick={() => void signOut()} disabled={signingOut}>
           {signingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut strokeWidth={STROKE} aria-hidden />} Sign out
         </Button>
       </Section>
 
       {dev && (
-        <Section id="demo-title" title="Demo environment" description="Presenter controls for this demo server.">
-          <Button type="button" variant="outline" className="h-9 rounded-lg" onClick={() => setToolsOpen(true)}>
+        <Section tight id="demo-title" title="Demo environment" description="Presenter controls for this demo server.">
+          <Button type="button" variant="ghost" size="sm" className="-ml-2 h-8 rounded-lg text-muted-foreground" onClick={() => setToolsOpen(true)}>
             Open demo tools
           </Button>
           <DemoToolsDialog user={user} open={toolsOpen} onOpenChange={setToolsOpen} />
         </Section>
       )}
 
-      <Section id="danger-title" title="Danger zone" description="Removes the profile, tax, bank and preference details saved in this browser. Your account and contracts are not touched.">
+      <Section tight id="danger-title" title="Danger zone" description="Removes the profile, tax, bank and preference details saved in this browser. Your account and contracts are not touched.">
         <ConfirmButton label="Clear saved details" confirm="Click again to clear" onConfirm={onClear} />
       </Section>
     </>

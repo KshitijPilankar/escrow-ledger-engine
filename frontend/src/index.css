@@ -453,6 +453,15 @@
     color: var(--warning);
 }
 
+/* Settings: below this width the centred save bar reaches the toast corner, so toasts sit above it. */
+@media (max-width: 1207px) {
+    html:has([data-savebar]) [data-sonner-toaster] { bottom: 96px !important; }
+}
+/* On phones the bar wraps to two rows. */
+@media (max-width: 600px) {
+    html:has([data-savebar]) [data-sonner-toaster] { bottom: 128px !important; }
+}
+
 /* Payments: the scrollbar's lane is always reserved, so switching to a short view never shifts the page
    sideways. The scroll lock must then not add its own compensating margin. */
 html:has([data-page="payments"]) { scrollbar-gutter: stable; }
