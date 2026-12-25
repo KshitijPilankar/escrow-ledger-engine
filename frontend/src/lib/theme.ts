@@ -8,22 +8,32 @@ import { useLayoutEffect, useSyncExternalStore } from 'react'
  * script in index.html sets the same state before React loads, so the first paint is already right.
  */
 export type Theme = 'dark' | 'light'
+/** What was chosen in Settings: a theme, or "follow the device". */
+export type ThemePreference = Theme | 'system'
 
 const KEY = 'escrow.theme'
 const listeners = new Set<() => void>()
-let preference: Theme = readStored()
+const deviceLight = typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: light)')
+let preference: ThemePreference = readStored()
 let workspaceMounts = 0
 
-function readStored(): Theme {
+function readStored(): ThemePreference {
   try {
-    return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'
+    const stored = localStorage.getItem(KEY)
+    return stored === 'light' || stored === 'system' ? stored : 'dark'
   } catch {
     return 'dark'
   }
 }
 
+/** The preference as an actual theme. */
+function resolved(): Theme {
+  if (preference !== 'system') return preference
+  return deviceLight?.matches ? 'light' : 'dark'
+}
+
 function applied(): Theme {
-  return workspaceMounts > 0 && preference === 'dark' ? 'dark' : 'light'
+  return workspaceMounts > 0 && resolved() === 'dark' ? 'dark' : 'light'
 }
 
 function apply() {
@@ -31,7 +41,7 @@ function apply() {
   root.classList.toggle('dark', applied() === 'dark')
   if (workspaceMounts > 0) root.dataset.surface = 'workspace'
   else delete root.dataset.surface
-  root.style.colorScheme = workspaceMounts > 0 ? preference : ''
+  root.style.colorScheme = workspaceMounts > 0 ? resolved() : ''
 }
 
 function emit() {
@@ -50,9 +60,14 @@ if (typeof window !== 'undefined') {
     apply()
     emit()
   })
+  deviceLight?.addEventListener('change', () => {
+    if (preference !== 'system') return
+    apply()
+    emit()
+  })
 }
 
-export function setTheme(next: Theme) {
+export function setTheme(next: ThemePreference) {
   preference = next
   try {
     localStorage.setItem(KEY, next)
@@ -63,10 +78,11 @@ export function setTheme(next: Theme) {
   emit()
 }
 
-/** The saved preference and setters. */
+/** The theme in use, the saved preference and setters. */
 export function useTheme() {
-  const theme = useSyncExternalStore(subscribe, () => preference)
-  return { theme, setTheme, toggle: () => setTheme(preference === 'dark' ? 'light' : 'dark') }
+  const theme = useSyncExternalStore(subscribe, resolved)
+  const chosen = useSyncExternalStore(subscribe, () => preference)
+  return { theme, preference: chosen, setTheme, toggle: () => setTheme(resolved() === 'dark' ? 'light' : 'dark') }
 }
 
 /** What is on screen right now: dark only inside the workspace with the dark preference. */

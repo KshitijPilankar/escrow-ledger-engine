@@ -19,7 +19,8 @@
         if (!/^\/app\/(login|register|dashboard|contracts|payments|disputes|inspector|settings|onboarding)\/*$/i.test(location.pathname)) return
         var theme = 'dark'
         try {
-          if (localStorage.getItem('escrow.theme') === 'light') theme = 'light'
+          var stored = localStorage.getItem('escrow.theme')
+          if (stored === 'light' || (stored === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) theme = 'light'
         } catch (e) {}
         var root = document.documentElement
         root.dataset.surface = 'workspace'
@@ -27,8 +28,8 @@
         root.style.colorScheme = theme
       })()
     </script>
-    <script type="module" crossorigin src="/app/assets/index-IZuQA0P0.js"></script>
-    <link rel="stylesheet" crossorigin href="/app/assets/index-Bo1mddz1.css">
+    <script type="module" crossorigin src="/app/assets/index-Du_kv8Wd.js"></script>
+    <link rel="stylesheet" crossorigin href="/app/assets/index-CrA7nbP1.css">
   </head>
   <body>
     <div id="root"></div>

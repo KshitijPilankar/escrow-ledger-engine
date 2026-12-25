@@ -12,8 +12,8 @@ import { canReclaimNow } from '@/lib/domain'
 import { useWorkspace } from '@/lib/workspace'
 
 /*
- * Demo tools: the two presenter controls that only work against the dev profile. Opened from the link
- * at the bottom of Settings and nowhere else. Nothing here is faked: both act on real milestones.
+ * Demo tools: the two presenter controls that only work against the dev profile. Opened from Settings,
+ * under Workspace & Session, and nowhere else. Nothing here is faked: both act on real milestones.
  */
 
 interface Target {

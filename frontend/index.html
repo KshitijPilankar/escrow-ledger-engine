@@ -23,7 +23,8 @@
         if (!/^\/app\/(login|register|dashboard|contracts|payments|disputes|inspector|settings|onboarding)\/*$/i.test(location.pathname)) return
         var theme = 'dark'
         try {
-          if (localStorage.getItem('escrow.theme') === 'light') theme = 'light'
+          var stored = localStorage.getItem('escrow.theme')
+          if (stored === 'light' || (stored === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) theme = 'light'
         } catch (e) {}
         var root = document.documentElement
         root.dataset.surface = 'workspace'
