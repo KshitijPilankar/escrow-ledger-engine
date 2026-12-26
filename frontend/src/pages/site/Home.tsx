@@ -7,6 +7,7 @@ import { formatInr } from '@/lib/api'
 import { useMedia } from '@/lib/use-media'
 import { Bento } from './home/Bento'
 import { ClosingCta } from './home/ClosingCta'
+import { LaunchFilm } from './home/LaunchFilm'
 import { ProductShowcase } from './home/ProductShowcase'
 import { SecurityBand } from './home/SecurityBand'
 import { Reveal } from './parts'
@@ -173,6 +174,7 @@ export default function Home() {
   return (
     <>
       <Hero onFilm={openFilm} />
+      <LaunchFilm suspended={film} />
       <ProductShowcase />
       <Bento />
       <SecurityBand />

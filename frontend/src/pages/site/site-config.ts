@@ -1,16 +1,9 @@
 import type { MouseEvent } from 'react'
 
-/**
- * Marketing-site settings.
- *
- * LAUNCH_VIDEO_SRC: to show a real launch film instead of the built-in animated product reel, drop
- * the file at `frontend/public/launch-video.mp4` (served at /app/launch-video.mp4) and set this to
- * `${import.meta.env.BASE_URL}launch-video.mp4`. Leave it null to keep the reel. Both work offline.
- */
-export const LAUNCH_VIDEO_SRC: string | null = null
-
-/** Optional poster frame for the film, same folder. */
-export const LAUNCH_VIDEO_POSTER: string | null = null
+/** The launch film and its poster, from `frontend/public/media/`. */
+export const FILM_SRC = `${import.meta.env.BASE_URL}media/milestone-escrow-launch.mp4`
+export const FILM_POSTER = `${import.meta.env.BASE_URL}media/launch-poster.jpg`
+export const FILM_SECONDS = 33.73
 
 export const SITE_NAV = [
   { to: '/how-it-works', label: 'How it works' },
