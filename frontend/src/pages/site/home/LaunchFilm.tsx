@@ -9,14 +9,19 @@ import { useFilmClock } from '../use-film-clock'
 
 const CHAPTERS = [
   { at: 0, title: 'End the payment chase', body: 'The client funds the milestone before work begins.' },
-  { at: 8, title: 'Locked via Razorpay', body: 'Milestone funds sit isolated in escrow until approved.' },
-  { at: 15.3, title: 'Instant wallet settlement', body: 'Approved work releases straight to UPI or IMPS.' },
+  { at: 12.7, title: 'Locked via Razorpay', body: 'Milestone funds sit isolated in escrow until approved.' },
+  { at: 15.3, title: 'Instant wallet settlement', body: 'Approved work lands in your wallet—withdraw to UPI or IMPS anytime.' },
   { at: 22.2, title: 'Double-entry proof', body: 'Balanced debits and credits with Net drift: ₹0.' },
 ] as const
 
 /** Frosted so they read on the film's white frames as well as its dark one. */
 const CONTROL =
-  'pointer-events-auto inline-flex h-9 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors outline-none hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/70 sm:h-10'
+  'inline-flex h-9 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors outline-none hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/70 sm:h-10'
+
+/** How long a tap keeps the controls up on a touch screen while the film plays. */
+const TAP_REVEAL_MS = 2500
+
+const isTouch = () => window.matchMedia('(hover: none)').matches
 
 function ChapterLine({ time, from, to }: { time: MotionValue<number>; from: number; to: number }) {
   const scaleX = useTransform(time, [from, to], [0, 1])
@@ -37,6 +42,10 @@ export function LaunchFilm({ suspended }: { suspended: boolean }) {
   // With reduced motion the film waits on its poster until asked.
   const [held, setHeld] = useState(Boolean(reduce))
   const [active, setActive] = useState(0)
+  // Touch screens have no hover: a tap brings the controls up for a moment.
+  const [tapped, setTapped] = useState(false)
+  const tapTimer = useRef(0)
+  const shown = !playing || tapped
   const progress = useTransform(time, [0, FILM_SECONDS], [0, 1])
 
   useMotionValueEvent(time, 'change', (t) => {
@@ -69,6 +78,15 @@ export function LaunchFilm({ suspended }: { suspended: boolean }) {
     else video.current?.pause()
   }, [inView, held, suspended, play])
 
+  const reveal = () => {
+    if (!isTouch()) return
+    setTapped(true)
+    window.clearTimeout(tapTimer.current)
+    tapTimer.current = window.setTimeout(() => setTapped(false), TAP_REVEAL_MS)
+  }
+
+  useEffect(() => () => window.clearTimeout(tapTimer.current), [])
+
   const toggle = () => {
     if (playing) {
       setHeld(true)
@@ -77,6 +95,13 @@ export function LaunchFilm({ suspended }: { suspended: boolean }) {
       setHeld(false)
       play()
     }
+  }
+
+  // On touch, the first tap on a playing film only shows the controls; it does not pause.
+  const tapFilm = () => {
+    const touch = isTouch()
+    reveal()
+    if (!touch || !playing || tapped) toggle()
   }
 
   const seek = (at: number) => {
@@ -113,9 +138,9 @@ export function LaunchFilm({ suspended }: { suspended: boolean }) {
       <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)] gap-10 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-16 lg:gap-y-10">
         <Reveal className="lg:col-start-1 lg:row-start-1 lg:self-end">
           <h2 id="film-title" className="display text-[2rem] text-mist sm:text-[2.5rem]">
-            Every rupee locked.
+            See Milestone Escrow
             <br />
-            <span className="text-mist-3">Every milestone settled.</span>
+            <span className="text-mist-3">in 33 seconds.</span>
           </h2>
         </Reveal>
 
@@ -134,11 +159,21 @@ export function LaunchFilm({ suspended }: { suspended: boolean }) {
               playsInline
               preload="metadata"
               disablePictureInPicture
-              onClick={toggle}
+              onClick={tapFilm}
               aria-label="Milestone Escrow launch film"
               {...events}
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between p-2.5 opacity-90 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100 sm:p-4">
+            <div
+              // A press on a control restarts the touch countdown.
+              onClick={reveal}
+              className={cn(
+                'pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between p-2.5 transition-opacity duration-200 ease-in-out sm:p-4',
+                // Buttons are out of reach while hidden, so a tap there lands on the film.
+                shown
+                  ? 'opacity-100 [&_button]:pointer-events-auto'
+                  : 'opacity-0 [&_button]:pointer-events-none group-hover:opacity-100 group-hover:[&_button]:pointer-events-auto group-has-focus-visible:opacity-100 group-has-focus-visible:[&_button]:pointer-events-auto',
+              )}
+            >
               <div className="flex gap-2">
                 <button type="button" onClick={toggle} className={cn(CONTROL, 'w-9 sm:w-10')} aria-label={playing ? 'Pause film' : 'Play film'}>
                   {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="size-4 fill-current" aria-hidden />}
@@ -152,7 +187,13 @@ export function LaunchFilm({ suspended }: { suspended: boolean }) {
                 <Maximize className="size-4" aria-hidden />
               </button>
             </div>
-            <div className="absolute inset-x-0 bottom-0 h-0.5 bg-black/15" aria-hidden>
+            <div
+              className={cn(
+                'pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-black/15 transition-opacity duration-200',
+                shown ? 'opacity-100' : 'opacity-40 group-hover:opacity-100 group-has-focus-visible:opacity-100',
+              )}
+              aria-hidden
+            >
               <motion.div className="h-full origin-left bg-[#5266eb]" style={{ scaleX: progress }} />
             </div>
           </div>
