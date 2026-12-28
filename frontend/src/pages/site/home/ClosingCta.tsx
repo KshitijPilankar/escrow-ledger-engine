@@ -149,7 +149,7 @@ export function ClosingCta() {
         </CtaCard>
         {/* The card is opaque, so the glass pills need no backdrop blur here; blur would repaint on every lift. */}
         <CtaCard i={1} dark eyebrow="For freelancers" title="See the money before you start." preview={<EscrowGuarantee />}>
-          <PillLink to={user ? '/dashboard' : '/register'} tone="glass" size="lg" className="backdrop-blur-none">
+          <PillLink to={user ? '/dashboard' : '/register'} tone="light" size="lg">
             {user ? 'Open workspace' : 'Create a free account'}
           </PillLink>
           <PillLink to="/how-it-works" tone="glass" size="lg" className="backdrop-blur-none">

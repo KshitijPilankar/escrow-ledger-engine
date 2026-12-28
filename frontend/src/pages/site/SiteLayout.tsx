@@ -116,7 +116,7 @@ function SiteHeader() {
               >
                 Sign in
               </Link>
-              <PillLink to="/register" tone="primary">
+              <PillLink to="/register" tone="ghost">
                 Get started
               </PillLink>
             </>
@@ -178,7 +178,7 @@ export function PillLink({
 }: {
   to?: string
   href?: string
-  tone?: 'primary' | 'glass' | 'ink' | 'outline'
+  tone?: 'primary' | 'glass' | 'ink' | 'outline' | 'ghost' | 'light'
   size?: 'sm' | 'lg'
   className?: string
   children: React.ReactNode
@@ -191,6 +191,9 @@ export function PillLink({
     tone === 'glass' && 'border border-[rgba(175,178,206,0.36)] bg-[rgba(175,178,206,0.2)] text-mist backdrop-blur hover:bg-[rgba(175,178,206,0.3)]',
     tone === 'ink' && 'bg-ink text-alabaster hover:bg-black',
     tone === 'outline' && 'border border-ink/15 bg-white/60 text-ink hover:border-ink/30 hover:bg-white',
+    // Ghost takes its colour from the ground it sits on, so it reads on both dark and light headers.
+    tone === 'ghost' && 'border border-current/25 hover:border-current/40 hover:bg-current/10',
+    tone === 'light' && 'bg-white text-[#12141D] hover:bg-[#e4e4ec]',
     className,
   )
   if (to)
@@ -255,7 +258,7 @@ function SiteFooter({ deep }: { deep: boolean }) {
   return (
     <footer data-nav-theme="dark" className={cn('relative overflow-hidden text-mist', deep ? 'border-t border-white/[0.07] bg-[#0B0B0F]' : 'bg-obsidian')}>
       <div className="mx-auto max-w-[1320px] px-5 pt-20 pb-10 sm:px-8">
-        <div className="grid gap-10 lg:gap-12 lg:grid-cols-[1.3fr_repeat(4,1fr)]">
+        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr_1fr_1.25fr_0.85fr] lg:gap-8 xl:gap-10">
           <div>
             <Brand inverted />
             <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-mist-2">
@@ -268,7 +271,7 @@ function SiteFooter({ deep }: { deep: boolean }) {
               <ul className="mt-2 lg:mt-5 lg:space-y-3">
                 {col.links.map((l) => (
                   <li key={l.label}>
-                    <Link to={l.to} className="flex min-h-11 items-center text-[15px] font-[420] lg:min-h-0 text-mist transition-opacity hover:opacity-70">
+                    <Link to={l.to} className="flex min-h-11 items-center text-[15px] font-[420] whitespace-nowrap lg:min-h-0 text-mist transition-opacity hover:opacity-70">
                       {l.label}
                     </Link>
                   </li>

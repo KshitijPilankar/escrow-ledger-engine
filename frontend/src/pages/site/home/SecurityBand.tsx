@@ -116,16 +116,18 @@ export function SecurityBand() {
       </div>
       <div className="mt-14 grid gap-8 md:grid-cols-3">
         {CARDS.map(({ big, title, body, Visual }, i) => (
-          <Reveal key={big} i={i}>
-            <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-obsidian-3">
+          <Reveal key={big} i={i} className="flex flex-col overflow-hidden rounded-xl bg-obsidian-3">
+            <div className="relative aspect-[4/5] overflow-hidden">
               <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_0%,rgba(255,255,255,0.06),transparent_70%)]" aria-hidden />
               <p className="absolute top-5 left-6 text-[2.2rem] font-medium tracking-[-0.04em] text-mist tabular">{big}</p>
               <div className="absolute inset-0 pt-16">
                 <Visual />
               </div>
             </div>
-            <h3 className="mt-5 text-lg font-medium text-mist">{title}</h3>
-            <p className="mt-1.5 text-[16px] leading-relaxed text-mist-2">{body}</p>
+            <div className="flex-1 border-t border-white/8 p-6">
+              <h3 className="text-lg font-medium text-mist">{title}</h3>
+              <p className="mt-1.5 text-[16px] leading-relaxed text-mist-2">{body}</p>
+            </div>
           </Reveal>
         ))}
       </div>

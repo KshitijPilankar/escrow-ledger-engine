@@ -1,121 +1,44 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
-import {
-  AnimatePresence,
-  cubicBezier,
-  motion,
-  useInView,
-  useMotionValue,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from 'framer-motion'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion'
 import { BadgeCheck, CheckCircle2, FileText, Printer, RotateCw, ScanLine, Timer } from 'lucide-react'
 import { cn } from 'cn'
 import { AnimatedInr } from '@/components/animated-inr'
 import { Badge } from '@/components/ui/badge'
 import { Slider } from '@/components/ui/slider'
 import { formatInr } from '@/lib/api'
-import { useMedia } from '@/lib/use-media'
-import { LightBand, SectionHead } from '../parts'
+import { LightBand, Reveal, SectionHead } from '../parts'
 import { EASE_OUT } from '../site-config'
 
-/* ------------------------------------------------------------ card deck */
-
-/** Where the stage pins: clear of the 72 px site header. */
-const PIN_TOP = 88
-/** Half the grid gap (gap-6). Half a card plus this is the distance from a slot to the centre of the grid. */
-const HALF_GAP = 12
-/** Share of the pinned scroll one card takes to reach its slot, and how long the next one waits. */
-const DEAL = 0.62
-const DEAL_STAGGER = 0.08
-/** The pile arrives this much (px) higher, close under the heading, and settles as the stage pins. */
-const ARRIVE_LIFT = 110
-const DEAL_EASE = cubicBezier(0.45, 0, 0.15, 1)
+/* ------------------------------------------------------------ feature card */
 
 /**
- * The pile, top card first. `sx`/`sy` point from the card's grid slot to the centre of the grid; `dx`/`dy`
- * (px) and `rotate` make it look stacked by hand. Cards further down are a step smaller.
+ * One feature: its widget, then its heading and copy, inside one surface. The outer layer fades up and the
+ * inner one lifts on hover, so no two animations write the same property. `wide` spans the whole row.
  */
-const PILE = [
-  { sx: 1, sy: 1, dx: 0, dy: 0, rotate: -3, scale: 0.92, z: 4 },
-  { sx: -1, sy: 1, dx: 14, dy: 8, rotate: 5, scale: 0.9, z: 3 },
-  { sx: 1, sy: -1, dx: -16, dy: 14, rotate: -9, scale: 0.88, z: 2 },
-  { sx: -1, sy: -1, dx: 8, dy: 22, rotate: 10, scale: 0.86, z: 1 },
-] as const
-
-type Deck = {
-  /** 0 while the stage arrives, 1 when the pinned scroll is used up. */
-  progress: MotionValue<number>
-  /** Extra vertical offset (px) that keeps the pile in the middle of what is visible. */
-  pileY: MotionValue<number>
-  fan: boolean
-  settled: boolean
-}
-
-/**
- * One card of the deck. Three nested layers, so no two animations write the same property: the outer one
- * is scrubbed by scroll, the middle one does the mobile fade-up, the inner one lifts on hover. Shadows are
- * pre-painted layers that only change opacity, so nothing repaints while scrolling.
- */
-function DeckCard({ i, deck, title, text, Visual }: { i: number; deck: Deck; title: string; text: string; Visual: (p: { active: boolean }) => ReactNode }) {
-  const { progress, pileY, fan, settled } = deck
-  const reduce = useReducedMotion()
-  const pile = PILE[i]
-  const start = 0.05 + i * DEAL_STAGGER
-  /** How much of the pile position is left: 1 in the pile, 0 in the grid. */
-  const left = useTransform(progress, (p) => (fan ? 1 - DEAL_EASE(Math.min(1, Math.max(0, (p - start) / DEAL))) : 0))
-  const x = useTransform(left, (k) => `calc(${50 * pile.sx * k}% + ${(HALF_GAP * pile.sx + pile.dx) * k}px)`)
-  const y = useTransform([left, pileY], ([k, py]: number[]) => `calc(${50 * pile.sy * k}% + ${(HALF_GAP * pile.sy + pile.dy + py) * k}px)`)
-  const rotate = useTransform(left, (k) => pile.rotate * k)
-  const scale = useTransform(left, (k) => 1 - (1 - pile.scale) * k)
-
-  // In the deck a card plays its sequence once it has landed; in the plain grid, once it scrolls into view.
+function FeatureCard({ i, title, text, Visual, wide = false }: { i: number; title: string; text: string; Visual: (p: { active: boolean }) => ReactNode; wide?: boolean }) {
+  // A card plays its own sequence once it scrolls into view.
   const ref = useRef<HTMLDivElement>(null)
   const seen = useInView(ref, { once: true, amount: 0.6 })
 
   return (
-    <motion.div ref={ref} style={{ x, y, rotate, scale, zIndex: pile.z, willChange: fan ? 'transform' : 'auto' }} className="relative min-w-0">
-      <motion.div
-        className="group h-full"
-        variants={{ hidden: { opacity: 0, y: reduce ? 0 : 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE_OUT } } }}
-        initial={fan ? false : 'hidden'}
-        {...(fan ? { animate: 'visible' } : { whileInView: 'visible', viewport: { once: true, margin: '-60px' } })}
-      >
-        <article className={cn('relative h-full transition-transform duration-300 ease-out', settled && 'motion-safe:group-hover:-translate-y-1')}>
-          <motion.span
-            aria-hidden
-            style={{ opacity: left }}
-            className="pointer-events-none absolute inset-0 rounded-2xl shadow-[0_1px_2px_rgba(42,41,36,0.1),0_10px_20px_-8px_rgba(42,41,36,0.18),0_36px_64px_-24px_rgba(42,41,36,0.38)]"
-          />
-          <span
-            aria-hidden
-            className={cn(
-              'pointer-events-none absolute inset-0 rounded-2xl opacity-0 shadow-[0_24px_44px_-24px_rgba(42,41,36,0.3)] transition-opacity duration-300',
-              settled && 'group-hover:opacity-100',
-            )}
-          />
-          <div className="relative flex h-full flex-col rounded-2xl border border-ink/8 bg-[#F4F4F2] p-6 lg:p-7">
-            <div className="@container flex min-h-[212px] flex-1 flex-col justify-center">
-              <Visual active={fan ? settled : seen} />
-            </div>
-            <div className="mt-6">
-              <h3 className="text-xl font-medium tracking-[-0.015em] text-ink">{title}</h3>
-              <p className="mt-2 max-w-[34rem] text-[16px] leading-relaxed text-ink-2">{text}</p>
-            </div>
+    <Reveal i={wide ? 0 : i} className={cn('group min-w-0', wide && 'lg:col-span-3')}>
+      <div ref={ref} className="h-full">
+        <article
+          className={cn(
+            'relative flex h-full flex-col rounded-2xl border border-ink/8 bg-[#F4F4F2] p-6 transition-[transform,box-shadow,border-color] duration-300 ease-out hover:border-ink/15 hover:shadow-[0_24px_44px_-24px_rgba(42,41,36,0.3)] motion-safe:group-hover:-translate-y-1 lg:p-7',
+            wide && 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-12',
+          )}
+        >
+          <div className="@container flex min-h-[212px] flex-1 flex-col justify-center">
+            <Visual active={seen} />
           </div>
-          <span
-            aria-hidden
-            className={cn(
-              'pointer-events-none absolute inset-0 rounded-2xl border border-ink/15 opacity-0 transition-opacity duration-300',
-              settled && 'group-hover:opacity-100',
-            )}
-          />
+          <div className={cn('mt-6', wide && 'lg:order-first lg:mt-0')}>
+            <h3 className="text-xl font-medium tracking-[-0.015em] text-ink">{title}</h3>
+            <p className="mt-2 max-w-[34rem] text-[16px] leading-relaxed text-ink-2">{text}</p>
+          </div>
         </article>
-      </motion.div>
-    </motion.div>
+      </div>
+    </Reveal>
   )
 }
 
@@ -409,70 +332,15 @@ const CARDS = [
 ]
 
 export function Bento() {
-  const reduce = useReducedMotion()
-  const desktop = useMedia('(min-width: 768px)')
-  const fan = desktop && !reduce
-
-  const runwayRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  // The runway is one viewport tall and starts level with the stage, so its travel past the pin line is exactly the pinned scroll.
-  const { scrollYProgress } = useScroll({ target: runwayRef, offset: [`start ${PIN_TOP}px`, `end ${PIN_TOP}px`] })
-  // skipInitialAnimation: a reload part-way down the page starts in place instead of replaying the deal.
-  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 26, mass: 0.6, skipInitialAnimation: true })
-
-  // A grid taller than the window would put the pile's centre below the middle of the screen: lift it back.
-  const centre = useMotionValue(0)
-  const { scrollYProgress: arrival } = useScroll({ target: runwayRef, offset: ['start end', `start ${PIN_TOP}px`] })
-  const pileY = useTransform([centre, arrival], ([c, a]: number[]) => c - ARRIVE_LIFT * (1 - a))
-  useEffect(() => {
-    const stage = stageRef.current
-    if (!stage || !fan) return
-    const measure = () => centre.set(Math.min(0, (window.innerHeight - PIN_TOP - 24 - stage.offsetHeight) / 2))
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(stage)
-    window.addEventListener('resize', measure)
-    return () => {
-      watch.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [fan, centre])
-
-  // Cards only lift on hover, and only start their own sequences, once they have landed.
-  const [landed, setLanded] = useState(false)
-  const land = useCallback((p: number) => setLanded(p > 0.95), [])
-  useMotionValueEvent(progress, 'change', land)
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => land(progress.get()))
-    return () => cancelAnimationFrame(frame)
-  }, [land, progress])
-  const deck: Deck = { progress, pileY, fan, settled: !fan || landed }
-
-  // Tabbing into a card that is still covered by the pile deals the deck first, so focus is never hidden.
-  const dealOnFocus = (e: FocusEvent<HTMLDivElement>) => {
-    const runway = runwayRef.current
-    if (!fan || landed || !runway || !e.target.matches(':focus-visible')) return
-    window.scrollTo({ top: runway.getBoundingClientRect().bottom + window.scrollY - PIN_TOP, behavior: 'smooth' })
-  }
-
   return (
     <LightBand id="features">
       <SectionHead eyebrow="Built for the handover" title="The moment money changes hands, handled with care.">
         Three things decide whether a freelance payment feels safe: a deadline that cannot be dodged, proof that cannot be swapped, and a receipt that holds up.
       </SectionHead>
-      <div className={cn('relative', fan ? 'mt-8' : 'mt-16')}>
-        <div ref={runwayRef} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-svh" />
-        <div
-          ref={stageRef}
-          onFocusCapture={dealOnFocus}
-          style={fan ? { top: PIN_TOP } : undefined}
-          className={cn('isolate grid grid-cols-[minmax(0,1fr)] gap-6 md:auto-rows-fr md:grid-cols-2', fan ? 'sticky' : 'relative')}
-        >
-          {CARDS.map(({ title, text, Visual }, i) => (
-            <DeckCard key={title} i={i} deck={deck} title={title} text={text} Visual={Visual} />
-          ))}
-        </div>
-        {fan && <div aria-hidden className="h-svh" />}
+      <div className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
+        {CARDS.map(({ title, text, Visual }, i) => (
+          <FeatureCard key={title} i={i} title={title} text={text} Visual={Visual} wide={i === 3} />
+        ))}
       </div>
     </LightBand>
   )

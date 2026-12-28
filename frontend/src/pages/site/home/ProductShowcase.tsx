@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion, useInView, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, CircleDot, FileCheck2, Gavel, Lock, Scale, Timer } from 'lucide-react'
+import { CheckCircle2, ChevronRight, CircleDot, FileCheck2, Gavel, Lock, Scale, Timer } from 'lucide-react'
 import { cn } from 'cn'
 import { formatInr } from '@/lib/api'
 import { GLIDE } from '@/lib/motion'
@@ -9,6 +8,7 @@ import { useMedia } from '@/lib/use-media'
 import { EASE_OUT } from '../site-config'
 import { MoneyRows, type MoneyRow } from '../MoneyRows'
 import { DarkBand, Reveal } from '../parts'
+import { PillLink } from '../SiteLayout'
 
 const ITEMS = [
   {
@@ -208,12 +208,13 @@ export function ProductShowcase() {
                       const heading = e.currentTarget
                       if (!wide) window.setTimeout(() => heading.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 460)
                     }}
-                    className={cn('flex w-full scroll-mt-24 items-center gap-3 py-5 text-left text-[17px] transition-colors outline-none focus-visible:text-mist sm:text-lg', open ? 'text-mist' : 'text-mist-3 hover:text-mist-2')}
+                    className={cn('group -mx-3 flex w-[calc(100%+1.5rem)] scroll-mt-24 items-center gap-3 rounded-lg px-3 py-5 text-left text-[17px] transition-colors outline-none focus-visible:text-mist focus-visible:ring-3 focus-visible:ring-ring/60 sm:text-lg', open ? 'text-mist' : 'text-mist-2 hover:bg-white/[0.05] hover:text-mist')}
                   >
                     <span className="relative size-1.5 shrink-0" aria-hidden>
                       {open && <motion.span layoutId="showcase-dot" transition={GLIDE} className="absolute inset-0 rounded-full bg-mist" />}
                     </span>
                     {item.title}
+                    {!open && <ChevronRight className="ml-auto size-4 shrink-0 text-mist-3 transition-[transform,color] duration-200 group-hover:translate-x-0.5 group-hover:text-mist" aria-hidden />}
                   </button>
                   <AnimatePresence initial={false}>
                     {open && (
@@ -249,9 +250,9 @@ export function ProductShowcase() {
             })}
           </ul>
           </LayoutGroup>
-          <Link to="/login" className="mt-8 inline-flex min-h-11 items-center text-[17px] text-mist transition-opacity hover:opacity-70">
-            <span className="border-b border-mist/60 pb-0.5">Launch the workspace</span>
-          </Link>
+          <PillLink to="/login" tone="light" size="lg" className="mt-8">
+            Launch the workspace
+          </PillLink>
         </div>
 
         {wide && (
