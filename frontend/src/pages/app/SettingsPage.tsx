@@ -32,6 +32,8 @@ const code = (v: string, max: number) => v.toUpperCase().replace(/[^A-Z0-9]/g, '
 /** "+91 98765 43210" while typing; the stored value is the ten digits. */
 const spacedPhone = (v: string) => (v.length > 5 ? `${v.slice(0, 5)} ${v.slice(5)}` : v)
 
+const fours = (v: string) => v.replace(/(\d{4})(?=\d)/g, '$1 ')
+
 /** A pasted number may carry the country code or a leading zero. */
 function phoneDigits(v: string): string {
   let d = v.replace(/\D/g, '')
@@ -162,6 +164,9 @@ function SettingsForm({ user, initial }: { user: SessionUser; initial: Settings 
   }
 
   function discard() {
+    const thrown = draft
+    // Nothing has left the browser, so it can simply be put back.
+    toast('Changes discarded', { id: 'settings-discarded', duration: 5000, action: { label: 'Undo', onClick: () => setDraft(thrown) } })
     setDraft(saved)
     setTouched({})
     setAttempted(false)
@@ -316,7 +321,17 @@ function SettingsForm({ user, initial }: { user: SessionUser; initial: Settings 
                       id={`s-${k}`}
                       label={label}
                       error={shown(k)}
-                      hint={k === 'account' && saved.accountLast4 ? `Ends ${saved.accountLast4}. Leave blank to keep it.` : undefined}
+                      hint={
+                        k === 'account' ? (
+                          saved.accountLast4 ? (
+                            `Ends ${saved.accountLast4}. Leave blank to keep it.`
+                          ) : undefined
+                        ) : draft.accountConfirm ? (
+                          <span role="status" className={cn(draft.accountConfirm === draft.account && 'text-emerald-700 dark:text-emerald-300')}>
+                            {draft.accountConfirm === draft.account ? 'Numbers match.' : 'Doesn’t match yet.'}
+                          </span>
+                        ) : undefined
+                      }
                     >
                       {(a11y) => (
                         <div className="relative">
@@ -326,8 +341,15 @@ function SettingsForm({ user, initial }: { user: SessionUser; initial: Settings 
                             inputMode="numeric"
                             autoComplete="off"
                             placeholder={k === 'account' && saved.accountLast4 ? `Saved · ••••${saved.accountLast4}` : sample}
-                            value={draft[k]}
-                            onChange={(e) => set(k, digits(e.target.value, 18))}
+                            value={fours(draft[k])}
+                            onChange={(e) => {
+                              // Keep the caret after the same digit once the spaces move.
+                              const box = e.target
+                              const before = box.value.slice(0, box.selectionStart ?? box.value.length).replace(/\D/g, '').length
+                              set(k, digits(box.value, 18))
+                              const at = before + Math.max(0, Math.ceil(before / 4) - 1)
+                              window.requestAnimationFrame(() => box.setSelectionRange(at, at))
+                            }}
                             onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
                             className={cn(CONTROL, 'pr-11 tabular')}
                           />
@@ -336,7 +358,7 @@ function SettingsForm({ user, initial }: { user: SessionUser; initial: Settings 
                             onClick={() => setShowAccount((v) => !v)}
                             aria-label={`${showAccount ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
                             aria-pressed={showAccount}
-                            className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-lg text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                           >
                             {showAccount ? <EyeOff className="size-4" strokeWidth={STROKE} aria-hidden /> : <Eye className="size-4" strokeWidth={STROKE} aria-hidden />}
                           </button>

@@ -1,12 +1,12 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
+import { LiquidTabs } from '@/components/motion/LiquidTabs'
 import { Briefcase, Check, Gavel, ShieldCheck, UserRound } from 'lucide-react'
 import { cn } from 'cn'
 import { Spotlight, trackPointer } from '@/components/auth/AuthLayout'
-import { GLIDE } from '@/lib/motion'
 import { Reveal } from '../parts'
 import { EASE_OUT } from '../site-config'
-import { FOCUS, Heading, Section } from './kit'
+import { Heading, Section } from './kit'
 import { AdminPreview, ArbitratorPreview, ClientPreview, FreelancerPreview } from './RolePreviews'
 
 const ROLES = [
@@ -74,45 +74,28 @@ const ITEM = { off: { opacity: 0, y: 6, transition: { duration: 0 } }, on: { opa
 export function Roles() {
   const [role, setRole] = useState<RoleKey>('client')
 
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const now = ROLES.findIndex((r) => r.key === role)
-    const last = ROLES.length - 1
-    const next = { ArrowRight: now === last ? 0 : now + 1, ArrowLeft: now === 0 ? last : now - 1, Home: 0, End: last }[e.key]
-    if (next === undefined) return
-    e.preventDefault()
-    setRole(ROLES[next].key)
-    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
-  }
-
   return (
     <Section id="roles">
       <Heading title="Four seats at the table. Each one sees only its own controls." />
       <Reveal i={1}>
-        {/* `isolate` and no z-index on the buttons: the indicator (z-0) stays behind all four labels (z-10) while it slides. */}
-        <div role="tablist" aria-label="Roles" onKeyDown={onKeyDown} className="relative isolate mt-10 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-[#101015] p-1 sm:inline-grid sm:grid-cols-4">
-          {ROLES.map(({ key, label, icon: Icon }) => {
-            const on = role === key
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`role-tab-${key}`}
-                aria-selected={on}
-                aria-controls="role-panel"
-                tabIndex={on ? 0 : -1}
-                onClick={() => setRole(key)}
-                className={cn('relative flex h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors duration-150 sm:h-10', FOCUS, on ? 'text-white' : 'text-zinc-400 hover:text-zinc-200')}
-              >
-                {on && <motion.span layoutId="role-indicator" transition={GLIDE} className="absolute inset-0 z-0 border border-white/[0.1] bg-[#24242E]" style={{ borderRadius: 8 }} aria-hidden />}
-                <span className="relative z-10 flex items-center gap-2">
-                  <Icon className="size-4" aria-hidden />
-                  {label}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <LiquidTabs
+          id="role"
+          label="Roles"
+          value={role}
+          onChange={setRole}
+          className="mt-10 grid-cols-2 border-white/[0.08] bg-[#101015] sm:inline-grid sm:grid-cols-4"
+          tabClassName={(on) => (on ? 'text-white' : 'text-zinc-400 hover:text-zinc-200')}
+          pillClassName="border border-white/[0.1] bg-[#24242E]"
+          tabs={ROLES.map(({ key, label, icon: Icon }) => ({
+            key,
+            label: (
+              <>
+                <Icon className="size-4" aria-hidden />
+                {label}
+              </>
+            ),
+          }))}
+        />
         <div id="role-panel" role="tabpanel" aria-labelledby={`role-tab-${role}`} className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <RoleCard role={role} className="bg-[#101015]">
             {(r, active) => (

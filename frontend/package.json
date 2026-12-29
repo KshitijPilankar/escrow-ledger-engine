@@ -11,12 +11,14 @@
     "record:demo": "node scripts/record-walkthrough.mjs"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
     "radix-ui": "^1.9.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -3,10 +3,12 @@
  * Hairlines and type carry the hierarchy: no status pills, no progress bars, no tutorial boxes.
  */
 import { useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
-import { Plus, Search } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ListChecks, Plus, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/motion/CopyButton'
+import { EmptyState } from '@/components/empty-state'
 import { api, firstName, formatInrShort, formatRelative, type ContractDetail, type SessionUser } from '@/lib/api'
 import { contractLine, counterparty, liveMilestones } from '../overview/model'
 import { DIVIDE, ROW, Rupees, STROKE, SURFACE } from '../overview/parts'
@@ -24,7 +26,7 @@ function ContractRow({ c, active, onSelect, user }: { c: ContractDetail; active:
   const cue = contractCue(c, user)
   const closed = c.status === 'COMPLETED' ? 'Completed' : c.status === 'CANCELLED' ? 'Cancelled' : null
   return (
-    <li>
+    <motion.li layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={{ duration: 0.18, ease: 'easeOut' }}>
       <button
         type="button"
         onClick={onSelect}
@@ -47,7 +49,7 @@ function ContractRow({ c, active, onSelect, user }: { c: ContractDetail; active:
           )}
         </span>
       </button>
-    </li>
+    </motion.li>
   )
 }
 
@@ -74,9 +76,11 @@ function ContractList({ contracts, user, selectedId, onSelect }: { contracts: Co
       </label>
       {shown.length > 0 ? (
         <ul className={cn(SURFACE, 'mt-3 max-h-[20rem] divide-y overflow-y-auto lg:max-h-[calc(100svh-10rem)]', DIVIDE)}>
-          {shown.map((c) => (
-            <ContractRow key={c.id} c={c} user={user} active={selectedId === c.id} onSelect={() => onSelect(c.id)} />
-          ))}
+          <AnimatePresence initial={false} mode="popLayout">
+            {shown.map((c) => (
+              <ContractRow key={c.id} c={c} user={user} active={selectedId === c.id} onSelect={() => onSelect(c.id)} />
+            ))}
+          </AnimatePresence>
         </ul>
       ) : (
         <p className="px-1 py-4 text-sm text-muted-foreground">No contract matches “{query.trim()}”.</p>
@@ -112,6 +116,10 @@ function ContractDetailPanel({ contract, user, linked, pulse }: { contract: Cont
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="text-xl leading-snug font-semibold tracking-tight text-pretty">{contract.title}</h2>
           <p className="mt-1 text-sm text-muted-foreground tabular">{meta}</p>
+          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground tabular">
+            Contract ID #{contract.id}
+            <CopyButton value={String(contract.id)} label="Copy contract ID" side="right" />
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {(isClient || isFreelancer) && (
@@ -148,17 +156,19 @@ function ContractDetailPanel({ contract, user, linked, pulse }: { contract: Cont
       </header>
 
       {contract.milestones.length === 0 ? (
-        <div className={cn(SURFACE, 'px-5 py-10 text-center')}>
-          <p className="font-medium">No milestones yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-pretty text-muted-foreground">
-            {isClient ? 'Split the project into deliverables, each with its own amount and due date.' : `${firstName(contract.clientName)} hasn’t added milestones yet.`}
-          </p>
-          {canAdd && (
-            <Button className={cn(CTA, PRESS, 'mt-4')} onClick={add}>
-              <Plus aria-hidden /> Add milestone
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          className={cn(SURFACE, 'py-10')}
+          icon={ListChecks}
+          title="No milestones yet"
+          line={isClient ? 'Split the project into deliverables, each with its own amount and due date.' : `${firstName(contract.clientName)} hasn’t added milestones yet.`}
+          action={
+            canAdd ? (
+              <Button className={cn(CTA, PRESS)} onClick={add}>
+                <Plus aria-hidden /> Add milestone
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <>
           {liveMilestones(contract).length > 0 && <ContractSummary contract={contract} user={user} />}

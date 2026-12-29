@@ -341,22 +341,16 @@
     background-size: auto, auto, 44px 44px, 44px 44px;
 }
 
-/*
- * Dialogs and drawers open on a heavily damped spring (a CSS linear() curve that settles with under
- * 2 % overshoot on a 95 -> 100 % zoom, so nothing visibly bounces) and close quickly on a plain ease-in.
- */
-:root {
-    --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.2%, 1);
-}
+/* Dialogs and drawers: a plain ease-out in, about 20 % quicker out, no overshoot (CLAUDE.md, motion rules). */
 [data-slot="dialog-content"][data-state="open"],
 [data-slot="sheet-content"][data-state="open"] {
-    animation-duration: 420ms;
-    animation-timing-function: var(--ease-spring);
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 [data-slot="dialog-content"][data-state="closed"],
 [data-slot="sheet-content"][data-state="closed"] {
-    animation-duration: 140ms;
-    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+    animation-duration: 190ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dark [data-slot="dialog-overlay"],
 .dark [data-slot="sheet-overlay"] {

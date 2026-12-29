@@ -2,15 +2,17 @@
  * Accounts and balances, filtered by kind. Zero-balance escrows stay folded away until asked for.
  */
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Wallet } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { cn } from 'cn'
+import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { formatInrShort, nameBook, type AccountRow, type AccountType, type ContractDetail, type SessionUser } from '@/lib/api'
 import { ACCOUNT_TYPE_LABEL } from '@/lib/domain'
 import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
 import { stampLine } from '../payments/model'
-import { PRESS } from '../workspace/press'
+import { CTA, PRESS } from '../workspace/press'
 import type { PickedAccount } from './Entries'
 import { accountName, type Entry } from './model'
 
@@ -129,8 +131,23 @@ export function Accounts({
             })}
             {rows.length === 0 && (
               <tr className={cn('border-t', RULE)}>
-                <td colSpan={4} className="px-5 py-12 text-center text-muted-foreground">
-                  {empty > 0 ? 'No account of this kind holds money right now.' : 'No accounts of this kind yet.'}
+                <td colSpan={4}>
+                  <EmptyState
+                    icon={Wallet}
+                    title="No accounts to show"
+                    line={empty > 0 ? 'No account of this kind holds money right now.' : 'No accounts of this kind yet.'}
+                    action={
+                      empty > 0 ? (
+                        <Button className={cn(CTA, PRESS)} onClick={() => setShowEmpty(true)}>
+                          Show empty accounts
+                        </Button>
+                      ) : (
+                        <Button asChild className={cn(CTA, PRESS)}>
+                          <Link to="/contracts">Go to contracts</Link>
+                        </Button>
+                      )
+                    }
+                  />
                 </td>
               </tr>
             )}

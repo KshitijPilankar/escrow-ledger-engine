@@ -6,10 +6,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { cn } from 'cn'
+import { OdometerAmount } from '@/components/motion/OdometerAmount'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { api, formatInrShort, nameBook, type AccountRow, type HealthStatus, type LedgerViewRow, type SessionUser } from '@/lib/api'
+import { api, nameBook, type AccountRow, type HealthStatus, type LedgerViewRow, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 import { Accounts } from './ledger/Accounts'
@@ -29,20 +30,18 @@ const VIEWS: { id: View; label: string }[] = [
 
 const TITLE = 'editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]'
 
-const signed = (paise: number) => `${paise < 0 ? '−' : ''}${formatInrShort(Math.abs(paise))}`
-
 /* ================================================================ figures */
 
 function Figures({ entries, drift, health, admin }: { entries: Entry[]; drift: number; health: HealthStatus | null; admin: boolean }) {
   const moved = entries.reduce((s, e) => s + e.amountPaise, 0)
   const broken = health !== null && !health.healthy
-  const figures = [
+  const figures: { label: string; value?: string; paise?: number; bad?: boolean; note: string }[] = [
     { label: 'Total entries', value: String(entries.length), note: `${entries.length * 2} legs posted` },
-    { label: 'Total debits', value: formatInrShort(moved), note: 'Source accounts' },
-    { label: 'Total credits', value: formatInrShort(moved), note: 'Destination accounts' },
+    { label: 'Total debits', paise: moved, note: 'Source accounts' },
+    { label: 'Total credits', paise: moved, note: 'Destination accounts' },
     {
       label: 'Net drift',
-      value: signed(drift),
+      paise: drift,
       bad: broken || drift !== 0,
       note: !admin
         ? 'Balanced'
@@ -60,7 +59,11 @@ function Figures({ entries, drift, health, admin }: { entries: Entry[]; drift: n
           <div key={f.label} className="min-w-0 px-5 py-4 sm:py-5">
             <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
             <dd className="mt-1.5">
-              <Rupees text={f.value} className={cn('block text-[26px] leading-tight lg:text-[32px]', f.bad && 'text-rose-700 dark:text-rose-300')} />
+              {f.paise === undefined ? (
+                <Rupees text={f.value ?? ''} className="block text-[26px] leading-tight lg:text-[32px]" />
+              ) : (
+                <OdometerAmount paise={f.paise} short serif className={cn('block text-[26px] leading-tight lg:text-[32px]', f.bad && 'text-rose-700 dark:text-rose-300')} />
+              )}
               <span className="mt-1 block text-xs text-muted-foreground">{f.note}</span>
             </dd>
           </div>

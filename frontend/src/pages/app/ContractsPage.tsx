@@ -4,12 +4,14 @@
  * router state ({ contractId, milestoneId }) and open the same way.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { FileText, Plus } from 'lucide-react'
 import { cn } from 'cn'
+import { EmptyState } from '@/components/empty-state'
+import { OdometerAmount } from '@/components/motion/OdometerAmount'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatInrShort, type ContractStatus, type SessionUser } from '@/lib/api'
+import { type ContractStatus, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
 import { plural } from './overview/model'
@@ -91,7 +93,7 @@ export default function ContractsPage() {
           <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Contracts</h1>
           {contracts.length > 0 && (
             <p className="mt-1.5 text-sm text-muted-foreground tabular">
-              {active ? `${active} active` : plural(contracts.length, 'contract')} · {formatInrShort(total)} total
+              {active ? `${active} active` : plural(contracts.length, 'contract')} · <OdometerAmount paise={total} short /> total
             </p>
           )}
         </div>
@@ -131,15 +133,23 @@ export default function ContractsPage() {
         />
       ) : (
         data && (
-          <div className="mx-auto max-w-sm py-20 text-center sm:py-28">
-            <h2 className="editorial-serif text-2xl">No contracts yet</h2>
-            <p className="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">{EMPTY[user.role]}</p>
-            {user.role === 'CLIENT' && (
-              <Button className={cn(CTA, PRESS, 'mt-5')} onClick={() => open({ kind: 'create-contract' })}>
-                <Plus aria-hidden /> New contract
-              </Button>
-            )}
-          </div>
+          <EmptyState
+            className="py-20 sm:py-28"
+            icon={FileText}
+            title="No contracts yet"
+            line={EMPTY[user.role]}
+            action={
+              user.role === 'CLIENT' ? (
+                <Button className={cn(CTA, PRESS)} onClick={() => open({ kind: 'create-contract' })}>
+                  <Plus aria-hidden /> New contract
+                </Button>
+              ) : (
+                <Button asChild className={cn(CTA, PRESS)}>
+                  <Link to="/dashboard">Back to overview</Link>
+                </Button>
+              )
+            }
+          />
         )
       )}
     </div>

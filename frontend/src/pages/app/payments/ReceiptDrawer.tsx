@@ -5,10 +5,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Copy, Printer } from 'lucide-react'
-import { toast } from 'sonner'
+import { Printer, ReceiptText } from 'lucide-react'
 import { cn } from 'cn'
 import { BrandMark } from '@/components/brand'
+import { CopyButton } from '@/components/motion/CopyButton'
+import { ReceiptPrinter } from '@/components/motion/ReceiptPrinter'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatInrShort } from '@/lib/api'
@@ -30,30 +32,6 @@ function Fact({ label, children, className }: { label: string; children: ReactNo
       <dt className="pr-3 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-right text-pretty break-words">{children}</dd>
     </div>
-  )
-}
-
-function CopyReference({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1500)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-  const copy = () =>
-    navigator.clipboard.writeText(value).then(
-      () => setCopied(true),
-      () => toast.error('Could not copy the reference'),
-    )
-  return (
-    <>
-      <Button variant="ghost" size="icon-xs" className={cn(PRESS, '-my-1 -mr-1 ml-1.5 text-muted-foreground')} aria-label="Copy reference" title={copied ? 'Copied' : 'Copy'} onClick={copy}>
-        {copied ? <Check className="text-emerald-700 dark:text-emerald-300" aria-hidden /> : <Copy aria-hidden />}
-      </Button>
-      <span role="status" className="sr-only">
-        {copied ? 'Copied' : ''}
-      </span>
-    </>
   )
 }
 
@@ -124,6 +102,9 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
   const contract = hit?.contract
   const milestone = hit?.milestone
   const { reference } = row
+  // "l-12" from the ledger, "w-12-7" from the wallet: the middle part is the ledger transaction.
+  const entryId = Number(row.id.split('-')[1])
+  const [printing, setPrinting] = useState(false)
 
   const settledBy =
     !contract || !settle
@@ -157,7 +138,7 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
         {reference && (
           <Fact label="Reference" className="print:hidden">
             <span className="tabular">{reference}</span>
-            <CopyReference value={reference} />
+            <CopyButton value={reference} label="Copy reference" className="-my-1 ml-1.5" />
           </Fact>
         )}
         {payout ? (
@@ -174,6 +155,10 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
             <Fact label="Freelancer">{contract.freelancerName}</Fact>
           </>
         )}
+        <Fact label="Ledger entry" className="print:hidden">
+          <span className="tabular">#{entryId}</span>
+          <CopyButton value={String(entryId)} label="Copy ledger entry ID" className="-my-1 ml-1.5" />
+        </Fact>
         <Fact label="Payment flow">{FLOW[row.type]}</Fact>
         <Fact label="Recorded on">
           <span className="tabular">{stampLine(row.createdAt)}</span>
@@ -186,6 +171,19 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
           </Fact>
         )}
       </dl>
+
+      <Button variant="outline" className={cn(PRESS, 'mt-5 h-11 w-full rounded-lg print:hidden')} onClick={() => setPrinting(true)}>
+        <ReceiptText strokeWidth={1.5} aria-hidden /> View printable receipt
+      </Button>
+      <Dialog open={printing} onOpenChange={setPrinting}>
+        <DialogContent className="no-print sm:max-w-sm">
+          <DialogTitle>Escrow receipt</DialogTitle>
+          <DialogDescription className="sr-only">{HEADING[row.type]}</DialogDescription>
+          <div className="pb-4">
+            <ReceiptPrinter kind={row.type} title={row.milestone} amountPaise={Math.abs(row.amountPaise)} entryId={entryId} at={row.createdAt} />
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <BillingDetails />
 
@@ -211,7 +209,7 @@ export function ReceiptDrawer({ row, data, open, onClose }: { row: TxRow | null;
             {row.type !== 'PAYOUT' && (
             <Button asChild variant="outline" className={cn(PRESS, 'h-9 rounded-lg bg-transparent px-3')}>
               <Link to="/contracts" state={{ contractId: data.contracts.find((c) => c.title === row.contract)?.id, milestoneId: row.milestoneId ?? undefined }}>
-                Open contract <ArrowRight strokeWidth={1.5} aria-hidden />
+                Open contract
               </Link>
             </Button>
             )}

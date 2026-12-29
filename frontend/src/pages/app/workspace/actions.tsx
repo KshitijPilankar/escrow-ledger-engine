@@ -7,7 +7,6 @@ import {
   Copy,
   Download,
   FileText,
-  FileUp,
   Loader2,
   MessageCircle,
   Printer,
@@ -18,7 +17,10 @@ import { toast } from 'sonner'
 import { cn } from 'cn'
 import { BrandMark } from '@/components/brand'
 import { FileProof } from '@/components/file-proof'
-import { SuccessRing } from '@/components/success-ring'
+import { HoldToConfirmButton } from '@/components/motion/HoldToConfirmButton'
+import { MagneticDropZone } from '@/components/motion/MagneticDropZone'
+import { ReceiptPrinter } from '@/components/motion/ReceiptPrinter'
+import { SuccessCheckmark } from '@/components/motion/SuccessCheckmark'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -65,8 +67,16 @@ export interface ConfirmSpec {
   checkout?: { milestoneId: number; title: string }
   successTitle: string
   successBody?: string
-  /** Show the animated check-ring before closing (approve & release). */
-  celebrate?: boolean
+  /** Irreversible: the confirm button has to be held. */
+  hold?: boolean
+  /** Money moves into or out of escrow: print its receipt when done. */
+  receipt?: ReceiptSpec
+}
+
+export interface ReceiptSpec {
+  kind: 'FUND' | 'RELEASE' | 'REFUND'
+  milestoneId: number
+  title: string
 }
 
 export type ActionRequest =
@@ -78,6 +88,7 @@ export type ActionRequest =
   | { kind: 'resolve'; contract: ContractDetail; milestone: MilestoneResponse }
   | { kind: 'share'; contract: ContractDetail }
   | { kind: 'receipt'; contract: ContractDetail; milestone: MilestoneResponse }
+  | { kind: 'printed'; receipt: ReceiptSpec; amountPaise: number; successTitle: string }
   | { kind: 'deliverable'; contract: ContractDetail; milestone: MilestoneResponse }
   | { kind: 'disputes'; contract: ContractDetail; milestone: MilestoneResponse }
 
@@ -112,7 +123,7 @@ function InlineError({ message }: { message: string }) {
   return (
     <AnimatePresence initial={false}>
       {message && (
-        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+        <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: { duration: 0.14 } }} transition={{ duration: 0.18, ease: 'easeOut' }}>
           <div role="alert" className="flex gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-2.5 text-sm text-destructive">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{message}</span>
@@ -185,6 +196,9 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       case 'receipt':
         body = <ReceiptDialog key={instance} onClose={close} contract={req.contract} milestone={req.milestone} />
         break
+      case 'printed':
+        body = <Settled key={instance} onClose={close} title={req.successTitle} receipt={req.receipt} amountPaise={req.amountPaise} />
+        break
       case 'deliverable':
       case 'disputes':
         body = null
@@ -212,6 +226,43 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/* ================================================================ after the money has moved */
+
+/** How long "✓ Confirmed" stays on the held button before the receipt takes over. */
+const CONFIRMED_MS = 700
+
+/** The check, then the receipt printing with the ledger's own entry number and time. */
+function Settled({ title, body, receipt, amountPaise, onClose }: { title: string; body?: string; receipt?: ReceiptSpec; amountPaise?: number; onClose: () => void }) {
+  const { data } = useWorkspace()
+  const rows = data?.ledger
+  const row = receipt ? rows?.filter((r) => r.milestoneId === receipt.milestoneId && r.type === receipt.kind).sort((a, b) => b.transactionId - a.transactionId)[0] : undefined
+  const { user } = useSession()
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="flex flex-col items-center text-center" role="status">
+      <DialogTitle className="sr-only">{title}</DialogTitle>
+      <DialogDescription className="sr-only">{body ?? 'Escrow receipt'}</DialogDescription>
+      <SuccessCheckmark />
+      <p className="mt-3 font-heading text-lg font-medium">{title}</p>
+      {body && <p className="mt-1 text-sm text-muted-foreground">{body}</p>}
+      {receipt && amountPaise !== undefined && (
+        <div className="mt-4 w-full">
+          <ReceiptPrinter
+            kind={receipt.kind}
+            title={receipt.title}
+            amountPaise={amountPaise}
+            // An arbitrator decides but cannot read the ledger.
+            entryId={user?.role === 'ARBITRATOR' ? undefined : (row?.transactionId ?? null)}
+            at={row?.createdAt ?? null}
+          />
+        </div>
+      )}
+      <Button variant="outline" onClick={onClose} className="mt-5 h-11 w-full" autoFocus>
+        Done
+      </Button>
+    </motion.div>
+  )
+}
+
 /* ================================================================ confirm (every money action) */
 
 function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => void }) {
@@ -221,6 +272,7 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const { open } = useActions()
   const payments = usePaymentsConfig()
   const viaRazorpay = !!spec.checkout && !!payments?.enabled
 
@@ -232,44 +284,37 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
     const milestoneTitle = spec.checkout.title
     onClose()
     // Once the dialog has finished closing, or its focus trap blocks Checkout.
-    window.setTimeout(() => openCheckout({ order, milestoneTitle, customer: user, onSettled: () => void refresh() }), 350)
+    const { receipt, amountPaise, successTitle } = spec
+    const onFunded = receipt && amountPaise !== undefined ? () => open({ kind: 'printed', receipt, amountPaise, successTitle }) : undefined
+    window.setTimeout(() => openCheckout({ order, milestoneTitle, customer: user, onSettled: () => void refresh(), onFunded }), 350)
     return true
   }
 
-  async function confirm() {
+  async function confirm(): Promise<boolean> {
     setBusy(true)
     setError('')
     try {
-      if (await payThroughRazorpay()) return
+      if (await payThroughRazorpay()) return true
       await spec.run(intent.current())
       void refresh()
-      if (spec.celebrate) {
-        setDone(true)
-        window.setTimeout(onClose, 1700)
+      if (spec.receipt) {
+        window.setTimeout(() => setDone(true), spec.hold ? CONFIRMED_MS : 0)
       } else {
         toast.success(spec.successTitle, { description: spec.successBody })
         onClose()
       }
+      return true
     } catch (err) {
       intent.settle(err)
       setError(errorText(err))
       if (isApiError(err) && err.code === 'INVALID_TRANSITION') void refresh()
+      return false
     } finally {
       setBusy(false)
     }
   }
 
-  if (done) {
-    return (
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center py-4 text-center" role="status">
-        <DialogTitle className="sr-only">{spec.successTitle}</DialogTitle>
-        <SuccessRing />
-        <p className="mt-4 font-heading text-lg font-medium">{spec.successTitle}</p>
-        {spec.successBody && <p className="mt-1 text-sm text-muted-foreground">{spec.successBody}</p>}
-        {spec.amountPaise !== undefined && <p className="mt-3 font-heading text-2xl font-medium text-emerald-700 tabular">{formatInrShort(spec.amountPaise)}</p>}
-      </motion.div>
-    )
-  }
+  if (done) return <Settled title={spec.successTitle} body={spec.successBody} receipt={spec.receipt} amountPaise={spec.amountPaise} onClose={onClose} />
 
   return (
     <>
@@ -290,18 +335,19 @@ function ConfirmDialog({ spec, onClose }: { spec: ConfirmSpec; onClose: () => vo
       )}
       <InlineError message={error} />
       <DialogFooter className="-mx-5 p-4">
-        <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
+        <Button variant="outline" onClick={onClose} disabled={busy} className={cn('h-9', spec.hold && 'h-11 sm:mr-auto')}>
           Not now
         </Button>
-        <Button
-          onClick={confirm}
-          disabled={busy}
-          variant={spec.tone ?? 'default'}
-          className="h-9"
-        >
-          {busy && <Loader2 className="animate-spin" aria-hidden />}
-          {error && !busy ? 'Try again' : spec.confirmLabel}
-        </Button>
+        {spec.hold ? (
+          <HoldToConfirmButton tone="success" onConfirm={confirm}>
+            {error && !busy ? 'Hold to try again' : spec.confirmLabel}
+          </HoldToConfirmButton>
+        ) : (
+          <Button onClick={() => void confirm()} disabled={busy} variant={spec.tone ?? 'default'} className="h-9">
+            {busy && <Loader2 className="animate-spin" aria-hidden />}
+            {error && !busy ? 'Try again' : spec.confirmLabel}
+          </Button>
+        )}
       </DialogFooter>
     </>
   )
@@ -523,14 +569,12 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
   const { refresh } = useWorkspace()
   const intent = useIntentKey()
   const [file, setFile] = useState<File | null>(null)
-  const [drag, setDrag] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
 
-  function choose(f: File | null | undefined) {
+  function choose(f: File | null) {
     setError('')
-    if (!f) return
+    if (!f) return setFile(null)
     if (f.size === 0) return setError('That file is empty. Choose the finished file.')
     if (f.size > MAX_BYTES) return setError('That file is over 10 MB. Choose a smaller one or compress it.')
     setFile(f)
@@ -564,44 +608,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
           automatically.
         </DialogDescription>
       </DialogHeader>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault()
-          setDrag(true)
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDrag(false)
-          choose(e.dataTransfer.files?.[0])
-        }}
-        className={cn('rounded-xl border-2 border-dashed p-5 text-center transition-colors', drag ? 'border-primary bg-accent/60' : 'border-border bg-muted/40')}
-      >
-        <input ref={inputRef} type="file" className="sr-only" id="up-file" onChange={(e) => choose(e.target.files?.[0])} />
-        {file ? (
-          <div className="flex items-center gap-3 text-left">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-card ring-1 ring-border">
-              <FileText className="size-5 text-primary" aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{file.name}</p>
-              <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Sealed on upload. We’ll know if this file ever changes.</p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()}>
-              Change
-            </Button>
-          </div>
-        ) : (
-          <label htmlFor="up-file" className="flex cursor-pointer flex-col items-center gap-2">
-            <span className="grid size-11 place-items-center rounded-full bg-card ring-1 ring-border">
-              <FileUp className="size-5 text-primary" aria-hidden />
-            </span>
-            <span className="text-sm font-semibold">Drop a file here or choose one</span>
-            <span className="text-xs text-muted-foreground">Any file type, up to 10 MB</span>
-          </label>
-        )}
-      </div>
+      <MagneticDropZone file={file} onFile={choose} hint="Any file type, up to 10 MB" note="Sealed on upload. We’ll know if this file ever changes." />
       <InlineError message={error} />
       <DialogFooter className="-mx-5 p-4">
         <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
@@ -624,18 +631,23 @@ function DisputeDialog({ contract, milestone, onClose }: { contract: ContractDet
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function submit() {
-    if (reason.trim().length < 10) return setError('Explain what went wrong in a sentence or two, so the arbitrator can decide fairly.')
+  async function submit(): Promise<boolean> {
+    if (reason.trim().length < 10) {
+      setError('Explain what went wrong in a sentence or two, so the arbitrator can decide fairly.')
+      return false
+    }
     setBusy(true)
     setError('')
     try {
       await api.milestones.openDispute(milestone.id, reason.trim(), intent.current())
       toast.success('Dispute opened', { description: 'An arbitrator will review it. The money stays locked until then.' })
       void refresh()
-      onClose()
+      window.setTimeout(onClose, CONFIRMED_MS)
+      return true
     } catch (err) {
       intent.settle(err)
       setError(errorText(err))
+      return false
     } finally {
       setBusy(false)
     }
@@ -653,16 +665,19 @@ function DisputeDialog({ contract, milestone, onClose }: { contract: ContractDet
       </DialogHeader>
       <div className="space-y-1.5">
         <Label htmlFor="dp-reason">What went wrong?</Label>
-        <Textarea id="dp-reason" rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="The delivered files don’t match the brief we agreed on: …" autoFocus />
+        <Textarea id="dp-reason" rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="The delivered files don’t match the brief we agreed on: …" aria-describedby="dp-count" autoFocus />
+        <p id="dp-count" className="text-xs text-muted-foreground tabular">
+          {reason.trim().length >= 10 ? 'Looks good.' : `${10 - reason.trim().length} more characters needed.`}
+        </p>
       </div>
       <InlineError message={error} />
       <DialogFooter className="-mx-5 p-4">
-        <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
+        <Button variant="outline" onClick={onClose} disabled={busy} className="h-11 sm:mr-auto">
           Cancel
         </Button>
-        <Button onClick={submit} disabled={busy} className="h-9 bg-amber-500 text-amber-950 hover:bg-amber-400">
-          {busy && <Loader2 className="animate-spin" aria-hidden />} Open dispute
-        </Button>
+        <HoldToConfirmButton tone="warning" onConfirm={submit}>
+          Hold to open dispute
+        </HoldToConfirmButton>
       </DialogFooter>
     </>
   )
@@ -692,18 +707,19 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
       .catch((err) => setLoadError(errorText(err)))
   }, [milestone.id])
 
-  async function submit() {
-    if (!dispute || !resolution || !notes.trim()) return
+  async function submit(): Promise<boolean> {
+    if (!dispute || !resolution || !notes.trim()) return false
     setBusy(true)
     setError('')
     try {
       await api.disputes.resolve(dispute.id, resolution, notes.trim(), intent.current())
       void refresh()
-      setDone(true)
-      window.setTimeout(onClose, 1600)
+      window.setTimeout(() => setDone(true), CONFIRMED_MS)
+      return true
     } catch (err) {
       intent.settle(err)
       setError(errorText(err))
+      return false
     } finally {
       setBusy(false)
     }
@@ -711,16 +727,15 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
 
   const payee = resolution === 'RELEASE' ? contract.freelancerName : contract.clientName
 
-  if (done) {
+  if (done && resolution) {
     return (
-      <div className="flex flex-col items-center py-4 text-center" role="status">
-        <DialogTitle className="sr-only">Dispute decided</DialogTitle>
-        <SuccessRing />
-        <p className="mt-4 font-heading text-lg font-medium">Decision recorded</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {formatInrShort(milestone.amountPaise)} {resolution === 'RELEASE' ? 'released' : 'refunded'} to {payee}.
-        </p>
-      </div>
+      <Settled
+        title="Decision recorded"
+        body={`${formatInrShort(milestone.amountPaise)} ${resolution === 'RELEASE' ? 'released' : 'refunded'} to ${payee}.`}
+        receipt={{ kind: resolution, milestoneId: milestone.id, title: milestone.title }}
+        amountPaise={milestone.amountPaise}
+        onClose={onClose}
+      />
     )
   }
 
@@ -772,13 +787,12 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
       )}
       <InlineError message={error} />
       <DialogFooter className="-mx-5 p-4">
-        <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
+        <Button variant="outline" onClick={onClose} disabled={busy} className="h-11 sm:mr-auto">
           Cancel
         </Button>
-        <Button onClick={submit} disabled={busy || !dispute || !resolution || !notes.trim()} className="h-9">
-          {busy && <Loader2 className="animate-spin" aria-hidden />}
-          {resolution ? `${resolution === 'RELEASE' ? 'Release' : 'Refund'} ${formatInrShort(milestone.amountPaise)}` : 'Confirm decision'}
-        </Button>
+        <HoldToConfirmButton onConfirm={submit} disabled={!dispute || !resolution || !notes.trim()}>
+          {resolution ? `Hold to ${resolution === 'RELEASE' ? 'release' : 'refund'} ${formatInrShort(milestone.amountPaise)}` : 'Hold to confirm decision'}
+        </HoldToConfirmButton>
       </DialogFooter>
     </>
   )

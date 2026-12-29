@@ -7,7 +7,8 @@ import type { AttentionItem } from './attention'
  * Use with <Button className={CTA}>; tailwind-merge drops the default variant's colours.
  */
 export const CTA = cn(
-  'h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium text-white transition-colors',
+  'h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium text-white',
+  'motion-safe:hover:-translate-y-0.5',
   'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600',
   '[&_svg]:stroke-[1.75]',
 )

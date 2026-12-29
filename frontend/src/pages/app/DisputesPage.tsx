@@ -3,12 +3,17 @@
  * arbitration workspace for the chosen one. The id in the address is the dispute's.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Scale } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
+import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatInrShort, type SessionUser } from '@/lib/api'
 import { useSession } from '@/lib/session-context'
 import { useWorkspace } from '@/lib/workspace'
+import { CTA, PRESS } from './workspace/press'
 import { useCases, type Case } from './cases'
 import { CaseWorkspace } from './disputes/CaseWorkspace'
 import { DIVIDE, ErrorBanner, Rupees, ROW, Segmented, SURFACE } from './overview/parts'
@@ -19,7 +24,7 @@ function RailRow({ c, active, onSelect }: { c: Case; active: boolean; onSelect: 
   const resolved = c.view.status === 'RESOLVED'
   const status = !resolved ? 'In arbitration' : c.view.resolution === 'RELEASE' ? 'Released' : 'Refunded'
   return (
-    <li>
+    <motion.li layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={{ duration: 0.18, ease: 'easeOut' }}>
       <button type="button" onClick={onSelect} aria-current={active || undefined} className={cn(ROW, 'relative block w-full cursor-pointer px-4 py-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset', active && 'bg-slate-900/[0.04] hover:bg-slate-900/[0.04] dark:bg-white/[0.05] dark:hover:bg-white/[0.05]')}>
         {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-amber-500" aria-hidden />}
         <span className="flex items-baseline justify-between gap-3">
@@ -33,7 +38,7 @@ function RailRow({ c, active, onSelect }: { c: Case; active: boolean; onSelect: 
           <span className={cn('shrink-0', resolved ? 'text-muted-foreground' : 'text-amber-700 dark:text-amber-300')}>{status}</span>
         </span>
       </button>
-    </li>
+    </motion.li>
   )
 }
 
@@ -125,20 +130,24 @@ export default function DisputesPage() {
       {missing && <p className="text-sm text-muted-foreground">That case is not available to you. Showing the latest one instead.</p>}
 
       {cases && all.length === 0 && (
-        <div className="px-4 py-20 text-center">
-          <h2 className="editorial-serif text-2xl">No open disputes</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-pretty text-muted-foreground">
-            {user.role === 'ARBITRATOR'
-              ? 'A dispute raised by a client or freelancer arrives here for your decision.'
-              : 'If a delivery goes wrong, raise a dispute from the milestone. The money stays locked until an arbitrator decides.'}
-          </p>
-        </div>
+        <EmptyState
+          className="py-20"
+          icon={Scale}
+          title="No open disputes"
+          line={user.role === 'ARBITRATOR' ? 'A dispute raised by a client or freelancer arrives here for your decision.' : 'Raise one from a milestone; the money stays locked until an arbitrator decides.'}
+          action={
+            <Button asChild className={cn(CTA, PRESS)}>
+              <Link to="/contracts">View contracts</Link>
+            </Button>
+          }
+        />
       )}
 
       {current && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-12">
           <nav aria-label="Cases" className="lg:sticky lg:top-20 lg:col-span-4 lg:max-h-[calc(100svh-6rem)] lg:self-start lg:overflow-y-auto">
             <ul className={cn(SURFACE, 'divide-y overflow-hidden', DIVIDE)}>
+              <AnimatePresence initial={false} mode="popLayout">
               {list.map((c) => (
                 <RailRow
                   key={c.view.id}
@@ -156,6 +165,7 @@ export default function DisputesPage() {
                   }}
                 />
               ))}
+              </AnimatePresence>
             </ul>
           </nav>
           <div ref={workspace} className="min-w-0 scroll-mt-20 lg:col-span-8">

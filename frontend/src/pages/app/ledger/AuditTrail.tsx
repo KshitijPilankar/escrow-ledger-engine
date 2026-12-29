@@ -4,15 +4,16 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, Download, RefreshCw, Search } from 'lucide-react'
+import { ArrowRight, Download, History, RefreshCw, Search, SearchX } from 'lucide-react'
 import { cn } from 'cn'
+import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, isApiError, nameBook, statusLabel, type AuditViewRow } from '@/lib/api'
 import { auditActionLabel, STATUS_TONE, TONE_CLASS } from '@/lib/domain'
 import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
 import { stampLine } from '../payments/model'
-import { PRESS } from '../workspace/press'
+import { CTA, PRESS } from '../workspace/press'
 import { ActivityPrism } from './ActivityPrism'
 import { csvStamp, downloadCsv, unnumbered } from './model'
 
@@ -232,11 +233,31 @@ export function AuditTrail({ feed: { rows, freshIds, error }, names, busy, onRef
             ))}
           </div>
         ) : total === 0 ? (
-          <p className={cn('border-t px-5 py-12 text-center text-sm text-muted-foreground', RULE)}>Nothing recorded yet.</p>
+          <EmptyState
+            className={cn('border-t', RULE)}
+            icon={History}
+            title="Nothing recorded yet"
+            line="Every contract, milestone and dispute step appears here."
+            action={
+              <Button className={cn(CTA, PRESS)} disabled={busy} onClick={onRefresh}>
+                Refresh
+              </Button>
+            }
+          />
         ) : (
           <>
             {count === 0 ? (
-              <p className={cn('border-t px-5 py-12 text-center text-sm text-muted-foreground', RULE)}>No event matches.</p>
+              <EmptyState
+                className={cn('border-t', RULE)}
+                icon={SearchX}
+                title="No event matches"
+                line="Nothing fits this search and category."
+                action={
+                  <Button className={cn(CTA, PRESS)} onClick={reset}>
+                    Clear filters
+                  </Button>
+                }
+              />
             ) : (
               <>
                 <div className={cn(GRID, 'hidden border-t py-2.5 text-xs font-medium text-muted-foreground lg:grid', RULE)} aria-hidden>

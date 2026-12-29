@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion'
 import { BadgeCheck, CheckCircle2, FileText, Printer, RotateCw, ScanLine, Timer } from 'lucide-react'
 import { cn } from 'cn'
-import { AnimatedInr } from '@/components/animated-inr'
+import { OdometerAmount } from '@/components/motion/OdometerAmount'
 import { Badge } from '@/components/ui/badge'
 import { Slider } from '@/components/ui/slider'
 import { formatInr } from '@/lib/api'
@@ -276,7 +276,7 @@ function ExactSplit() {
             className={cn('flex min-w-0 flex-col justify-center rounded-lg bg-white px-3', count === 3 && i === 2 && 'col-span-2 @lg:col-span-1')}
           >
             <span className="text-xs text-ink-2">Milestone {i + 1}</span>
-            <AnimatedInr paise={paise} from={before ? TOTAL / before : undefined} className="mt-0.5 block text-lg font-medium tracking-[-0.02em] text-ink tabular" />
+            <OdometerAmount paise={paise} from={before ? TOTAL / before : undefined} className="mt-0.5 block text-lg font-medium tracking-[-0.02em] text-ink tabular" />
           </motion.li>
         ))}
       </ul>

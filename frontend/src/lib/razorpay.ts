@@ -82,8 +82,10 @@ export function openCheckout(args: {
   milestoneTitle: string
   customer: { fullName: string; email: string }
   onSettled: () => void
+  /** The server confirmed the money is in escrow. */
+  onFunded?: () => void
 }): void {
-  const { order, milestoneTitle, customer, onSettled } = args
+  const { order, milestoneTitle, customer, onSettled, onFunded } = args
   const Razorpay = window.Razorpay
   if (!Razorpay) return
 
@@ -91,8 +93,10 @@ export function openCheckout(args: {
     const id = toast.loading('Confirming your payment…')
     try {
       const { status } = await api.payments.verify(response)
-      if (status === 'FUNDED') toast.success('Funds locked in escrow', { id, description: milestoneTitle })
-      else if (status === 'PENDING_CAPTURE')
+      if (status === 'FUNDED') {
+        toast.success('Funds locked in escrow', { id, description: milestoneTitle })
+        onFunded?.()
+      } else if (status === 'PENDING_CAPTURE')
         toast.info('Payment received', { id, description: 'The milestone updates once the bank confirms it.' })
       else toast.warning('Payment refunded', { id, description: 'This milestone could no longer be funded.' })
     } catch (err) {

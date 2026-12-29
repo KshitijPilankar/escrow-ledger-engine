@@ -1,11 +1,11 @@
 /*
  * One journal entry in a right-hand drawer: reference, the two legs, their drift, then the facts.
  */
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowRight, Check, Copy } from 'lucide-react'
-import { toast } from 'sonner'
+import { ArrowDown, Check } from 'lucide-react'
 import { cn } from 'cn'
+import { CopyButton } from '@/components/motion/CopyButton'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatInrShort, type LedgerTxType } from '@/lib/api'
@@ -19,26 +19,6 @@ const HAIR = 'border-foreground/[0.08]'
 
 export function StatusBadge({ type }: { type: LedgerTxType }) {
   return <span className={cn('inline-block rounded-full px-2.5 py-1 text-xs leading-4 font-medium', STATUS[type].tone)}>{STATUS[type].word}</span>
-}
-
-function CopyReference({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1500)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-  const copy = () =>
-    navigator.clipboard.writeText(value).then(
-      () => setCopied(true),
-      () => toast.error('Could not copy the reference'),
-    )
-  return (
-    <Button variant="ghost" size="sm" className={cn(PRESS, 'h-7 min-w-20 justify-start gap-1.5 px-2 text-xs text-muted-foreground')} onClick={copy}>
-      {copied ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-300" aria-hidden /> : <Copy className="size-3.5" strokeWidth={STROKE} aria-hidden />}
-      <span role="status">{copied ? 'Copied' : 'Copy'}</span>
-    </Button>
-  )
 }
 
 function Leg({ side, account, amount }: { side: 'Debit' | 'Credit'; account: string; amount: string }) {
@@ -70,7 +50,7 @@ function Detail({ entry }: { entry: Entry }) {
       {entry.reference && (
         <div className="mt-1 flex items-center gap-1">
           <span className="font-mono text-[13px] text-muted-foreground">{entry.reference}</span>
-          <CopyReference value={entry.reference} />
+          <CopyButton value={entry.reference} label="Copy reference" />
         </div>
       )}
 
@@ -99,6 +79,10 @@ function Detail({ entry }: { entry: Entry }) {
             <Fact label="Contract">{entry.contract}</Fact>
           </>
         )}
+        <Fact label="Ledger entry">
+          <span className="tabular">#{entry.id.split('-')[1]}</span>
+          <CopyButton value={entry.id.split('-')[1]} label="Copy ledger entry ID" className="-my-1 ml-1.5" />
+        </Fact>
         <Fact label="Recorded on">
           <span className="tabular">{stampLine(entry.createdAt)}</span>
         </Fact>
@@ -132,7 +116,7 @@ export function EntryDrawer({ entry, open, onClose, returnFocus }: { entry: Entr
           <div className={cn('border-t px-6 py-4 sm:px-8', HAIR)}>
             <Button asChild variant="outline" className={cn(PRESS, 'h-10 w-full rounded-lg')}>
               <Link to="/contracts" state={{ contractId: entry.contractId ?? undefined, milestoneId: entry.milestoneId ?? undefined }}>
-                Open contract <ArrowRight strokeWidth={STROKE} aria-hidden />
+                Open contract
               </Link>
             </Button>
           </div>

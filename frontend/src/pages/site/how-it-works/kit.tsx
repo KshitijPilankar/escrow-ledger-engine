@@ -26,7 +26,7 @@ export function Heading({ title, children, className }: { title: ReactNode; chil
   )
 }
 
-export const BUTTON = cn('group inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium whitespace-nowrap transition-colors', FOCUS)
+export const BUTTON = cn('group inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium whitespace-nowrap transition-[background-color,border-color,color,translate,scale] duration-150 ease-out motion-safe:hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:active:scale-100', FOCUS)
 
 export function Arrow() {
   return <ArrowRight className="size-4 transition-[translate] duration-200 group-hover:translate-x-0.5" aria-hidden />

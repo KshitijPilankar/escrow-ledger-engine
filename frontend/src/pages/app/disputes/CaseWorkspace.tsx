@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Circle, Clock, Download, Eye, Lock } from 'lucide-react'
+import { Check, Circle, Clock, Download, Eye, Lock } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { api, formatInrShort, type LedgerViewRow, type SessionUser } from '@/lib/api'
@@ -221,7 +221,7 @@ export function CaseWorkspace({ c, cases, ledger, user, onResolve }: { c: Case; 
           <div className={cn('flex flex-wrap items-center gap-2', arbitrates && 'w-full justify-end sm:w-auto')}>
             <Button asChild variant="outline" className={cn(PRESS, HAIRLINE)}>
               <Link to={`/contracts/${contract.id}`} state={{ contractId: contract.id, milestoneId: milestone.id }}>
-                Open contract <ArrowRight strokeWidth={STROKE} aria-hidden />
+                Open contract
               </Link>
             </Button>
             {arbitrates && (

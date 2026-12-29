@@ -1,18 +1,10 @@
 import { useState } from 'react'
-import { BadgeCheck, Check, ChevronDown, Copy } from 'lucide-react'
+import { BadgeCheck, ChevronDown } from 'lucide-react'
 import { cn } from 'cn'
+import { CopyButton } from '@/components/motion/CopyButton'
 
 function TechnicalDetails({ sha256 }: { sha256: string }) {
   const [open, setOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
-
-  function copy() {
-    void navigator.clipboard?.writeText(sha256).then(() => {
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
-    })
-  }
-
   return (
     <div className="mt-3">
       <button
@@ -27,14 +19,7 @@ function TechnicalDetails({ sha256 }: { sha256: string }) {
         <div className="mt-2 rounded-lg bg-muted p-3">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">File fingerprint (SHA-256), recorded at upload</p>
-            <button
-              type="button"
-              onClick={copy}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              {copied ? <Check className="size-3.5 text-emerald-600" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-              {copied ? 'Copied' : 'Copy'}
-            </button>
+            <CopyButton value={sha256} label="Copy file fingerprint" />
           </div>
           <p className="mt-2 font-mono text-xs leading-relaxed break-all">{sha256}</p>
         </div>

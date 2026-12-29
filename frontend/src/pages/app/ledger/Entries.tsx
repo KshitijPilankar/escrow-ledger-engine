@@ -3,13 +3,15 @@
  * so an amount sits in exactly one of the two money columns on each line. A row opens the drawer.
  */
 import { useRef, useState } from 'react'
-import { ChevronRight, Download, RefreshCw, Search, ShieldCheck, X } from 'lucide-react'
+import { BookOpen, ChevronRight, Download, RefreshCw, Search, SearchX, ShieldCheck, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { cn } from 'cn'
+import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { formatInrShort, type LedgerTxType } from '@/lib/api'
 import { RULE, Segmented, STROKE, SURFACE } from '../overview/parts'
 import { stamp, STATUS } from '../payments/model'
-import { PRESS } from '../workspace/press'
+import { CTA, PRESS } from '../workspace/press'
 import { EntryDrawer, StatusBadge } from './EntryDrawer'
 import { downloadLedgerCsv, legLabel, matches, type Entry } from './model'
 
@@ -167,15 +169,27 @@ export function Entries({
         )}
         {filtered.length === 0 ? (
           entries.length > 0 ? (
-            <div className="px-5 py-12 text-center text-sm">
-              <p className="font-medium">No matching ledger entries</p>
-              <p className="mt-1 text-pretty text-muted-foreground">Clear the account or status filter to view all entries.</p>
-              <Button variant="outline" size="sm" className={cn(PRESS, 'mt-4')} onClick={reset}>
-                Reset filters
-              </Button>
-            </div>
+            <EmptyState
+              icon={SearchX}
+              title="No matching ledger entries"
+              line="Clear the account or status filter to view all entries."
+              action={
+                <Button className={cn(CTA, PRESS)} onClick={reset}>
+                  Reset filters
+                </Button>
+              }
+            />
           ) : (
-            <p className="px-5 py-14 text-center text-sm text-muted-foreground">No money has moved yet. Lock a milestone to see it here.</p>
+            <EmptyState
+              icon={BookOpen}
+              title="No entries yet"
+              line="No money has moved yet. Lock a milestone to see it here."
+              action={
+                <Button asChild className={cn(CTA, PRESS)}>
+                  <Link to="/contracts">Go to contracts</Link>
+                </Button>
+              }
+            />
           )
         ) : (
           <>

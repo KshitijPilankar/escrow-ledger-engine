@@ -1,34 +1,17 @@
 import { use, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
-import { animate, motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Slider } from 'radix-ui'
 import { cn } from 'cn'
-import { EASE_OUT, GLIDE } from '@/lib/motion'
 import { FOCUS } from '../how-it-works/kit'
 import { LiveDrag } from './live'
+import { GLIDE } from '@/lib/motion'
 import { MAX_TOTAL, MIN_TOTAL, clampTotal, rupees } from './plan'
+import { OdometerAmount } from '@/components/motion/OdometerAmount'
 
-/** A rupee figure that counts to its next value, or jumps to it during a slider drag. It writes to the node, so a drag never renders React once per frame. */
+/** A rupee figure that rolls to its next value, or jumps to it during a slider drag. */
 export function Rupees({ value, className }: { value: number; className?: string }) {
-  const el = useRef<HTMLSpanElement>(null)
-  const shown = useRef(value)
-  const [first] = useState(() => rupees(value))
-  const reduce = useReducedMotion()
   const { live } = use(LiveDrag)
-  // Before paint, so during a drag the figure changes in the same frame as the thumb.
-  useLayoutEffect(() => {
-    const show = (n: number) => {
-      shown.current = n
-      if (el.current) el.current.textContent = rupees(Math.round(n))
-    }
-    if (reduce || live) return show(value)
-    const run = animate(shown.current, value, { duration: 0.4, ease: EASE_OUT, onUpdate: show })
-    return () => run.stop()
-  }, [value, reduce, live])
-  return (
-    <span ref={el} className={cn('tabular-nums', className)}>
-      {first}
-    </span>
-  )
+  return <OdometerAmount paise={Math.round(value) * 100} short animated={!live} className={className} />
 }
 
 interface SegmentedProps<T> {
@@ -139,7 +122,7 @@ export function Range({ label, valueText, value, min, max, step, onChangeStart, 
         aria-label={label}
         aria-valuetext={valueText}
         className={cn(
-          'relative block size-4 rounded-full border-4 border-indigo-500 bg-white transition-[box-shadow] duration-150 outline-none after:absolute after:-inset-4 after:rounded-full',
+          'relative block size-4 rounded-full border-4 border-indigo-500 bg-white transition-[box-shadow] duration-150 outline-none after:absolute after:-inset-[18px] after:rounded-full',
           'hover:ring-4 hover:ring-indigo-500/25 focus-visible:ring-4 focus-visible:ring-indigo-400/50',
         )}
       />

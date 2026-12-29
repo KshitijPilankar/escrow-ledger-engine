@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, CreditCard, FileCheck2, Landmark, Lock, RotateCcw, Unlock, Wallet, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
-import { AnimatedInr } from '@/components/animated-inr'
+import { OdometerAmount } from '@/components/motion/OdometerAmount'
 import { formatInr } from '@/lib/api'
 import { EASE_OUT } from '@/lib/motion'
 import { useOnStage } from '@/lib/use-on-stage'
@@ -80,7 +80,7 @@ function Node({ icon: Icon, label, sub, paise, active, tone }: { icon: LucideIco
     >
       <Icon className={cn('size-5 transition-colors duration-300', active ? NODE_TONE[tone].icon : 'text-zinc-500')} strokeWidth={1.7} aria-hidden />
       <span className="mt-2.5 text-xs font-medium text-zinc-300">{label}</span>
-      <AnimatedInr paise={paise} short className="mt-0.5 text-[15px] font-medium text-white tabular-nums" />
+      <OdometerAmount paise={paise} short className="mt-0.5 text-[15px] font-medium text-white tabular-nums" />
       <span className="mt-0.5 text-xs text-zinc-400">{sub}</span>
     </div>
   )

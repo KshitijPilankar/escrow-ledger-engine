@@ -4,8 +4,10 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, FileText, Search } from 'lucide-react'
+import { Download, FileText, ReceiptText, Search } from 'lucide-react'
 import { cn } from 'cn'
+import { EmptyState } from '@/components/empty-state'
+import { OdometerAmount } from '@/components/motion/OdometerAmount'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -14,7 +16,7 @@ import { TX_LABEL } from '@/lib/domain'
 import { useSession } from '@/lib/session-context'
 import { escrowTotals, useWorkspace, type WorkspaceData } from '@/lib/workspace'
 import { plural } from './overview/model'
-import { DIVIDE, ErrorBanner, RULE, Rupees, Segmented, STROKE, SURFACE } from './overview/parts'
+import { DIVIDE, ErrorBanner, RULE, Segmented, STROKE, SURFACE } from './overview/parts'
 import { CTA, PRESS } from './workspace/press'
 import { amountText, downloadCsv, ledgerRows, stamp, STATUS, walletRows, type Source, type TxRow } from './payments/model'
 import { ReceiptDrawer } from './payments/ReceiptDrawer'
@@ -58,7 +60,7 @@ function Figures({ user, data, onWithdraw }: { user: SessionUser; data: Workspac
           <div key={f.label} className="relative min-w-0 px-5 py-4 sm:py-5">
             <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
             <dd className="mt-1.5">
-              <Rupees text={formatInrShort(f.paise)} className="block text-[26px] leading-tight lg:text-[32px]" />
+              <OdometerAmount paise={f.paise} short serif className="block text-[26px] leading-tight lg:text-[32px]" />
               <span className="mt-1 block text-xs text-muted-foreground">{f.note}</span>
               {f.withdraw && (
                 <Button size="sm" className={cn(CTA, PRESS, 'absolute top-3 right-3 h-8 rounded-lg px-3')} disabled={f.paise <= 0} onClick={f.withdraw}>
@@ -225,15 +227,28 @@ function Ledger({ user, data, entries, entriesError }: { user: SessionUser; data
 
       <div className={cn(SURFACE, '@container mt-3 overflow-hidden')}>
         {filtered.length === 0 ? (
-          <div className="px-5 py-14 text-center text-sm text-muted-foreground">
-            {rows.length > 0 ? (
-              <p>No transaction matches.</p>
-            ) : source === 'wallet' && data.ledger?.length ? (
-              <p>Nothing has reached your wallet yet. The escrow ledger shows what is locked and released.</p>
-            ) : (
-              <p>No money has moved yet. Lock a milestone to see it here.</p>
-            )}
-          </div>
+          <EmptyState
+            icon={rows.length > 0 ? Search : ReceiptText}
+            title={rows.length > 0 ? 'No transaction matches' : 'No transactions yet'}
+            line={
+              rows.length > 0
+                ? 'Nothing fits this search and status.'
+                : source === 'wallet' && data.ledger?.length
+                  ? 'Nothing has reached your wallet yet. The escrow ledger shows what is locked.'
+                  : 'Money shows up here once a milestone is locked.'
+            }
+            action={
+              rows.length > 0 ? (
+                <Button className={cn(CTA, PRESS)} onClick={reset}>
+                  Reset filters
+                </Button>
+              ) : (
+                <Button asChild className={cn(CTA, PRESS)}>
+                  <Link to="/contracts">Go to contracts</Link>
+                </Button>
+              )
+            }
+          />
         ) : (
           <table role="table" className="block w-full @2xl:table">
             <thead role="rowgroup" className="sr-only @2xl:not-sr-only @2xl:table-header-group">

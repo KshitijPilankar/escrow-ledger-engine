@@ -105,9 +105,17 @@ function Hero({ onFilm }: { onFilm: () => void }) {
   const cardY = useTransform(scrollY, [0, 700], [0, reduce ? 0 : -36])
   const cardTilt = useTransform(scrollY, [0, 700], [0, reduce ? 0 : 7])
   const cardScale = useTransform(scrollY, [0, 700], [1, reduce ? 1 : 0.965])
+  // The whole hero draws back into a rounded sheet. Identity at rest, so nothing changes before the first scroll.
+  const shrink = useTransform(scrollY, [0, 500], [1, 0.97])
+  const clip = useTransform(scrollY, [0, 500], ['inset(0px round 0px)', 'inset(0px round 28px)'])
 
   return (
-    <section data-nav-theme="dark" className="relative isolate flex min-h-[max(100svh,720px)] flex-col overflow-hidden text-mist">
+    <motion.section
+      data-nav-theme="dark"
+      data-hero
+      style={reduce ? undefined : { scale: shrink, clipPath: clip, transformOrigin: '50% 100%' }}
+      className="relative isolate flex min-h-[max(100svh,720px)] flex-col overflow-hidden text-mist"
+    >
       <HeroSky />
       <motion.div style={{ y: lift, opacity: fade }} className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center px-5 pt-36 text-center sm:px-8 sm:pt-44">
         <Reveal now>
@@ -160,7 +168,7 @@ function Hero({ onFilm }: { onFilm: () => void }) {
       >
         <FilmButton onClick={onFilm} />
       </motion.div>
-    </section>
+    </motion.section>
   )
 }
 

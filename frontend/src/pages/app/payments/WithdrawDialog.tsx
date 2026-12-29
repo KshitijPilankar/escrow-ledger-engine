@@ -52,7 +52,11 @@ export function WithdrawDialog({ onClose, onDone }: { onClose: () => void; onDon
     setError('')
     try {
       const payout = await api.payouts.withdraw(paise, key.current.value)
-      toast.success(`${formatInrShort(payout.amountPaise)} withdrawn`, { description: payout.referenceCode })
+      toast.success(`${formatInrShort(payout.amountPaise)} withdrawn`, {
+        description: payout.referenceCode,
+        duration: 6000,
+        action: { label: 'Copy reference', onClick: () => void navigator.clipboard?.writeText(payout.referenceCode) },
+      })
       onDone()
       onClose()
     } catch (err) {
