@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { AuthLayout, type AuthLayoutProps, type AuthMode, type AuthValues } from '@/components/auth/AuthLayout'
 import { WorkspaceSkeleton } from '@/components/page-skeleton'
 import { api, isApiError, wasSignedIn } from '@/lib/api'
-import { useDevMode } from '@/lib/dev'
+import { useDemoAvailable } from '@/lib/dev'
 import { lastAuthWasGoogle, leaveForGoogle, rememberAuthMethod } from '@/lib/google-auth'
 import { useSession } from '@/lib/session-context'
 import { useWorkspaceTheme } from '@/lib/theme'
@@ -27,8 +27,8 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState(params.get('error') === 'oauth' ? 'Google sign-in didn’t finish. Try again.' : '')
   const [googleLastUsed] = useState(lastAuthWasGoogle)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  // The demo accounts exist only while the server runs the dev profile.
-  const dev = useDevMode({ probe: true })
+  // The server says whether the demo is switched on.
+  const demo = useDemoAvailable()
 
   if (status === 'ready' && user) return <Navigate to={from} replace />
   // Probably signed in already: don't flash the form before the redirect.
@@ -88,7 +88,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       error={error}
       fieldErrors={fieldErrors}
       google={{ lastUsed: googleLastUsed, onLeave: () => leaveForGoogle(from) }}
-      demoAvailable={dev}
+      demoAvailable={demo === true}
     />
   )
 }

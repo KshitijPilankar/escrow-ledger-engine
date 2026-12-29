@@ -1,6 +1,7 @@
 package com.example.escrow.service;
 
 import com.example.escrow.domain.ContractStatus;
+import com.example.escrow.domain.Milestone;
 import com.example.escrow.domain.MilestoneStatus;
 import com.example.escrow.idempotency.IdempotencyStore;
 import com.example.escrow.ledger.MilestoneDao;
@@ -75,6 +76,10 @@ public class PaymentService {
         }
         if (milestone.amountPaise() < MIN_ORDER_PAISE) {
             throw ApiException.unprocessable("AMOUNT_TOO_SMALL", "The payment gateway needs at least ₹1");
+        }
+
+        if (milestone.amountPaise() > Milestone.MAX_AMOUNT_PAISE) {
+            throw ApiException.unprocessable("INVALID_AMOUNT", Milestone.MAX_AMOUNT_MESSAGE);
         }
 
         RazorpayProperties.Mode mode = properties.mode();

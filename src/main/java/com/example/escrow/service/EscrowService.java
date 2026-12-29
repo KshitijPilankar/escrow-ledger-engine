@@ -4,6 +4,7 @@ import com.example.escrow.aop.AuditContext;
 import com.example.escrow.aop.Audited;
 import com.example.escrow.aop.RetryOnDeadlock;
 import com.example.escrow.domain.ContractStatus;
+import com.example.escrow.domain.Milestone;
 import com.example.escrow.domain.MilestoneStatus;
 import com.example.escrow.domain.TransitionPolicy;
 import com.example.escrow.idempotency.IdempotencyStore;
@@ -110,6 +111,10 @@ public class EscrowService {
                     "Contract must be ACTIVE before funding milestones (current: " + contract.status() + ")");
         }
         TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.FUNDED);
+        // Rows saved before the limit existed
+        if (milestone.amountPaise() > Milestone.MAX_AMOUNT_PAISE) {
+            throw ApiException.unprocessable("INVALID_AMOUNT", Milestone.MAX_AMOUNT_MESSAGE);
+        }
 
         // 4. Post double-entry FUND transaction and update milestone status via JDBC
         postFunding(userId, milestone, external.id(), escrow.id());

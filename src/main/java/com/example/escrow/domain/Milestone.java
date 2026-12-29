@@ -20,6 +20,10 @@ import java.time.Instant;
 @Table(name = "milestones")
 public class Milestone {
 
+    /** ₹1 crore. Keeps balances far from overflow and from amounts the browser cannot hold exactly. */
+    public static final long MAX_AMOUNT_PAISE = 1_000_000_000L;
+    public static final String MAX_AMOUNT_MESSAGE = "A milestone can be at most ₹1,00,00,000";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

@@ -18,6 +18,8 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
 
+import java.time.Clock;
+
 @Configuration
 public class SecurityConfig {
 
@@ -26,6 +28,30 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public FilterRegistrationBean<SecurityHeadersFilter> securityHeadersFilterRegistration() {
+        FilterRegistrationBean<SecurityHeadersFilter> registration =
+                new FilterRegistrationBean<>(new SecurityHeadersFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(
+            ObjectMapper objectMapper,
+            @Value("${escrow.rate-limit.enabled:true}") boolean enabled,
+            @Value("${escrow.rate-limit.login:10}") int login,
+            @Value("${escrow.rate-limit.register:5}") int register,
+            @Value("${escrow.rate-limit.order:20}") int order,
+            @Value("${escrow.rate-limit.upload:20}") int upload) {
+        FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(new RateLimitFilter(
+                new RateLimitFilter.Limits(login, register, order, upload), objectMapper, Clock.systemUTC()));
+        registration.setEnabled(enabled);
+        // Just after the session filter
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 11);
+        return registration;
     }
 
     @Bean

@@ -501,7 +501,7 @@ const THEMES: { id: ThemePreference; label: string }[] = [
 
 function Workspace({ user, onClear }: { user: SessionUser; onClear: () => void }) {
   const { preference, setTheme } = useTheme()
-  const dev = useDevMode({ probe: false })
+  const dev = useDevMode()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)

@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -66,6 +67,7 @@ public class ContractController {
             String description,
             @NotNull(message = "Amount in paise is required")
             @Positive(message = "Amount in paise must be positive")
+            @Max(value = Milestone.MAX_AMOUNT_PAISE, message = Milestone.MAX_AMOUNT_MESSAGE)
             Long amountPaise,
             @NotNull(message = "Due date is required")
             @Future(message = "Due date must be in the future")

@@ -8,8 +8,9 @@ import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 /**
- * Razorpay keys. With none set, funding stays simulated. With all three set, funding goes through
- * Razorpay. Anything in between stops startup, so a typo cannot silently fall back to free funding.
+ * Razorpay keys. With none set, funding stays simulated, except in prod where startup fails. With all
+ * three set, funding goes through Razorpay. Anything in between stops startup, so a typo cannot silently
+ * fall back to free funding.
  */
 @Component
 public class RazorpayProperties {
@@ -39,6 +40,11 @@ public class RazorpayProperties {
         if (set != 0 && set != 3) {
             throw new IllegalStateException(
                     "Set all of RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET, or none of them");
+        }
+        // Without keys the simulated /fund route creates money, which a deployed app must never do.
+        if (!enabled() && environment.acceptsProfiles(Profiles.of("prod"))) {
+            throw new IllegalStateException("The prod profile needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and "
+                    + "RAZORPAY_WEBHOOK_SECRET (test-mode keys work)");
         }
         // The dev profile publishes demo passwords, so it must never take real money.
         if (enabled() && mode() == Mode.LIVE && environment.acceptsProfiles(Profiles.of("dev"))) {

@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { AlertCircle, ArrowRight, Briefcase, Check, Laptop, Loader2, Scale, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ArrowRight, Briefcase, Check, Laptop, Loader2, type LucideIcon } from 'lucide-react'
 import { RadioGroup } from 'radix-ui'
 import { toast } from 'sonner'
 import { cn } from 'cn'
@@ -8,14 +8,14 @@ import { LedgerGrid, Spotlight, trackPointer } from '@/components/auth/AuthLayou
 import { Brand } from '@/components/brand'
 import { WorkspaceSkeleton } from '@/components/page-skeleton'
 import { Button } from '@/components/ui/button'
-import { api, roleLabel, wasSignedIn, type UserRole } from '@/lib/api'
-import { DEV_ACCOUNTS, useDemoAvailable } from '@/lib/dev'
+import { api, roleLabel, wasSignedIn } from '@/lib/api'
+import { DEMO_ACCOUNTS, useDemoAvailable, type DemoRole } from '@/lib/dev'
 import { demoMoneyNote, usePaymentsConfig } from '@/lib/razorpay'
 import { useSession } from '@/lib/session-context'
 import { useWorkspaceTheme } from '@/lib/theme'
 
 // Full class names, so Tailwind finds them. `in-data-[state=checked]` follows the card's own state.
-const LOOK: Record<UserRole, { icon: LucideIcon; body: string; card: string; tint: string; dot: string }> = {
+const LOOK: Record<DemoRole, { icon: LucideIcon; body: string; card: string; tint: string; dot: string }> = {
   CLIENT: {
     icon: Briefcase,
     body: 'Create contracts, lock funds in escrow, and approve deliveries.',
@@ -30,31 +30,17 @@ const LOOK: Record<UserRole, { icon: LucideIcon; body: string; card: string; tin
     tint: 'in-data-[state=checked]:text-emerald-400',
     dot: 'bg-emerald-400',
   },
-  ARBITRATOR: {
-    icon: Scale,
-    body: 'Review milestone disputes and resolve escrow splits fairly.',
-    card: 'data-[state=checked]:border-amber-400/70 data-[state=checked]:bg-amber-500/[0.06]',
-    tint: 'in-data-[state=checked]:text-amber-400',
-    dot: 'bg-amber-400',
-  },
-  ADMIN: {
-    icon: ShieldCheck,
-    body: 'Audit the full double-entry ledger and monitor platform activity.',
-    card: 'data-[state=checked]:border-sky-400/70 data-[state=checked]:bg-sky-500/[0.06]',
-    tint: 'in-data-[state=checked]:text-sky-400',
-    dot: 'bg-sky-400',
-  },
 }
 
 const FOOTER_LINK = 'rounded-md py-2 transition-colors outline-none hover:text-zinc-200 focus-visible:ring-3 focus-visible:ring-ring/50'
 
-/** /demo: one-click sign-in to the seeded accounts. They exist only while the server runs the dev profile. */
+/** /demo: one-click sign-in to the demo client or freelancer, while the server has the demo switched on. */
 export default function DemoAccessPage() {
   const config = usePaymentsConfig()
   const { user, status } = useSession()
   const available = useDemoAvailable()
   useWorkspaceTheme()
-  const [role, setRole] = useState<UserRole | null>(null)
+  const [role, setRole] = useState<DemoRole | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -65,13 +51,12 @@ export default function DemoAccessPage() {
   if (available === null) return <WorkspaceSkeleton path="/demo" />
 
   /** The page moves on by itself once the session changes. */
-  async function open(next: UserRole | null) {
-    const account = DEV_ACCOUNTS.find((a) => a.role === next)
-    if (!account || busy) return
+  async function open(next: DemoRole | null) {
+    if (!next || busy) return
     setError('')
     setBusy(true)
     try {
-      const me = await api.auth.login(account.email, account.password)
+      const me = await api.auth.demo(next)
       toast.success(`Signed in as ${me.fullName}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign in. Try again.')
@@ -89,8 +74,8 @@ export default function DemoAccessPage() {
     if (e.key === 'Enter' && card.value === role) e.currentTarget.requestSubmit()
     else if (/^Arrow/.test(e.key)) {
       const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1
-      const from = DEV_ACCOUNTS.findIndex((a) => a.role === card.value)
-      setRole(DEV_ACCOUNTS[(from + step + DEV_ACCOUNTS.length) % DEV_ACCOUNTS.length].role)
+      const from = DEMO_ACCOUNTS.findIndex((a) => a.role === card.value)
+      setRole(DEMO_ACCOUNTS[(from + step + DEMO_ACCOUNTS.length) % DEMO_ACCOUNTS.length].role)
     }
   }
 
@@ -122,13 +107,13 @@ export default function DemoAccessPage() {
 
           <RadioGroup.Root
             value={role ?? ''}
-            onValueChange={(next) => setRole(next as UserRole)}
+            onValueChange={(next) => setRole(next as DemoRole)}
             disabled={busy}
             aria-labelledby="demo-title"
             aria-describedby="demo-hint"
             className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
-            {DEV_ACCOUNTS.map(({ role: value, name }) => {
+            {DEMO_ACCOUNTS.map(({ role: value, name }) => {
               const { icon: Icon, body, card, tint, dot } = LOOK[value]
               return (
                 <RadioGroup.Item

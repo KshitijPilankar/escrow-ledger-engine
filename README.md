@@ -200,11 +200,17 @@ SPRING_DATASOURCE_USERNAME=${{MySQL.MYSQLUSER}}
 SPRING_DATASOURCE_PASSWORD=${{MySQL.MYSQLPASSWORD}}
 ```
 
-The URL must start with `jdbc:mysql://`; Railway's own `MYSQL_URL` does not. Flyway creates the schema on first start. The `prod` profile seeds no accounts, and registration only creates clients and freelancers.
+The URL must start with `jdbc:mysql://`; Railway's own `MYSQL_URL` does not. Flyway creates the schema on first start. The `prod` profile seeds no admin or arbitrator, and registration only creates clients and freelancers. It also switches off any `@escrow.test` admin or arbitrator left in the database by an earlier `dev` run.
 
-### Razorpay (optional)
+`prod` will not start without the three Razorpay variables below (test-mode keys are enough), because simulated funding would let anyone create money.
 
-With none of these set, funding is simulated. With all three set, clients fund milestones through Razorpay Checkout. Setting only one or two stops startup, and so do live keys on the `dev` profile.
+### Portfolio demo
+
+Set `ESCROW_DEMO_LOGIN=true` to offer **Try live demo** on a `prod` deployment. Visitors sign in as the demo client or demo freelancer by role, through `POST /api/auth/demo`. The accounts get random passwords, so the browser never holds a credential, and no privileged account can be opened this way. It is refused with live Razorpay keys. Do not run a public site on the `dev` profile: its admin password is in this repository.
+
+### Razorpay (required in `prod`)
+
+With none of these set, funding is simulated (`prod` refuses to start instead). With all three set, clients fund milestones through Razorpay Checkout. Setting only one or two stops startup, and so do live keys on the `dev` profile.
 
 ```
 RAZORPAY_KEY_ID=rzp_test_...
@@ -225,7 +231,7 @@ Not ready for other people's money: there are no payouts, escrow refunds and rec
 | Client | `client@escrow.test` | `Client@1234` |
 | Freelancer | `freelancer@escrow.test` | `Freelancer@1234` |
 
-The login page shows a **Demo quick-fill** panel in the `dev` profile.
+These passwords exist only for local `dev` runs. The browser never receives them: `/app/demo` offers the client and freelancer by role, so sign in as arbitrator or admin with the form.
 
 ---
 
@@ -262,6 +268,7 @@ JSON over HTTP with a session cookie (`ESCROW_SESSION`, `HttpOnly`, `SameSite=La
 | Method and path | Who |
 |---|---|
 | `POST /api/auth/register`, `/login`, `/logout` | anyone |
+| `GET`, `POST /api/auth/demo` (POST is a 404 while the demo is off) | anyone |
 | `GET /api/auth/me` | signed in |
 | `POST /api/contracts` | client |
 | `POST /api/contracts/{id}/accept` | that freelancer |

@@ -30,11 +30,7 @@ public class SessionFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        String path = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
-            path = path.substring(contextPath.length());
-        }
+        String path = RequestPaths.of(request);
 
         if (!path.startsWith("/api/")) {
             filterChain.doFilter(request, response);
@@ -44,6 +40,8 @@ public class SessionFilter extends OncePerRequestFilter {
         // Razorpay calls the webhook from its own servers; its signature is checked instead
         if ("/api/auth/register".equals(path) || "/api/auth/login".equals(path)
                 || "/api/webhooks/razorpay".equals(path)
+                // Takes a role, never a password, and is a 404 while the demo is off
+                || "/api/auth/demo".equals(path)
                 // Public so the signed-out pages can say whether payments are simulated or Razorpay
                 || ("/api/payments/razorpay/config".equals(path) && "GET".equals(request.getMethod()))) {
             filterChain.doFilter(request, response);

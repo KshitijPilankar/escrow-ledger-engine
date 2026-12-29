@@ -1,6 +1,6 @@
 /*
  * DevRoleSwitcher behaviour. Loaded ONLY in the dev profile (footer.jspf), so a production page
- * never carries this script or the bar markup. One click signs in as a seeded role: no logout step.
+ * never carries this script or the bar markup. One click signs in as a demo role: no logout step.
  *
  * Every tab shares one session cookie, so a sign-in here would leave other open tabs holding a dead
  * CSRF token. After a switch this tab publishes the new user (BroadcastChannel, with a storage
@@ -36,10 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         ui.withBusy(choice, async () => {
             try {
-                const user = await api.request('/api/auth/login', {
+                const user = await api.request('/api/auth/demo', {
                     method: 'POST',
                     idempotent: false,
-                    body: { email: choice.dataset.email, password: choice.dataset.pass }
+                    body: { role: choice.dataset.devRole }
                 });
                 // The login rotated the session: take the new token before anything else is sent.
                 api.setCsrfToken(user.csrfToken);

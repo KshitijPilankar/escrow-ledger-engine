@@ -42,7 +42,7 @@ export interface AuthLayoutProps {
     /** Runs on click, just before the browser leaves for Google. */
     onLeave: () => void
   }
-  /** Links to /demo. False unless the server runs the dev profile. */
+  /** Links to /demo. False unless the server has the demo switched on. */
   demoAvailable: boolean
 }
 

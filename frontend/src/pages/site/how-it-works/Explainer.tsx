@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useMotionValue } from 'framer-motion'
 import { cn } from 'cn'
-import { useDevMode } from '@/lib/dev'
+import { useDemoAvailable } from '@/lib/dev'
 import { Reveal } from '../parts'
 import { EscrowExplainerVideo, type ExplainerHandle } from './EscrowExplainerVideo'
 import { Arrow, BUTTON, FOCUS, Heading, Section, toSimulator } from './kit'
@@ -20,9 +20,9 @@ const CHAPTERS = [
   { frame: 499, title: 'Approve & settle', body: 'Instant payout, zero commission' },
 ] as const
 
-/** Same rule as the FAQ: the demo accounts exist only under the dev profile, anywhere else the live demo is the simulator. */
+/** Same rule as the FAQ: with the demo switched off, the live demo is the simulator. */
 function LiveDemo() {
-  const demoAccounts = useDevMode({ probe: false })
+  const demoAccounts = useDemoAvailable()
   const className = cn(BUTTON, '-ml-3 px-3 text-zinc-200 hover:text-white')
   const label = (
     <>

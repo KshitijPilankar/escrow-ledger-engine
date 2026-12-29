@@ -609,6 +609,18 @@ export const api = {
       session.publish(user)
       return user
     },
+    /** Signs in to a demo account by role. The server holds the credentials. */
+    async demo(role: 'CLIENT' | 'FREELANCER'): Promise<SessionUser> {
+      const user = await request<SessionUser>('/api/auth/demo', {
+        method: 'POST',
+        body: { role },
+        idempotent: false,
+      })
+      unlockWrites()
+      setSessionUser(user)
+      session.publish(user)
+      return user
+    },
     register: (req: RegisterRequest) =>
       request<UserSummary>('/api/auth/register', { method: 'POST', body: req, idempotent: false }),
     async logout(): Promise<void> {

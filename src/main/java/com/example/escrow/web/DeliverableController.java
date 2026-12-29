@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,22 +38,18 @@ public class DeliverableController {
 
         DeliverableDao.DeliverableDownload download = deliverableService.downloadDeliverable(userId, role, id);
 
-        MediaType mediaType;
-        try {
-            mediaType = MediaType.parseMediaType(download.contentType());
-        } catch (InvalidMediaTypeException ex) {
-            mediaType = MediaType.APPLICATION_OCTET_STREAM;
-        }
+        // Again on the way out, for files stored before uploads were checked
+        MediaType mediaType = MediaType.parseMediaType(
+                DeliverableService.normalizeContentType(download.contentType()));
 
         ContentDisposition disposition = ContentDisposition.attachment()
-                .filename(download.fileName(), StandardCharsets.UTF_8)
+                .filename(DeliverableService.sanitizeFileName(download.fileName()), StandardCharsets.UTF_8)
                 .build();
 
         return ResponseEntity.ok()
                 .contentType(mediaType)
                 .contentLength(download.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .header("X-Content-Type-Options", "nosniff")
                 .body(download.content());
     }
 }

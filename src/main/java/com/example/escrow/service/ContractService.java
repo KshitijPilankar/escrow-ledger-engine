@@ -114,6 +114,9 @@ public class ContractService {
         if (amountPaise == null || amountPaise <= 0) {
             throw ApiException.unprocessable("INVALID_AMOUNT", "Milestone amount must be greater than zero");
         }
+        if (amountPaise > Milestone.MAX_AMOUNT_PAISE) {
+            throw ApiException.unprocessable("INVALID_AMOUNT", Milestone.MAX_AMOUNT_MESSAGE);
+        }
 
         int nextSeq = milestoneRepository.findMaxSeqByContractId(contractId) + 1;
         String cleanDescription = description != null ? description.trim() : null;

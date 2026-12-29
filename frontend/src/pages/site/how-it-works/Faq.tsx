@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion, type Transition } from 'framer-motion'
 import { Plus } from 'lucide-react'
 import { cn } from 'cn'
-import { useDevMode } from '@/lib/dev'
+import { useDemoAvailable } from '@/lib/dev'
 import { Reveal } from '../parts'
 import { Arrow, BUTTON, FOCUS, Heading, Section, toSimulator } from './kit'
 
@@ -58,8 +58,8 @@ function Question({ id, q, a, open, onToggle }: { id: string; q: string; a: stri
 }
 
 export function Faq() {
-  // The demo accounts exist only under the dev profile. Anywhere else the live demo is the simulator above.
-  const demoAccounts = useDevMode({ probe: false })
+  // With the demo switched off, the live demo is the simulator above.
+  const demoAccounts = useDemoAvailable()
   const [open, setOpen] = useState<number | null>(0)
   const demo = 'Try live demo'
   const demoClass = cn('inline-flex h-11 items-center rounded-lg px-2 text-sm font-medium text-zinc-300 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white', FOCUS)

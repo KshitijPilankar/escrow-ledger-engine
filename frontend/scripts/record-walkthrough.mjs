@@ -6,7 +6,7 @@
  *
  * Output: frontend/recordings/latest-walkthrough.webm, plus .mp4 when ffmpeg is in PATH.
  *
- * The server must run the dev profile: sign-in goes through the demo accounts on /app/demo, so no
+ * The server must have the demo login on (the dev profile does): sign-in goes through the demo accounts on /app/demo, so no
  * password is kept here. The tour only reads (it creates, funds and approves nothing), so it can run repeatedly.
  * Each scene holds until a fixed mark on the clock, which keeps the length steady on slow machines.
  */
@@ -37,8 +37,8 @@ async function checkServer() {
     throw new Error(`Nothing answers at ${BASE_URL}. Start the Spring Boot app first, or set BASE_URL.`)
   }
   if (!app.ok) throw new Error(`${BASE_URL}/app/ answered ${app.status}. Build the frontend (npm run build) and restart the server.`)
-  const dev = await get('/dev/ui-kit', 'HEAD')
-  if (!dev.ok) throw new Error(`${BASE_URL} is not running the dev profile, so there are no demo accounts to sign in with.`)
+  const demo = await get('/api/auth/demo')
+  if (!demo.ok || !(await demo.json()).login) throw new Error(`${BASE_URL} has the demo login switched off, so there is no demo account to sign in with.`)
 }
 
 async function launch() {

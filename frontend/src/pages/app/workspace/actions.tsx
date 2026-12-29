@@ -424,6 +424,9 @@ function CreateContractDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** ₹1 crore in paise. The server enforces the same limit (Milestone.MAX_AMOUNT_PAISE). */
+const MAX_MILESTONE_PAISE = 1_000_000_000
+
 const REVIEW_HOURS = ['24', '48', '72', '120'] as const
 
 /** Segmented control for the review window: one hairline track, a highlight that glides to the pick, arrow keys move it. */
@@ -494,6 +497,7 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
     e.preventDefault()
     if (!title.trim()) return setError('Name the milestone, like “First draft of the logo”.')
     if (!paise || paise <= 0) return setError('Enter an amount greater than ₹0, like 15,000.')
+    if (paise > MAX_MILESTONE_PAISE) return setError('A milestone can be at most ₹1,00,00,000.')
     const dueDate = new Date(due)
     if (Number.isNaN(dueDate.getTime()) || dueDate.getTime() <= Date.now()) return setError('Pick a due date in the future.')
     setBusy(true)

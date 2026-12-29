@@ -2,6 +2,7 @@ package com.example.escrow.dev;
 
 import com.example.escrow.domain.Contract;
 import com.example.escrow.domain.UserRole;
+import com.example.escrow.security.DemoLogin;
 import com.example.escrow.service.ContractService;
 import com.example.escrow.service.DeliverableService;
 import com.example.escrow.service.DisputeService;
@@ -12,7 +13,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -36,8 +38,7 @@ import java.util.UUID;
  * which keeps the ledger and audit log consistent. Turn off with {@code escrow.demo.seed=false}.
  */
 @Component
-@Profile("dev")
-@Order(2)
+@Order(3)
 @ConditionalOnProperty(name = "escrow.demo.seed", havingValue = "true", matchIfMissing = true)
 public class DemoContractSeeder implements ApplicationRunner {
 
@@ -50,6 +51,8 @@ public class DemoContractSeeder implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final EntityManager entityManager;
     private final TransactionTemplate transaction;
+    /** Dev, or a deployment with the demo login on. */
+    private final boolean wanted;
 
     public DemoContractSeeder(ContractService contracts,
                               EscrowService escrow,
@@ -57,7 +60,10 @@ public class DemoContractSeeder implements ApplicationRunner {
                               DisputeService disputes,
                               JdbcTemplate jdbc,
                               EntityManager entityManager,
-                              PlatformTransactionManager transactionManager) {
+                              PlatformTransactionManager transactionManager,
+                              DemoLogin demoLogin,
+                              Environment environment) {
+        this.wanted = demoLogin.enabled() || environment.acceptsProfiles(Profiles.of("dev"));
         this.contracts = contracts;
         this.escrow = escrow;
         this.deliverables = deliverables;
@@ -71,6 +77,9 @@ public class DemoContractSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (!wanted) {
+            return;
+        }
         try {
             transaction.executeWithoutResult(status -> seedIfEmpty());
         } catch (RuntimeException e) {

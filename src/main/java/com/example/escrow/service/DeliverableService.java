@@ -12,6 +12,8 @@ import com.example.escrow.ledger.MilestoneDao;
 import com.example.escrow.web.ApiException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,19 +157,36 @@ public class DeliverableService {
         if (lastSlash >= 0) {
             base = base.substring(lastSlash + 1);
         }
-        String cleaned = base.replaceAll("[\\r\\n\"\\\\]", "_").trim();
+        String cleaned = base.replaceAll("[\\p{Cntrl}\"\\\\]", "_").trim();
         if (cleaned.isEmpty()) {
             return "deliverable";
         }
-        return cleaned.length() > 255 ? cleaned.substring(0, 255) : cleaned;
+        if (cleaned.length() <= 255) {
+            return cleaned;
+        }
+        // Never cut an emoji in half: MySQL would refuse the name.
+        return cleaned.substring(0, Character.isHighSurrogate(cleaned.charAt(254)) ? 254 : 255);
     }
 
+    /**
+     * The type the file can be served back with. A wildcard such as {@code text/*}, or anything that is not a
+     * plain header value, would make every download fail while the review window still ran out and paid.
+     */
     public static String normalizeContentType(String rawContentType) {
-        if (rawContentType == null || rawContentType.isBlank()) {
-            return "application/octet-stream";
+        String fallback = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+        if (rawContentType == null) {
+            return fallback;
         }
         String trimmed = rawContentType.trim();
-        return trimmed.length() > 100 ? trimmed.substring(0, 100) : trimmed;
+        if (trimmed.length() > 100 || !trimmed.chars().allMatch(c -> c >= 0x20 && c < 0x7f)) {
+            return fallback;
+        }
+        try {
+            MediaType parsed = MediaType.parseMediaType(trimmed);
+            return parsed.isWildcardType() || parsed.isWildcardSubtype() ? fallback : trimmed;
+        } catch (InvalidMediaTypeException e) {
+            return fallback;
+        }
     }
 
     private String toJson(Object value) {

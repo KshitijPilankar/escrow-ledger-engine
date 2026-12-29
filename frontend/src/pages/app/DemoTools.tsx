@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { api, firstName, formatInr, formatInrShort, formatWhen, getCsrfToken, refreshSession, uuid, type ContractDetail, type MilestoneResponse, type SessionUser } from '@/lib/api'
-import { DEV_ACCOUNTS } from '@/lib/dev'
 import { canReclaimNow } from '@/lib/domain'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -30,21 +29,6 @@ interface RaceResult {
   errors: number
   overpaidPaise: number
   milestoneTitle: string
-}
-
-const CLIENT = DEV_ACCOUNTS.find((a) => a.role === 'CLIENT')!
-const ADMIN = DEV_ACCOUNTS.find((a) => a.role === 'ADMIN')!
-
-async function rawLogin(email: string, password: string): Promise<string> {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ email, password }),
-  })
-  if (!res.ok) throw new Error('The demo client account could not sign in.')
-  const body = (await res.json()) as { csrfToken: string }
-  return body.csrfToken
 }
 
 /** Ten approvals, ten distinct idempotency keys, fired together. Bypasses the client's de-duplication on purpose. */
@@ -82,16 +66,15 @@ function TenApprovals({ user }: { user: SessionUser }) {
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<RaceResult | null>(null)
   const [error, setError] = useState('')
-  const asAdmin = user.role === 'ADMIN' && user.email === ADMIN.email
-  const allowed = asAdmin || user.role === 'CLIENT'
+  // Only the client may approve.
+  const allowed = user.role === 'CLIENT'
 
-  // Only the client may approve. The demo admin borrows the demo client's session, so it needs that client's work.
   const target = useMemo<Target | undefined>(
     () =>
       (data?.contracts ?? [])
-        .filter((c) => (asAdmin ? c.clientName === CLIENT.name : c.clientId === user.id))
+        .filter((c) => c.clientId === user.id)
         .flatMap((contract) => contract.milestones.filter((m) => m.status === 'SUBMITTED').map((m) => ({ contract, m })))[0],
-    [data, asAdmin, user.id],
+    [data, user.id],
   )
 
   async function run() {
@@ -100,19 +83,8 @@ function TenApprovals({ user }: { user: SessionUser }) {
     setError('')
     setResult(null)
     try {
-      let outcomes: Outcome[]
-      if (asAdmin) {
-        const clientCsrf = await rawLogin(CLIENT.email, CLIENT.password)
-        try {
-          outcomes = await fireTen(target.m.id, clientCsrf)
-        } finally {
-          // Always hand the session back to the admin, even if the run itself failed.
-          await rawLogin(ADMIN.email, ADMIN.password)
-        }
-      } else {
-        outcomes = await fireTen(target.m.id, getCsrfToken())
-      }
-      // Pick up the fresh CSRF token (admin path), then read what was really paid from the ledger.
+      const outcomes = await fireTen(target.m.id, getCsrfToken())
+      // Read what was really paid from the ledger.
       await refreshSession()
       const ledger = await api.inspector.ledger()
       const released = ledger.filter((r) => r.milestoneId === target.m.id && r.type === 'RELEASE').reduce((s, r) => s + r.amountPaise, 0)
@@ -141,7 +113,7 @@ function TenApprovals({ user }: { user: SessionUser }) {
       <p className="mt-1 text-sm text-muted-foreground">Sends ten approvals at the same instant. Only one should pay out.</p>
 
       {!allowed ? (
-        <Note>Sign in as the demo client or the demo admin to use this.</Note>
+        <Note>Sign in as the demo client to use this.</Note>
       ) : target ? (
         <div className="mt-3 rounded-xl border p-3.5">
           <p className="text-sm font-medium break-words">{target.m.title}</p>
@@ -149,14 +121,14 @@ function TenApprovals({ user }: { user: SessionUser }) {
             {target.contract.title} · {formatInr(target.m.amountPaise)}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            This releases the money to {target.contract.freelancerName}.{asAdmin && ` It runs as ${target.contract.clientName}, because only the client can approve, then signs you back in.`}
+            This releases the money to {target.contract.freelancerName}.
           </p>
           <Button onClick={() => void run()} disabled={running} className="mt-3 h-9">
             {running && <Loader2 className="animate-spin" aria-hidden />} Send 10 approvals
           </Button>
         </div>
       ) : (
-        !result && <Note>{asAdmin ? `Nothing to approve yet. ${firstName(CLIENT.name)} needs a milestone with delivered work.` : 'Nothing to approve yet. You need a milestone with delivered work.'}</Note>
+        !result && <Note>Nothing to approve yet. You need a milestone with delivered work.</Note>
       )}
 
       <AnimatePresence initial={false}>
@@ -248,7 +220,7 @@ function MoveDeadline({ user }: { user: SessionUser }) {
       <p className="mt-1 text-sm text-muted-foreground">Shows what happens when a review window or a due date runs out, without waiting for it.</p>
 
       {!allowed ? (
-        <Note>Sign in as the demo admin to use this.</Note>
+        <Note>Sign in as an admin to use this.</Note>
       ) : targets.length === 0 ? (
         <Note>No milestone has a deadline to move. Lock the money for one, or deliver work on it, then come back.</Note>
       ) : (

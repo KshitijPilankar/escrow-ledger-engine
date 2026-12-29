@@ -55,6 +55,14 @@ public class AuthService {
         return user;
     }
 
+    /** The seeded account behind a demo role. */
+    @Transactional(readOnly = true)
+    public User demoUser(String email, UserRole role) {
+        return userRepository.findByEmail(email)
+                .filter(u -> u.isActive() && u.getRole() == role)
+                .orElseThrow(() -> ApiException.notFound("DEMO_UNAVAILABLE", "The demo account is not available"));
+    }
+
     /** {@code firstTime}: this sign-in linked Google, so sessions opened with the old password must end. */
     public record GoogleSignIn(User user, boolean firstTime) {
     }
