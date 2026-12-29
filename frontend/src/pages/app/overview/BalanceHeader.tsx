@@ -12,7 +12,7 @@ import { DIVIDE, SURFACE } from './parts'
 export function BalanceHeader({ user, data, className }: { user: SessionUser; data: WorkspaceData; className?: string }) {
   const figures = figuresFor(user, data)
   return (
-    <section aria-label="Balances" className={cn(SURFACE, className)}>
+    <section data-tour="balances" aria-label="Balances" className={cn(SURFACE, className)}>
       <dl className={cn('grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0', DIVIDE)}>
         {figures.map((f, i) => (
           <div key={f.label} className="min-w-0 px-5 py-4 sm:py-5">

@@ -378,7 +378,7 @@ export default function PaymentsPage() {
 
   return (
     <div data-page="payments" className="space-y-6">
-      <header>
+      <header data-tour="page-header">
         <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Payments &amp; Receipts</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">{SUBTITLE[user.role]}</p>
       </header>

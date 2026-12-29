@@ -9,6 +9,7 @@ import { BadgeCheck, Eye, EyeOff, Loader2, Lock, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { FilterTabs } from '@/components/filter-tabs'
+import { useTour } from '@/components/tour/TourProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -196,7 +197,7 @@ function SettingsForm({ user, initial }: { user: SessionUser; initial: Settings 
 
   return (
     <div data-page="settings" className="space-y-6">
-      <header>
+      <header data-tour="page-header">
         <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Settings</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">Your profile, payouts and escrow preferences.</p>
       </header>
@@ -502,6 +503,7 @@ const THEMES: { id: ThemePreference; label: string }[] = [
 function Workspace({ user, onClear }: { user: SessionUser; onClear: () => void }) {
   const { preference, setTheme } = useTheme()
   const dev = useDevMode()
+  const tour = useTour()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
@@ -525,6 +527,14 @@ function Workspace({ user, onClear }: { user: SessionUser; onClear: () => void }
         <Segmented label="Theme" options={THEMES} value={preference} onChange={setTheme} className="grid w-full max-w-md [&>button]:px-1" />
         <p className={cn(HINT, 'mt-2')}>System matches your device theme automatically.</p>
       </Section>
+
+      {tour.available && (
+        <Section tight id="tour-title" title="Guided tour" description="A short walk through your workspace.">
+          <Button type="button" variant="outline" className="h-11 rounded-lg" onClick={tour.start}>
+            Replay guided tour
+          </Button>
+        </Section>
+      )}
 
       <Section tight id="session-title" title="Session" description="Signing out ends this session in every tab.">
         <dl className={cn('max-w-lg divide-y border-y text-sm', DIVIDE, RULE)}>

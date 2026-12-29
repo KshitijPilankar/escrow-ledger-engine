@@ -103,7 +103,7 @@ export default function DisputesPage() {
 
   return (
     <div data-page="disputes" className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header data-tour="page-header" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Disputes</h1>
           {cases && <p className="mt-1.5 text-sm text-muted-foreground tabular">{summary}</p>}

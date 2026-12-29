@@ -88,7 +88,7 @@ export default function ContractsPage() {
 
   return (
     <div>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <header data-tour="page-header" className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="editorial-serif text-3xl leading-tight tracking-tight sm:text-[36px]">Contracts</h1>
           {contracts.length > 0 && (

@@ -170,7 +170,7 @@ async function tour(page) {
   }
 
   // Marketing site
-  await page.goto(`${BASE_URL}/app/`)
+  await page.goto(`${BASE_URL}/app/?tour=off`)
   await page.getByRole('heading', { level: 1 }).waitFor()
   await holdUntil(4, 'Home: hero')
 

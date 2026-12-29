@@ -8,9 +8,11 @@ import { session } from '@/lib/api'
 import { resumeAfterGoogle } from '@/lib/google-auth'
 import { preloadCurrentPage } from '@/lib/pages'
 import { SessionProvider } from '@/lib/session-context'
+import { captureTourFlag } from '@/components/tour/storage'
 import App from './App'
 import './index.css'
 
+captureTourFlag()
 resumeAfterGoogle(import.meta.env.BASE_URL)
 session.start()
 preloadCurrentPage()

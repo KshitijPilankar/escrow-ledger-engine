@@ -6,6 +6,7 @@ import {
   ArrowUpLeft,
   Bell,
   BookOpenCheck,
+  CircleHelp,
   FileText,
   Home,
   LayoutDashboard,
@@ -29,6 +30,7 @@ import { cn } from 'cn'
 import { Brand, BrandMark } from '@/components/brand'
 import { WorkspacePageSkeleton, WorkspaceSkeleton } from '@/components/page-skeleton'
 import { StatusPill } from '@/components/status-pill'
+import { TourProvider, useTour } from '@/components/tour/TourProvider'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -78,7 +80,9 @@ export default function AppShell() {
   return (
     <WorkspaceProvider key={user.id} user={user}>
       <ActionsProvider>
-        <ShellLayout user={user} />
+        <TourProvider user={user}>
+          <ShellLayout user={user} />
+        </TourProvider>
       </ActionsProvider>
     </WorkspaceProvider>
   )
@@ -198,6 +202,16 @@ function ThemeToggle() {
 
 const chipDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
 
+function TourButton() {
+  const { available, start } = useTour()
+  if (!available) return null
+  return (
+    <IconAction label="Replay guided tour" onClick={start}>
+      <CircleHelp className="size-4" strokeWidth={STROKE} aria-hidden />
+    </IconAction>
+  )
+}
+
 /** What is waiting on the signed-in user, from the same list as Overview's "Needs your action". */
 function NotificationsBell({ user }: { user: SessionUser }) {
   const { data } = useWorkspace()
@@ -290,7 +304,7 @@ function PrimaryAction({ user }: { user: SessionUser }) {
   switch (user.role) {
     case 'CLIENT':
       return (
-        <Button className={cls} onClick={() => open({ kind: 'create-contract' })} aria-label="New contract">
+        <Button data-tour="primary-action" className={cls} onClick={() => open({ kind: 'create-contract' })} aria-label="New contract">
           <Plus aria-hidden /> <span className="hidden sm:inline">New contract</span>
         </Button>
       )
@@ -306,7 +320,7 @@ function PrimaryAction({ user }: { user: SessionUser }) {
       const n = data?.disputes?.length ?? 0
       return (
         <Button asChild className={cls}>
-          <Link to="/disputes" aria-label={n > 0 ? `Decision queue, ${n} open` : 'Decision queue'}>
+          <Link data-tour="primary-action" to="/disputes" aria-label={n > 0 ? `Decision queue, ${n} open` : 'Decision queue'}>
             <Scale aria-hidden /> <span className="hidden sm:inline">Decision queue</span>
             {n > 0 && <span className="text-white/70 tabular">{n}</span>}
           </Link>
@@ -340,6 +354,7 @@ function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpen
         <button
           type="button"
           onClick={onOpenPalette}
+          data-tour="search"
           aria-label="Search for anything"
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
           className={cn(
@@ -354,6 +369,7 @@ function TopBar({ user, onOpenMenu, onOpenPalette }: { user: SessionUser; onOpen
         </button>
 
         <div className="flex items-center gap-0.5 sm:ml-auto">
+          <TourButton />
           <ThemeToggle />
           <NotificationsBell user={user} />
         </div>
@@ -434,6 +450,7 @@ function SidebarContent({ user, group }: { user: SessionUser; group: 'aside' | '
             <NavLink
               key={n.to}
               to={n.to}
+              data-tour={`nav-${n.to.slice(1)}`}
               className={({ isActive }) =>
                 cn(
                   'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',

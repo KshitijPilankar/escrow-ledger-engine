@@ -56,7 +56,7 @@ function Figures({ entries, drift, health, admin }: { entries: Entry[]; drift: n
     <section aria-label="Ledger integrity" className={SURFACE}>
       <dl className={cn('grid divide-y md:grid-cols-4 md:divide-x md:divide-y-0', DIVIDE)}>
         {figures.map((f) => (
-          <div key={f.label} className="min-w-0 px-5 py-4 sm:py-5">
+          <div key={f.label} data-tour={f.label === 'Net drift' ? 'net-drift' : undefined} className="min-w-0 px-5 py-4 sm:py-5">
             <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
             <dd className="mt-1.5">
               {f.paise === undefined ? (
