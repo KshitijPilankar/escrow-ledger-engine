@@ -191,9 +191,10 @@ class SecurityHardeningIntegrationTest {
             }
         };
         RateLimitFilter filter = new RateLimitFilter(
-                new RateLimitFilter.Limits(2, 2, 2, 2), new ObjectMapper(), clock);
+                new RateLimitFilter.Limits(2, 2, 2, 2, 2, 2), new ObjectMapper(), clock);
 
         for (String path : new String[]{"/api/auth/login", "/api/auth/register",
+                "/api/auth/otp/request", "/api/auth/password/change",
                 "/api/payments/razorpay/order", "/api/milestones/7/deliverables"}) {
             assertThat(call(filter, path)).isEqualTo(200);
             assertThat(call(filter, path)).isEqualTo(200);

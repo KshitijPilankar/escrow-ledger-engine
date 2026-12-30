@@ -19,14 +19,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Fixed one-minute windows, counted in this server's memory: enough for a single instance. Sign-in and
- * registration count per client address, orders and uploads per signed-in user. Runs after
+ * Fixed one-minute windows, counted in this server's memory: enough for a single instance. Sign-in, registration
+ * and emailed codes count per client address; password changes, orders and uploads per signed-in user. Runs after
  * {@link SessionFilter}, so anonymous calls to protected routes are refused before they are counted.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
     /** Requests allowed per minute. */
-    public record Limits(int login, int register, int order, int upload) {
+    public record Limits(int login, int register, int order, int upload, int otp, int passwordChange) {
     }
 
     private static final long WINDOW_MS = 60_000;
@@ -55,12 +55,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
             String path = RequestPaths.of(request);
             String bucket = null;
             int limit = 0;
-            if ("/api/auth/login".equals(path) || "/api/auth/demo".equals(path)) {
+            // Everything that checks a secret shares the sign-in bucket
+            if ("/api/auth/login".equals(path) || "/api/auth/demo".equals(path)
+                    || "/api/auth/otp/login".equals(path) || "/api/auth/password/reset".equals(path)) {
                 bucket = "login:" + request.getRemoteAddr();
                 limit = limits.login();
             } else if ("/api/auth/register".equals(path)) {
                 bucket = "register:" + request.getRemoteAddr();
                 limit = limits.register();
+            } else if ("/api/auth/otp/request".equals(path)) {
+                bucket = "otp:" + request.getRemoteAddr();
+                limit = limits.otp();
+            } else if ("/api/auth/password/change".equals(path)) {
+                bucket = "password:" + caller(request);
+                limit = limits.passwordChange();
             } else if ("/api/payments/razorpay/order".equals(path)) {
                 bucket = "order:" + caller(request);
                 limit = limits.order();

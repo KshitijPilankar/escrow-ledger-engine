@@ -73,6 +73,10 @@ public class User {
         this.googleLinkedAt = Instant.now();
     }
 
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
+
     public boolean isNeedsRoleSelection() {
         return needsRoleSelection;
     }

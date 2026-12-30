@@ -337,7 +337,15 @@ const FRIENDLY: Record<string, string> = {
 }
 
 /** Codes whose server message is written for people and is shown as-is. */
-const PASS_THROUGH = new Set(['VALIDATION_ERROR', 'INVALID_INPUT', 'GRACE_PERIOD_ACTIVE'])
+const PASS_THROUGH = new Set([
+  'VALIDATION_ERROR',
+  'INVALID_INPUT',
+  'GRACE_PERIOD_ACTIVE',
+  'INVALID_OTP',
+  'WRONG_PASSWORD',
+  'PASSWORD_UNCHANGED',
+  'RATE_LIMITED',
+])
 
 export function friendlyMessage(status: number, code: string, serverMessage: string): string {
   if (PASS_THROUGH.has(code) && serverMessage) return serverMessage
@@ -614,6 +622,20 @@ export const api = {
       session.publish(user)
       return user
     },
+    /** Answers the same whether or not the account exists. */
+    requestCode: (email: string, purpose: 'LOGIN' | 'PASSWORD_RESET') =>
+      request<{ message: string }>('/api/auth/otp/request', { method: 'POST', body: { email, purpose }, idempotent: false }),
+    async loginWithCode(email: string, otp: string): Promise<SessionUser> {
+      const user = await request<SessionUser>('/api/auth/otp/login', { method: 'POST', body: { email, otp }, idempotent: false })
+      unlockWrites()
+      setSessionUser(user)
+      session.publish(user)
+      return user
+    },
+    resetPassword: (email: string, otp: string, newPassword: string) =>
+      request<{ status: string }>('/api/auth/password/reset', { method: 'POST', body: { email, otp, newPassword }, idempotent: false }),
+    changePassword: (currentPassword: string, newPassword: string) =>
+      request<{ status: string }>('/api/auth/password/change', { method: 'POST', body: { currentPassword, newPassword }, idempotent: false }),
     /** Signs in to a demo account by role. The server holds the credentials. */
     async demo(role: 'CLIENT' | 'FREELANCER'): Promise<SessionUser> {
       const user = await request<SessionUser>('/api/auth/demo', {

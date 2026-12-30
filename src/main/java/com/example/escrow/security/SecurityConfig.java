@@ -45,9 +45,11 @@ public class SecurityConfig {
             @Value("${escrow.rate-limit.login:10}") int login,
             @Value("${escrow.rate-limit.register:5}") int register,
             @Value("${escrow.rate-limit.order:20}") int order,
-            @Value("${escrow.rate-limit.upload:20}") int upload) {
+            @Value("${escrow.rate-limit.upload:20}") int upload,
+            @Value("${escrow.rate-limit.otp:5}") int otp,
+            @Value("${escrow.rate-limit.password-change:5}") int passwordChange) {
         FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(new RateLimitFilter(
-                new RateLimitFilter.Limits(login, register, order, upload), objectMapper, Clock.systemUTC()));
+                new RateLimitFilter.Limits(login, register, order, upload, otp, passwordChange), objectMapper, Clock.systemUTC()));
         registration.setEnabled(enabled);
         // Just after the session filter
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 11);

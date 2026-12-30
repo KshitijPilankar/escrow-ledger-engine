@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { toast } from 'sonner'
 import { AuthLayout, type AuthLayoutProps, type AuthMode, type AuthValues } from '@/components/auth/AuthLayout'
 import { WorkspaceSkeleton } from '@/components/page-skeleton'
-import { api, isApiError, wasSignedIn } from '@/lib/api'
+import { api, isApiError, wasSignedIn, type SessionUser } from '@/lib/api'
 import { useDemoAvailable } from '@/lib/dev'
 import { lastAuthWasGoogle, leaveForGoogle, rememberAuthMethod } from '@/lib/google-auth'
 import { useSession } from '@/lib/session-context'
@@ -59,16 +59,26 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
     setBusy(true)
     try {
       if (mode === 'register') await api.auth.register({ email, password, fullName, role })
-      const me = await api.auth.login(email, password)
-      rememberAuthMethod('email')
-      toast.success(mode === 'register' ? `Welcome, ${me.fullName.split(' ')[0]}. Your account is ready.` : `Welcome back, ${me.fullName.split(' ')[0]}.`)
-      navigate(from, { replace: true })
+      signedIn(await api.auth.login(email, password))
     } catch (err) {
       if (isApiError(err) && err.code === 'EMAIL_EXISTS') setFieldErrors({ email: err.message })
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
     } finally {
       setBusy(false)
     }
+  }
+
+  function signedIn(me: SessionUser) {
+    rememberAuthMethod('email')
+    toast.success(mode === 'register' ? `Welcome, ${me.fullName.split(' ')[0]}. Your account is ready.` : `Welcome back, ${me.fullName.split(' ')[0]}.`)
+    navigate(from, { replace: true })
+  }
+
+  function passwordReset() {
+    setError('')
+    setFieldErrors({})
+    setValues((v) => ({ ...v, password: '' }))
+    toast.success('Password updated. Sign in with your new password.')
   }
 
   function switchMode(next: AuthMode) {
@@ -88,6 +98,8 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       error={error}
       fieldErrors={fieldErrors}
       google={{ lastUsed: googleLastUsed, onLeave: () => leaveForGoogle(from) }}
+      onSignedIn={signedIn}
+      onPasswordReset={passwordReset}
       demoAvailable={demo === true}
     />
   )

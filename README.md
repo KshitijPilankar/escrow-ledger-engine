@@ -204,6 +204,18 @@ The URL must start with `jdbc:mysql://`; Railway's own `MYSQL_URL` does not. Fly
 
 `prod` will not start without the three Razorpay variables below (test-mode keys are enough), because simulated funding would let anyone create money.
 
+### Email codes (Brevo)
+
+Sign-in by emailed code and "Forgot password?" send mail through Brevo's transactional API:
+
+```
+BREVO_API_KEY=xkeysib-...
+MAIL_FROM_EMAIL=<a sender verified in Brevo>
+MAIL_FROM_NAME=Milestone Escrow
+```
+
+With `BREVO_API_KEY` blank, a local run writes each email, code included, to the server log. `prod` logs only that the email was not sent, so codes cannot be delivered there until the variables are set. Setting the key without `MAIL_FROM_EMAIL` stops startup.
+
 ### Portfolio demo
 
 Set `ESCROW_DEMO_LOGIN=true` to offer **Try live demo** on a `prod` deployment. Visitors sign in as the demo client or demo freelancer by role, through `POST /api/auth/demo`. The accounts get random passwords, so the browser never holds a credential, and no privileged account can be opened this way. It is refused with live Razorpay keys. Do not run a public site on the `dev` profile: its admin password is in this repository.

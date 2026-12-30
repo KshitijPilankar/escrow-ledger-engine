@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, MotionConfig, easeInOut, motion, useTransform, type MotionValue } from 'framer-motion'
-import { AlertCircle, ArrowRight, BriefcaseBusiness, Clock, Eye, EyeOff, Laptop, Loader2, Lock, LockKeyhole, ReceiptText, Wallet, type LucideIcon } from 'lucide-react'
+import { MotionConfig, easeInOut, motion, useTransform, type MotionValue } from 'framer-motion'
+import { ArrowRight, BriefcaseBusiness, Clock, Laptop, Loader2, Lock, LockKeyhole, ReceiptText, Wallet, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { ForgotPassword, OtpSignIn } from '@/components/auth/email-code'
+import { EdgeSpaceWarning, FIELD, FieldError, FormError, PasswordInput, TEXT_BUTTON } from '@/components/auth/fields'
 import { useEscrowClock } from '@/components/auth/use-escrow-clock'
 import { Brand } from '@/components/brand'
 import { Button } from '@/components/ui/button'
@@ -10,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioCard, RadioGroup } from '@/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import type { UserRole } from '@/lib/api'
+import type { SessionUser, UserRole } from '@/lib/api'
 import { GOOGLE_SIGN_IN_URL } from '@/lib/google-auth'
 import { demoMoneyNote, usePaymentsConfig } from '@/lib/razorpay'
 
@@ -42,14 +44,14 @@ export interface AuthLayoutProps {
     /** Runs on click, just before the browser leaves for Google. */
     onLeave: () => void
   }
+  /** A sign-in by emailed code has already started the session. */
+  onSignedIn: (user: SessionUser) => void
+  onPasswordReset: () => void
   /** Links to /demo. False unless the server has the demo switched on. */
   demoAvailable: boolean
 }
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 36 } as const
-
-const FIELD =
-  'h-11 rounded-xl border-white/[0.12] bg-[#0B0B0F] px-3 placeholder:text-[#7F7F8A] dark:bg-[#0B0B0F] hover:border-white/20 focus-visible:border-[#6366F1] focus-visible:ring-[#6366F1]/30'
 
 const GUARANTEES: readonly [LucideIcon, string][] = [
   [Lock, 'Locked upfront'],
@@ -86,46 +88,6 @@ export function Spotlight() {
   )
 }
 
-function PasswordField({ value, onChange, mode, invalid }: { value: string; onChange: (v: string) => void; mode: AuthMode; invalid: boolean }) {
-  const [show, setShow] = useState(false)
-  return (
-    <div className="relative">
-      <Input
-        id="password"
-        type={show ? 'text' : 'password'}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-        placeholder="••••••••"
-        aria-invalid={invalid || undefined}
-        aria-describedby="password-error password-hint"
-        className={cn(FIELD, 'pr-11')}
-        required
-      />
-      <button
-        type="button"
-        onClick={() => setShow((s) => !s)}
-        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-        aria-label={show ? 'Hide password' : 'Show password'}
-        aria-pressed={show}
-      >
-        <AnimatePresence initial={false}>
-          <motion.span
-            key={show ? 'hide' : 'show'}
-            className="[grid-area:1/1]"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.6 }}
-            transition={{ duration: 0.18 }}
-          >
-            {show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-          </motion.span>
-        </AnimatePresence>
-      </button>
-    </div>
-  )
-}
-
 function GoogleMark() {
   return (
     <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden>
@@ -159,15 +121,6 @@ function GoogleSignIn({ lastUsed, onLeave }: AuthLayoutProps['google']) {
         <span aria-hidden className="h-px flex-1 bg-white/[0.08]" />
       </div>
     </>
-  )
-}
-
-function FieldError({ id, children }: { id: string; children?: string }) {
-  if (!children) return null
-  return (
-    <motion.p id={id} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="text-xs font-medium text-destructive">
-      {children}
-    </motion.p>
   )
 }
 
@@ -332,7 +285,11 @@ export function LedgerGrid() {
   )
 }
 
-export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, demoAvailable }: AuthLayoutProps) {
+export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, onSignedIn, onPasswordReset, demoAvailable }: AuthLayoutProps) {
+  // How the sign-in tab is being used. Create account ignores it.
+  const [method, setMethod] = useState<'password' | 'otp' | 'reset'>('password')
+  const view = mode === 'login' ? method : 'password'
+  const setEmail = (email: string) => onChange({ email })
   return (
     <MotionConfig reducedMotion="user">
       {/* Always dark, whatever the workspace preference: both halves share one obsidian base. */}
@@ -347,7 +304,7 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
             {/* `layout` eases the height change between the two forms with transforms only. */}
             <motion.div
               layout
-              layoutDependency={mode}
+              layoutDependency={`${mode}-${view}`}
               transition={SPRING}
               style={{ borderRadius: 16 }}
               onPointerMove={trackPointer}
@@ -355,8 +312,26 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
             >
               <Spotlight />
               <span aria-hidden className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-white/15 to-transparent" />
-              <motion.div layout="position" layoutDependency={mode} transition={SPRING} className="relative">
-                <Tabs value={mode} onValueChange={(next) => onModeChange(next as AuthMode)}>
+              <motion.div layout="position" layoutDependency={`${mode}-${view}`} transition={SPRING} className="relative">
+                {view === 'reset' ? (
+                  <ForgotPassword
+                    email={values.email}
+                    onEmailChange={setEmail}
+                    onBack={() => setMethod('password')}
+                    onDone={() => {
+                      setMethod('password')
+                      onPasswordReset()
+                    }}
+                  />
+                ) : (
+                  <>
+                <Tabs
+                  value={mode}
+                  onValueChange={(next) => {
+                    setMethod('password')
+                    onModeChange(next as AuthMode)
+                  }}
+                >
                   <TabsList className="grid h-10! w-full grid-cols-2 rounded-xl border border-white/[0.06] bg-[#0B0B0F]">
                     {(['login', 'register'] as const).map((value) => (
                       <TabsTrigger
@@ -379,21 +354,38 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
                     {mode === 'login' ? 'Sign in to see your contracts and escrow.' : 'Takes a minute. No card needed.'}
                   </p>
 
-                  {error && (
-                    <motion.div
-                      role="alert"
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.18 }}
-                      className="mt-4 flex gap-2.5 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
-                    >
-                      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      <span>{error}</span>
-                    </motion.div>
+                  {error && view === 'password' && (
+                    <div className="mt-4">
+                      <FormError>{error}</FormError>
+                    </div>
                   )}
 
                   <GoogleSignIn {...google} />
 
+                  {mode === 'login' && (
+                    <div role="group" aria-label="Sign in with" className="mt-4 grid grid-cols-2 gap-0.5 rounded-xl border border-white/[0.06] bg-[#0B0B0F] p-0.5">
+                      {(['password', 'otp'] as const).map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={view === id}
+                          onClick={() => setMethod(id)}
+                          className={cn(
+                            'h-10 rounded-[10px] text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                            view === id ? 'bg-[#1C1C24] text-foreground ring-1 ring-white/[0.08]' : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {id === 'password' ? 'Password' : 'Email OTP'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {view === 'otp' ? (
+                    <div className="mt-3.5">
+                      <OtpSignIn email={values.email} onEmailChange={setEmail} onSignedIn={onSignedIn} />
+                    </div>
+                  ) : (
                   <form className="mt-3 space-y-3.5" onSubmit={onSubmit} noValidate>
                     {mode === 'register' && (
                       <div className="space-y-1.5">
@@ -428,11 +420,26 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="password">Password</Label>
-                      <PasswordField value={values.password} onChange={(password) => onChange({ password })} mode={mode} invalid={!!fieldErrors.password} />
+                      <PasswordInput
+                        id="password"
+                        value={values.password}
+                        onChange={(password) => onChange({ password })}
+                        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                        aria-invalid={!!fieldErrors.password || undefined}
+                        aria-describedby="password-error password-hint"
+                      />
+                      <EdgeSpaceWarning value={values.password} />
                       {mode === 'register' && !fieldErrors.password && (
                         <p id="password-hint" className="text-xs text-muted-foreground">8 to 72 characters.</p>
                       )}
                       <FieldError id="password-error">{fieldErrors.password}</FieldError>
+                      {mode === 'login' && (
+                        <div className="flex justify-end pt-1">
+                          <button type="button" className={TEXT_BUTTON} onClick={() => setMethod('reset')}>
+                            Forgot password?
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {mode === 'register' && (
@@ -463,7 +470,10 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
                       {!busy && <ArrowRight data-icon="inline-end" aria-hidden className="transition-[translate] group-hover/button:translate-x-0.5" />}
                     </Button>
                   </form>
+                  )}
                 </motion.div>
+                  </>
+                )}
               </motion.div>
             </motion.div>
 

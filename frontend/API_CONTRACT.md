@@ -50,7 +50,7 @@ Default review window: **72 h** (`reviewWindowHours` optional on create). Reclai
 **Session cookie**
 
 - Name `ESCROW_SESSION`, `HttpOnly`, `SameSite=Lax`, no `Secure` flag in dev.
-- Created only by `POST /api/auth/login`. Login **invalidates any existing session first** (fixation
+- Created by `POST /api/auth/login`, `POST /api/auth/otp/login`, the demo sign-in and Google. Login **invalidates any existing session first** (fixation
   defence), so every login issues a new cookie *and* a new CSRF token.
 - `fetch` must send it: `credentials: 'same-origin'` (the SPA is same-origin in prod, and the Vite
   dev proxy keeps it same-origin in dev).
@@ -62,6 +62,7 @@ Default review window: **72 h** (`reviewWindowHours` optional on create). Reclai
 | Path | Session needed | CSRF needed |
 |---|---|---|
 | `POST /api/auth/register`, `POST /api/auth/login` | no | no |
+| `POST /api/auth/otp/request`, `POST /api/auth/otp/login`, `POST /api/auth/password/reset` | no | no |
 | `POST /api/auth/logout` | no | only if a session with a user exists |
 | any other `/api/**` GET | yes → else `401 UNAUTHORIZED` | no |
 | any other `/api/**` POST/PUT/PATCH/DELETE | yes → else `401` | yes → else `403 CSRF_INVALID` |
@@ -74,6 +75,20 @@ Default review window: **72 h** (`reviewWindowHours` optional on create). Reclai
   `403 CSRF_INVALID`, call `/me`; if it returns 200 the session is alive with a new token (another tab
   logged in), if 401 the user is signed out.
 - Compared in constant time; there is no token rotation except on login.
+
+---
+
+### Email codes and passwords
+
+| Endpoint | Body | Success | Errors |
+|---|---|---|---|
+| `POST /api/auth/otp/request` | `email`, `purpose` (`LOGIN` \| `PASSWORD_RESET`) | `200`, the same message whether or not the account exists | `429` |
+| `POST /api/auth/otp/login` | `email`, `otp` | `200`, same body and cookie as `/login` | `401 INVALID_OTP`, `429` |
+| `POST /api/auth/password/reset` | `email`, `otp`, `newPassword` (8-72) | `200`; every session of the account ends | `401 INVALID_OTP`, `422`, `429` |
+| `POST /api/auth/password/change` | `currentPassword`, `newPassword` (8-72) | `200`; other sessions end | `422 WRONG_PASSWORD`, `422 PASSWORD_UNCHANGED`, `429` |
+
+Codes are 6 digits, last 5 minutes, allow 5 attempts, and only the newest works. A resend within 60 s, or a
+sixth in an hour, is silently not sent.
 
 ---
 

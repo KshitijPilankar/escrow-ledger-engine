@@ -21,6 +21,7 @@ import { useTheme, type ThemePreference } from '@/lib/theme'
 import { DemoToolsDialog } from './DemoTools'
 import { DIVIDE, ErrorBanner, RULE, SURFACE } from './overview/parts'
 import { CTA, STROKE } from './shell-kit'
+import { PasswordSection } from './settings/PasswordSection'
 import { FIELD_TAB, PHONE, resetSettings, saveSettings, STATES, TABS, useSettings, validate, type Field as Key, type Settings, type TabKey } from './settings/model'
 import { Badge, Combobox, CONTROL, Field, Grid, HINT, Section, Segmented, TextField, ToggleRow } from './settings/parts'
 
@@ -535,6 +536,8 @@ function Workspace({ user, onClear }: { user: SessionUser; onClear: () => void }
           </Button>
         </Section>
       )}
+
+      <PasswordSection email={user.email} />
 
       <Section tight id="session-title" title="Session" description="Signing out ends this session in every tab.">
         <dl className={cn('max-w-lg divide-y border-y text-sm', DIVIDE, RULE)}>

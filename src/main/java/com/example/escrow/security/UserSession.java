@@ -62,8 +62,16 @@ public final class UserSession {
 
     /** Signs the user out everywhere. */
     public static void endAll(Long userId) {
+        endOthers(userId, null);
+    }
+
+    /** Signs the user out everywhere but the session {@code keepId}. */
+    public static void endOthers(Long userId, String keepId) {
         for (HttpSession session : List.copyOf(LIVE.getOrDefault(userId, Set.of()))) {
             try {
+                if (session.getId().equals(keepId)) {
+                    continue;
+                }
                 session.invalidate();
             } catch (IllegalStateException alreadyEnded) {
                 // It expired or was signed out in the meantime
