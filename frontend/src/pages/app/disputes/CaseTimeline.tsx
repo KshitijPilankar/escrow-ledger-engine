@@ -39,7 +39,7 @@ function caseEvents(c: Case, cases: Case[], ledger: LedgerViewRow[]): Event[] {
   // Every dispute on a milestone carries the same latest upload, so it is listed once.
   const file = c.view
   if (file.latestDeliverableUploadedAt) {
-    events.push({ at: file.latestDeliverableUploadedAt, title: `${freelancer} delivered work`, detail: file.latestDeliverableName ?? undefined, file: canPreview(file.latestDeliverableName) })
+    events.push({ at: file.latestDeliverableUploadedAt, title: `${freelancer} delivered work`, detail: file.latestDeliverableName ?? file.deliverableUrl ?? undefined, file: canPreview(file.latestDeliverableName) })
   }
   for (const d of disputes) {
     events.push({ at: d.openedAt, title: `${displayName(d.openedByName)} raised a dispute` })

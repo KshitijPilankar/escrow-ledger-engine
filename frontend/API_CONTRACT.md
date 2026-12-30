@@ -161,7 +161,7 @@ LoginResponse = UserSummary & { csrfToken: string, needsRoleSelection: boolean }
 |---|---|---|---|
 | `POST fund` | `{}` or none | `200 MilestoneDto` → `FUNDED` | CLIENT; debits client wallet into escrow |
 | `POST cancel` | `{}` or none | `200 MilestoneDto` → `CANCELLED` | CLIENT; only `PENDING_FUNDING` |
-| `POST deliverables` | multipart, part **`file`** (1 B – 10 MB) | `201 DeliverableDto` → `SUBMITTED`, sets `reviewDeadline` | FREELANCER; `FUNDED` |
+| `POST deliverables` | multipart: **`file`** (1 B – 10 MB) and/or **`deliverableUrl`** (http/https, ≤500), optional `submissionNotes` (≤2000). `422 EMPTY_SUBMISSION` / `INVALID_URL` / `NOTES_TOO_LONG`. Milestone and dispute responses carry `deliverableUrl`, `submissionNotes`; `latestDeliverableName` etc. are null for a link-only delivery | `201 DeliverableDto` → `SUBMITTED`, sets `reviewDeadline` | FREELANCER; `FUNDED` |
 | `POST approve` | `{}` or none | `200 MilestoneDto` → `RELEASED` | CLIENT; `SUBMITTED` |
 | `POST request-changes` | `{}` or none | `200 MilestoneDto` → `FUNDED`, `revisionCount+1` | CLIENT; `SUBMITTED`; `409 MAX_REVISIONS_REACHED` at 2 |
 | `POST reclaim` | `{}` or none | `200 MilestoneDto` → `REFUNDED` | CLIENT; `FUNDED` and now > `dueAt + 48h` else `409 GRACE_PERIOD_ACTIVE` |

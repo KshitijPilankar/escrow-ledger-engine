@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Check, ChevronDown, Download, FileText } from 'lucide-react'
 import { cn } from 'cn'
+import { DeliveryProof } from '@/components/delivery-proof'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api, formatInrShort, formatWhenFull, type ContractDetail, type MilestoneResponse, type MilestoneStatus, type SessionUser } from '@/lib/api'
@@ -201,6 +202,7 @@ function MilestoneItem({ contract, m, user, open, onToggle, pulse, first, last }
                 </span>
                 <FileChip contract={contract} m={m} />
               </div>
+              <DeliveryProof url={m.deliverableUrl} notes={m.submissionNotes} className="max-w-xl" />
               {(buttons.length > 0 || hint) && (
                 <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2.5 pt-1', onlyReceipt && 'sm:hidden')}>
                   {buttons.length > 0 && (

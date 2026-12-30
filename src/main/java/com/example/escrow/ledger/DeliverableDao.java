@@ -2,6 +2,7 @@ package com.example.escrow.ledger;
 
 import com.example.escrow.web.ApiException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,9 +26,11 @@ public class DeliverableDao {
             long uploadedBy,
             String fileName,
             String contentType,
-            int sizeBytes,
+            Integer sizeBytes,
             byte[] sha256,
-            Instant uploadedAt
+            Instant uploadedAt,
+            String deliverableUrl,
+            String submissionNotes
     ) {
     }
 
@@ -44,6 +48,21 @@ public class DeliverableDao {
     ) {
     }
 
+    private static final RowMapper<DeliverableSummary> SUMMARY_MAPPER = (rs, rowNum) -> {
+        Timestamp ts = rs.getTimestamp("uploaded_at");
+        return new DeliverableSummary(
+                rs.getLong("id"),
+                rs.getLong("milestone_id"),
+                rs.getLong("uploaded_by"),
+                rs.getString("file_name"),
+                rs.getString("content_type"),
+                rs.getObject("size_bytes", Integer.class),
+                rs.getBytes("sha256"),
+                ts != null ? ts.toInstant() : null,
+                rs.getString("deliverable_url"),
+                rs.getString("submission_notes"));
+    };
+
     private final JdbcTemplate jdbcTemplate;
 
     public DeliverableDao(JdbcTemplate jdbcTemplate) {
@@ -54,13 +73,16 @@ public class DeliverableDao {
                                        long uploadedBy,
                                        String fileName,
                                        String contentType,
-                                       int sizeBytes,
+                                       Integer sizeBytes,
                                        byte[] sha256,
-                                       byte[] content) {
+                                       byte[] content,
+                                       String deliverableUrl,
+                                       String submissionNotes) {
         String sql = """
                 INSERT INTO deliverables
-                    (milestone_id, uploaded_by, file_name, content_type, size_bytes, sha256, content)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (milestone_id, uploaded_by, file_name, content_type, size_bytes, sha256, content,
+                     deliverable_url, submission_notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
@@ -69,9 +91,11 @@ public class DeliverableDao {
             ps.setLong(2, uploadedBy);
             ps.setString(3, fileName);
             ps.setString(4, contentType);
-            ps.setInt(5, sizeBytes);
+            ps.setObject(5, sizeBytes, Types.INTEGER);
             ps.setBytes(6, sha256);
             ps.setBytes(7, content);
+            ps.setString(8, deliverableUrl);
+            ps.setString(9, submissionNotes);
             return ps;
         }, keyHolder);
 
@@ -84,20 +108,9 @@ public class DeliverableDao {
 
     public DeliverableSummary findSummaryById(long deliverableId) {
         List<DeliverableSummary> rows = jdbcTemplate.query(
-                "SELECT id, milestone_id, uploaded_by, file_name, content_type, size_bytes, sha256, uploaded_at " +
-                        "FROM deliverables WHERE id = ?",
-                (rs, rowNum) -> {
-                    Timestamp ts = rs.getTimestamp("uploaded_at");
-                    return new DeliverableSummary(
-                            rs.getLong("id"),
-                            rs.getLong("milestone_id"),
-                            rs.getLong("uploaded_by"),
-                            rs.getString("file_name"),
-                            rs.getString("content_type"),
-                            rs.getInt("size_bytes"),
-                            rs.getBytes("sha256"),
-                            ts != null ? ts.toInstant() : null);
-                },
+                "SELECT id, milestone_id, uploaded_by, file_name, content_type, size_bytes, sha256, uploaded_at, " +
+                        "deliverable_url, submission_notes FROM deliverables WHERE id = ?",
+                SUMMARY_MAPPER,
                 deliverableId);
         if (rows.isEmpty()) {
             throw ApiException.notFound("DELIVERABLE_NOT_FOUND", "Deliverable not found");
@@ -120,7 +133,7 @@ public class DeliverableDao {
                 FROM deliverables d
                 JOIN milestones m ON m.id = d.milestone_id
                 JOIN contracts c ON c.id = m.contract_id
-                WHERE d.id = ?
+                WHERE d.id = ? AND d.content IS NOT NULL
                 """;
         List<DeliverableDownload> rows = jdbcTemplate.query(
                 sql,
@@ -148,7 +161,8 @@ public class DeliverableDao {
         }
         String placeholders = String.join(",", Collections.nCopies(milestoneIds.size(), "?"));
         String sql = """
-                SELECT d.id, d.milestone_id, d.uploaded_by, d.file_name, d.content_type, d.size_bytes, d.sha256, d.uploaded_at
+                SELECT d.id, d.milestone_id, d.uploaded_by, d.file_name, d.content_type, d.size_bytes, d.sha256, d.uploaded_at,
+                       d.deliverable_url, d.submission_notes
                 FROM deliverables d
                 JOIN (
                     SELECT milestone_id, MAX(id) AS max_id
@@ -159,18 +173,7 @@ public class DeliverableDao {
                 """.formatted(placeholders);
         List<DeliverableSummary> rows = jdbcTemplate.query(
                 sql,
-                (rs, rowNum) -> {
-                    Timestamp ts = rs.getTimestamp("uploaded_at");
-                    return new DeliverableSummary(
-                            rs.getLong("id"),
-                            rs.getLong("milestone_id"),
-                            rs.getLong("uploaded_by"),
-                            rs.getString("file_name"),
-                            rs.getString("content_type"),
-                            rs.getInt("size_bytes"),
-                            rs.getBytes("sha256"),
-                            ts != null ? ts.toInstant() : null);
-                },
+                SUMMARY_MAPPER,
                 milestoneIds.toArray());
         Map<Long, DeliverableSummary> byMilestone = new HashMap<>();
         for (DeliverableSummary row : rows) {

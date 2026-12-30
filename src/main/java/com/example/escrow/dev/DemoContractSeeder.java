@@ -166,7 +166,7 @@ public class DemoContractSeeder implements ApplicationRunner {
 
     private void submit(long freelancer, long milestone, String fileName) {
         deliverables.uploadDeliverable(freelancer, milestone, key(), hash(),
-                fileName, "application/pdf", samplePdf(fileName));
+                fileName, "application/pdf", samplePdf(fileName), null, null);
     }
 
     private static String key() {

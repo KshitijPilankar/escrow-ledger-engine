@@ -56,7 +56,9 @@ public class DisputeDao {
             Integer latestDeliverableSizeBytes,
             String latestDeliverableContentType,
             String latestDeliverableSha256,
-            Instant latestDeliverableUploadedAt
+            Instant latestDeliverableUploadedAt,
+            String deliverableUrl,
+            String submissionNotes
     ) {
     }
 
@@ -79,7 +81,9 @@ public class DisputeDao {
             Integer latestDeliverableSizeBytes,
             String latestDeliverableContentType,
             String latestDeliverableSha256,
-            Instant latestDeliverableUploadedAt
+            Instant latestDeliverableUploadedAt,
+            String deliverableUrl,
+            String submissionNotes
     ) {
     }
 
@@ -88,7 +92,7 @@ public class DisputeDao {
 
     /** Metadata of the newest deliverable; never selects the BLOB content. */
     private record LatestDeliverable(Long id, String fileName, Integer sizeBytes, String contentType,
-                                     String sha256, Instant uploadedAt) {
+                                     String sha256, Instant uploadedAt, String url, String notes) {
     }
 
     private static final String LATEST_DELIVERABLE_COLUMNS = """
@@ -97,7 +101,9 @@ public class DisputeDao {
             del.size_bytes AS latest_deliverable_size,
             del.content_type AS latest_deliverable_type,
             del.sha256 AS latest_deliverable_sha256,
-            del.uploaded_at AS latest_deliverable_uploaded_at
+            del.uploaded_at AS latest_deliverable_uploaded_at,
+            del.deliverable_url AS deliverable_url,
+            del.submission_notes AS submission_notes
             """;
 
     private static final String LATEST_DELIVERABLE_JOIN = """
@@ -109,16 +115,19 @@ public class DisputeDao {
     private static LatestDeliverable mapLatestDeliverable(ResultSet rs) throws SQLException {
         long id = rs.getLong("latest_deliverable_id");
         if (rs.wasNull()) {
-            return new LatestDeliverable(null, null, null, null, null, null);
+            return new LatestDeliverable(null, null, null, null, null, null, null, null);
         }
         Timestamp uploaded = rs.getTimestamp("latest_deliverable_uploaded_at");
+        byte[] sha256 = rs.getBytes("latest_deliverable_sha256");
         return new LatestDeliverable(
                 id,
                 rs.getString("latest_deliverable_name"),
-                rs.getInt("latest_deliverable_size"),
+                rs.getObject("latest_deliverable_size", Integer.class),
                 rs.getString("latest_deliverable_type"),
-                HexFormat.of().formatHex(rs.getBytes("latest_deliverable_sha256")),
-                uploaded != null ? uploaded.toInstant() : null);
+                sha256 != null ? HexFormat.of().formatHex(sha256) : null,
+                uploaded != null ? uploaded.toInstant() : null,
+                rs.getString("deliverable_url"),
+                rs.getString("submission_notes"));
     }
 
     private static final RowMapper<DisputeRow> DISPUTE_MAPPER = (rs, rowNum) -> {
@@ -263,7 +272,9 @@ public class DisputeDao {
                     del.sizeBytes(),
                     del.contentType(),
                     del.sha256(),
-                    del.uploadedAt());
+                    del.uploadedAt(),
+                    del.url(),
+                    del.notes());
         });
     }
 
@@ -327,7 +338,9 @@ public class DisputeDao {
                     del.sizeBytes(),
                     del.contentType(),
                     del.sha256(),
-                    del.uploadedAt());
+                    del.uploadedAt(),
+                    del.url(),
+                    del.notes());
         }, milestoneId);
     }
 

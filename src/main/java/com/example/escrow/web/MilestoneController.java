@@ -68,29 +68,40 @@ public class MilestoneController {
     public ResponseEntity<String> uploadDeliverable(@PathVariable long id,
                                                     @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                                     @RequestParam(value = "file", required = false) MultipartFile file,
+                                                    @RequestParam(value = "deliverableUrl", required = false) String deliverableUrl,
+                                                    @RequestParam(value = "submissionNotes", required = false) String submissionNotes,
                                                     HttpServletRequest request) throws IOException {
         long userId = currentUserId(request);
         String validKey = IdempotencyStore.requireValidKey(idempotencyKey);
-        if (file == null) {
-            throw ApiException.unprocessable("INVALID_FILE", "Deliverable file part 'file' is required");
-        }
-        byte[] bytes = file.getBytes();
-        DeliverableService.validateFileBytes(bytes);
+        String url = DeliverableService.normalizeUrl(deliverableUrl);
+        String notes = DeliverableService.normalizeNotes(submissionNotes);
+        // An empty file part counts as no file.
+        byte[] bytes = file == null || file.isEmpty() ? null : file.getBytes();
+        DeliverableService.requireProof(bytes != null, url);
 
-        String safeName = DeliverableService.sanitizeFileName(file.getOriginalFilename());
-        String safeType = DeliverableService.normalizeContentType(file.getContentType());
-        byte[] fileSha256 = DeliverableService.computeSha256(bytes);
-        byte[] requestHash = IdempotencyStore.sha256(
-                "UPLOAD_DELIVERABLE",
-                id,
-                safeName + ":" + safeType + ":" + HexFormat.of().formatHex(fileSha256));
+        String safeName = null;
+        String safeType = null;
+        String filePart = "";
+        if (bytes != null) {
+            DeliverableService.validateFileBytes(bytes);
+            safeName = DeliverableService.sanitizeFileName(file.getOriginalFilename());
+            safeType = DeliverableService.normalizeContentType(file.getContentType());
+            filePart = safeName + ":" + safeType + ":"
+                    + HexFormat.of().formatHex(DeliverableService.computeSha256(bytes));
+        }
+        // Length-prefixed so that a link and notes can never be re-split into the same text.
+        String linkPart = url == null && notes == null ? ""
+                : "\n" + (url == null ? 0 : url.length()) + ":" + (url == null ? "" : url) + (notes == null ? "" : notes);
+        byte[] requestHash = IdempotencyStore.sha256("UPLOAD_DELIVERABLE", id, filePart + linkPart);
+        String fileName = safeName;
+        String contentType = safeType;
 
         return idempotentExecutor.execute(
                 userId,
                 validKey,
                 requestHash,
                 () -> deliverableService.uploadDeliverable(
-                        userId, id, validKey, requestHash, safeName, safeType, bytes));
+                        userId, id, validKey, requestHash, fileName, contentType, bytes, url, notes));
     }
 
     @PostMapping("/{id}/approve")

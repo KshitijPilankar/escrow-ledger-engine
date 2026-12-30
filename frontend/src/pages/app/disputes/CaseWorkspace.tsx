@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Circle, Clock, Download, Eye, Lock } from 'lucide-react'
 import { cn } from 'cn'
+import { DeliveryProof } from '@/components/delivery-proof'
 import { Button } from '@/components/ui/button'
 import { api, formatInrShort, type LedgerViewRow, type SessionUser } from '@/lib/api'
 import { displayName, formatBytes } from '@/lib/domain'
@@ -110,13 +111,14 @@ function Evidence({ c, technical, onPreview }: { c: Case; technical: boolean; on
       <h3 className={LABEL}>Evidence</h3>
       {v.latestDeliverableId ? (
         <>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium break-all">
-                {previewable ? (
-                  <button type="button" onClick={onPreview} className={FILE_LINK}>
-                    {v.latestDeliverableName}
-                  </button>
+          {v.latestDeliverableName ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-all">
+                  {previewable ? (
+                    <button type="button" onClick={onPreview} className={FILE_LINK}>
+                      {v.latestDeliverableName}
+                    </button>
                 ) : (
                   v.latestDeliverableName
                 )}
@@ -140,6 +142,13 @@ function Evidence({ c, technical, onPreview }: { c: Case; technical: boolean; on
               </Button>
             </div>
           </div>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground tabular">
+              Sent as a link by {displayName(c.contract.freelancerName)}
+              {v.latestDeliverableUploadedAt && ` · ${stampLine(v.latestDeliverableUploadedAt)}`}
+            </p>
+          )}
+          <DeliveryProof url={v.deliverableUrl} notes={v.submissionNotes} className="mt-3" />
           {technical && v.latestDeliverableSha256 && (
             <details className="mt-2 text-xs text-muted-foreground">
               <summary className="w-fit cursor-pointer rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">File fingerprint (SHA-256)</summary>

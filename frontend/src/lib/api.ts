@@ -76,6 +76,9 @@ export interface LatestDeliverableFields {
   latestDeliverableContentType: string | null
   latestDeliverableSha256: string | null
   latestDeliverableUploadedAt: Instant | null
+  /** The latest delivery may be a link with no file: then the name, size, type and hash are null. */
+  deliverableUrl: string | null
+  submissionNotes: string | null
 }
 
 export interface MilestoneResponse extends MilestoneDto, LatestDeliverableFields {
@@ -90,11 +93,13 @@ export interface DeliverableDto {
   id: number
   milestoneId: number
   uploadedBy: number
-  fileName: string
-  contentType: string
-  sizeBytes: number
-  sha256: string
+  fileName: string | null
+  contentType: string | null
+  sizeBytes: number | null
+  sha256: string | null
   uploadedAt: Instant
+  deliverableUrl: string | null
+  submissionNotes: string | null
   milestoneStatus: MilestoneStatus
   reviewDeadline: Instant | null
 }
@@ -659,9 +664,11 @@ export const api = {
     approve: (id: number, key?: string) => milestoneAction(id, 'approve', key),
     requestChanges: (id: number, key?: string) => milestoneAction(id, 'request-changes', key),
     reclaim: (id: number, key?: string) => milestoneAction(id, 'reclaim', key),
-    uploadDeliverable(id: number, file: File, key?: string): Promise<DeliverableDto> {
+    uploadDeliverable(id: number, work: { file: File | null; url: string; notes: string }, key?: string): Promise<DeliverableDto> {
       const form = new FormData()
-      form.append('file', file)
+      if (work.file) form.append('file', work.file)
+      if (work.url) form.append('deliverableUrl', work.url)
+      if (work.notes) form.append('submissionNotes', work.notes)
       return request<DeliverableDto>(`/api/milestones/${id}/deliverables`, {
         method: 'POST',
         body: form,

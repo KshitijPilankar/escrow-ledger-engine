@@ -170,6 +170,11 @@ function Statement({ row, data }: { row: TxRow; data: WorkspaceData }) {
             {milestone.latestDeliverableSha256 && <span className="block text-xs text-muted-foreground">File verified at upload</span>}
           </Fact>
         )}
+        {milestone?.deliverableUrl && (
+          <Fact label="Delivery link">
+            <span className="break-all">{milestone.deliverableUrl}</span>
+          </Fact>
+        )}
       </dl>
 
       <Button variant="outline" className={cn(PRESS, 'mt-5 h-11 w-full rounded-lg print:hidden')} onClick={() => setPrinting(true)}>

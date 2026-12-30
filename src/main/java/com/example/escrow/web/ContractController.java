@@ -116,6 +116,8 @@ public class ContractController {
             String latestDeliverableContentType,
             String latestDeliverableSha256,
             Instant latestDeliverableUploadedAt,
+            String deliverableUrl,
+            String submissionNotes,
             String latestDisputeStatus) {
         static MilestoneResponse from(Milestone m) {
             return from(m, null, null);
@@ -140,8 +142,11 @@ public class ContractController {
                     deliverable != null ? deliverable.fileName() : null,
                     deliverable != null ? deliverable.sizeBytes() : null,
                     deliverable != null ? deliverable.contentType() : null,
-                    deliverable != null ? HexFormat.of().formatHex(deliverable.sha256()) : null,
+                    deliverable != null && deliverable.sha256() != null
+                            ? HexFormat.of().formatHex(deliverable.sha256()) : null,
                     deliverable != null ? deliverable.uploadedAt() : null,
+                    deliverable != null ? deliverable.deliverableUrl() : null,
+                    deliverable != null ? deliverable.submissionNotes() : null,
                     latestDisputeStatus);
         }
     }

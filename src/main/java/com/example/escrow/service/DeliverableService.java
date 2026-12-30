@@ -18,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -27,6 +29,8 @@ import java.util.HexFormat;
 public class DeliverableService {
 
     public static final int MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+    public static final int MAX_URL_LENGTH = 500;
+    public static final int MAX_NOTES_LENGTH = 2000;
 
     public record DeliverableDto(
             long id,
@@ -34,9 +38,11 @@ public class DeliverableService {
             long uploadedBy,
             String fileName,
             String contentType,
-            int sizeBytes,
+            Integer sizeBytes,
             String sha256,
             Instant uploadedAt,
+            String deliverableUrl,
+            String submissionNotes,
             MilestoneStatus milestoneStatus,
             Instant reviewDeadline
     ) {
@@ -66,7 +72,9 @@ public class DeliverableService {
                                                                  byte[] requestHash,
                                                                  String originalFileName,
                                                                  String contentType,
-                                                                 byte[] bytes) {
+                                                                 byte[] bytes,
+                                                                 String rawUrl,
+                                                                 String rawNotes) {
         // 1. Insert idempotency key before locking business rows
         idempotencyStore.insertKey(userId, idemKey, requestHash);
 
@@ -81,11 +89,17 @@ public class DeliverableService {
         }
         TransitionPolicy.requireTransition(milestone.status(), MilestoneStatus.SUBMITTED);
 
-        validateFileBytes(bytes);
+        String deliverableUrl = normalizeUrl(rawUrl);
+        String notes = normalizeNotes(rawNotes);
+        boolean hasFile = bytes != null && bytes.length > 0;
+        requireProof(hasFile, deliverableUrl);
+        if (hasFile) {
+            validateFileBytes(bytes);
+        }
 
-        String safeFileName = sanitizeFileName(originalFileName);
-        String safeContentType = normalizeContentType(contentType);
-        byte[] sha256Bytes = computeSha256(bytes);
+        String safeFileName = hasFile ? sanitizeFileName(originalFileName) : null;
+        String safeContentType = hasFile ? normalizeContentType(contentType) : null;
+        byte[] sha256Bytes = hasFile ? computeSha256(bytes) : null;
 
         // 4. Persist BLOB deliverable and transition milestone FUNDED -> SUBMITTED
         DeliverableDao.DeliverableSummary saved = deliverableDao.insert(
@@ -93,9 +107,11 @@ public class DeliverableService {
                 userId,
                 safeFileName,
                 safeContentType,
-                bytes.length,
+                hasFile ? bytes.length : null,
                 sha256Bytes,
-                bytes);
+                hasFile ? bytes : null,
+                deliverableUrl,
+                notes);
 
         milestoneDao.markSubmitted(milestoneId, contract.reviewWindowHours());
         MilestoneDao.LockedMilestone updated = milestoneDao.findMilestoneById(milestoneId);
@@ -108,8 +124,10 @@ public class DeliverableService {
                 saved.fileName(),
                 saved.contentType(),
                 saved.sizeBytes(),
-                HexFormat.of().formatHex(saved.sha256()),
+                saved.sha256() != null ? HexFormat.of().formatHex(saved.sha256()) : null,
                 saved.uploadedAt(),
+                saved.deliverableUrl(),
+                saved.submissionNotes(),
                 updated.status(),
                 updated.reviewDeadline());
 
@@ -138,6 +156,52 @@ public class DeliverableService {
         if (bytes.length > MAX_FILE_SIZE_BYTES) {
             throw ApiException.unprocessable("FILE_TOO_LARGE", "Uploaded file exceeds the 10 MB limit");
         }
+    }
+
+    public static void requireProof(boolean hasFile, String deliverableUrl) {
+        if (!hasFile && deliverableUrl == null) {
+            throw ApiException.unprocessable("EMPTY_SUBMISSION", "Attach a file or add a link to your work");
+        }
+    }
+
+    /**
+     * Returns the trimmed link, or null when blank. Only absolute http and https links are stored, because
+     * the client and the arbitrator click them: this keeps out javascript:, data: and lookalike forms such as
+     * https://bank.com@evil.example.
+     */
+    public static String normalizeUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isBlank()) {
+            return null;
+        }
+        String url = rawUrl.strip();
+        if (url.length() > MAX_URL_LENGTH) {
+            throw ApiException.unprocessable("INVALID_URL", "The link must be at most 500 characters");
+        }
+        try {
+            URI uri = new URI(url);
+            String scheme = uri.getScheme();
+            String authority = uri.getRawAuthority();
+            boolean web = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            if (web && authority != null && !authority.startsWith(":") && authority.indexOf('@') < 0) {
+                return url;
+            }
+        } catch (URISyntaxException e) {
+            // Falls through to the same message
+        }
+        throw ApiException.unprocessable("INVALID_URL", "Enter a full link that starts with http:// or https://");
+    }
+
+    /** Returns the trimmed notes with plain line breaks, or null when blank. */
+    public static String normalizeNotes(String rawNotes) {
+        if (rawNotes == null) {
+            return null;
+        }
+        // A form sends each line break as CRLF, which would count twice against the limit.
+        String notes = rawNotes.replace("\r\n", "\n").replace("\u0000", "").strip();
+        if (notes.length() > MAX_NOTES_LENGTH) {
+            throw ApiException.unprocessable("NOTES_TOO_LONG", "Delivery notes must be at most 2000 characters");
+        }
+        return notes.isEmpty() ? null : notes;
     }
 
     public static byte[] computeSha256(byte[] bytes) {

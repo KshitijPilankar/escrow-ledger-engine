@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { BrandMark } from '@/components/brand'
+import { DeliveryProof } from '@/components/delivery-proof'
 import { FileProof } from '@/components/file-proof'
 import { HoldToConfirmButton } from '@/components/motion/HoldToConfirmButton'
 import { MagneticDropZone } from '@/components/motion/MagneticDropZone'
@@ -568,13 +569,28 @@ function AddMilestoneDialog({ contract, onClose }: { contract: ContractDetail; o
 /* ================================================================ upload deliverable (multipart) */
 
 const MAX_BYTES = 10 * 1024 * 1024
+const MAX_NOTES = 2000
+
+/** The same rule as the server: a full http or https link with no sign-in part. */
+function isWebLink(value: string): boolean {
+  if (!/^https?:\/\/[^\s\\]+$/i.test(value)) return false
+  try {
+    const link = new URL(value)
+    return !link.username && !link.password
+  } catch {
+    return false
+  }
+}
 
 function UploadDialog({ contract, milestone, onClose }: { contract: ContractDetail; milestone: MilestoneResponse; onClose: () => void }) {
   const { refresh } = useWorkspace()
   const intent = useIntentKey()
   const [file, setFile] = useState<File | null>(null)
+  const [url, setUrl] = useState('')
+  const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const link = url.trim()
 
   function choose(f: File | null) {
     setError('')
@@ -584,12 +600,15 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
     setFile(f)
   }
 
-  async function submit() {
-    if (!file) return setError('Choose the file you want to deliver.')
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    if (!file && !link) return setError('Attach a file or add a link to your work.')
+    if (link && !isWebLink(link)) return setError('Enter a full link that starts with http:// or https://')
     setBusy(true)
     setError('')
     try {
-      const d = await api.milestones.uploadDeliverable(milestone.id, file, intent.current())
+      const d = await api.milestones.uploadDeliverable(milestone.id, { file, url: link, notes: notes.trim() }, intent.current())
       toast.success('Delivered for review', {
         description: `${firstName(contract.clientName)} has until ${formatWhen(d.reviewDeadline)} to review.`,
       })
@@ -604,7 +623,7 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
   }
 
   return (
-    <>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <DialogHeader>
         <DialogTitle className="text-lg font-semibold">Upload your deliverable</DialogTitle>
         <DialogDescription>
@@ -613,16 +632,46 @@ function UploadDialog({ contract, milestone, onClose }: { contract: ContractDeta
         </DialogDescription>
       </DialogHeader>
       <MagneticDropZone file={file} onFile={choose} hint="Any file type, up to 10 MB" note="Sealed on upload. We’ll know if this file ever changes." />
+      <div className="space-y-1.5">
+        <Label htmlFor="up-url">
+          Live preview or link <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <Input
+          id="up-url"
+          type="url"
+          inputMode="url"
+          value={url}
+          onChange={(e) => {
+            setError('')
+            setUrl(e.target.value)
+          }}
+          maxLength={500}
+          placeholder="https://staging.example.com or GitHub / Drive link"
+          className="h-11"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="up-notes">
+          Delivery notes <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <Textarea id="up-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={MAX_NOTES} placeholder="What you delivered, and any credentials or instructions" aria-describedby="up-notes-help" className="max-h-40" />
+        <p id="up-notes-help" className="flex justify-between gap-3 text-xs text-muted-foreground">
+          <span>Kept on record. An arbitrator can read it in a dispute.</span>
+          <span className="shrink-0 tabular">
+            {notes.length}/{MAX_NOTES}
+          </span>
+        </p>
+      </div>
       <InlineError message={error} />
       <DialogFooter className="-mx-5 p-4">
-        <Button variant="outline" onClick={onClose} disabled={busy} className="h-9">
+        <Button type="button" variant="outline" onClick={onClose} disabled={busy} className="h-9">
           Cancel
         </Button>
-        <Button onClick={submit} disabled={busy || !file} className="h-9">
+        <Button type="submit" disabled={busy || (!file && !link)} className="h-9">
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />} Submit for review
         </Button>
       </DialogFooter>
-    </>
+    </form>
   )
 }
 
@@ -764,11 +813,12 @@ function ResolveDialog({ contract, milestone, onClose }: { contract: ContractDet
               {dispute.openedByName} wrote · {formatWhen(dispute.openedAt)}
             </p>
             <p className="mt-1 leading-relaxed">{dispute.reason}</p>
-            {dispute.latestDeliverableId && (
+            {dispute.latestDeliverableId && dispute.latestDeliverableName && (
               <a href={api.deliverables.downloadUrl(dispute.latestDeliverableId)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent-foreground hover:underline">
                 <Download className="size-3.5" aria-hidden /> {dispute.latestDeliverableName} ({formatBytes(dispute.latestDeliverableSizeBytes)})
               </a>
             )}
+            <DeliveryProof url={dispute.deliverableUrl} notes={dispute.submissionNotes} className="mt-3 bg-card" />
           </div>
           <RadioGroup value={resolution ?? ''} onValueChange={(v) => setResolution(v as DisputeResolution)} className="grid-cols-2" aria-label="Decision">
             <RadioCard value="RELEASE">
@@ -927,7 +977,8 @@ function ReceiptDialog({ contract, milestone, onClose }: { contract: ContractDet
                     ? `${contract.clientName} · ${released ? 'approval' : 'reclaim after the due date'}`
                     : 'Arbitrator decision',
             )}
-            {row('Deliverable', milestone.latestDeliverableName ? `${milestone.latestDeliverableName} (${formatBytes(milestone.latestDeliverableSizeBytes)})` : 'None uploaded')}
+            {row('Deliverable', milestone.latestDeliverableName ? `${milestone.latestDeliverableName} (${formatBytes(milestone.latestDeliverableSizeBytes)})` : milestone.deliverableUrl ? 'Link only' : 'None uploaded')}
+            {milestone.deliverableUrl && row('Delivery link', <span className="break-all">{milestone.deliverableUrl}</span>)}
             {milestone.latestDeliverableSha256 && row('File check', 'File verified at upload')}
           </dl>
         </div>
@@ -963,23 +1014,28 @@ function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; m
       <div className="flex-1 space-y-5 overflow-y-auto p-5">
         {m.latestDeliverableId ? (
           <>
-            <div className="flex items-center gap-3 rounded-xl border p-3">
-              <span className="grid size-11 place-items-center rounded-lg bg-accent">
-                <FileText className="size-5 text-primary" aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{m.latestDeliverableName}</p>
-                <p className="text-xs text-muted-foreground">
-                  {formatBytes(m.latestDeliverableSizeBytes)} · uploaded {formatWhen(m.latestDeliverableUploadedAt)}
-                </p>
-              </div>
-            </div>
-            <Button asChild className="h-10 w-full">
-              <a href={api.deliverables.downloadUrl(m.latestDeliverableId)}>
-                <Download aria-hidden /> Download file
-              </a>
-            </Button>
-            <FileProof sha256={m.latestDeliverableSha256} technical={user?.role === 'ARBITRATOR'} />
+            {m.latestDeliverableName && (
+              <>
+                <div className="flex items-center gap-3 rounded-xl border p-3">
+                  <span className="grid size-11 place-items-center rounded-lg bg-accent">
+                    <FileText className="size-5 text-primary" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{m.latestDeliverableName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatBytes(m.latestDeliverableSizeBytes)} · uploaded {formatWhen(m.latestDeliverableUploadedAt)}
+                    </p>
+                  </div>
+                </div>
+                <Button asChild className="h-10 w-full">
+                  <a href={api.deliverables.downloadUrl(m.latestDeliverableId)}>
+                    <Download aria-hidden /> Download file
+                  </a>
+                </Button>
+                <FileProof sha256={m.latestDeliverableSha256} technical={user?.role === 'ARBITRATOR'} />
+              </>
+            )}
+            <DeliveryProof url={m.deliverableUrl} notes={m.submissionNotes} />
             <dl className="divide-y rounded-xl border text-sm">
               <div className="flex justify-between p-3">
                 <dt className="text-muted-foreground">Status</dt>
@@ -997,10 +1053,12 @@ function DeliverableSheet({ contract, milestone }: { contract: ContractDetail; m
                 <dt className="text-muted-foreground">Change requests used</dt>
                 <dd className="font-medium">{m.revisionCount} of 2</dd>
               </div>
-              <div className="flex justify-between p-3">
-                <dt className="text-muted-foreground">File type</dt>
-                <dd className="font-medium">{fileKind(m.latestDeliverableName)}</dd>
-              </div>
+              {m.latestDeliverableName && (
+                <div className="flex justify-between p-3">
+                  <dt className="text-muted-foreground">File type</dt>
+                  <dd className="font-medium">{fileKind(m.latestDeliverableName)}</dd>
+                </div>
+              )}
             </dl>
           </>
         ) : (
