@@ -4,6 +4,8 @@ import com.example.escrow.domain.User;
 import com.example.escrow.domain.UserRole;
 import com.example.escrow.otp.EmailOtpService;
 import com.example.escrow.otp.OtpPurpose;
+import com.example.escrow.otp.OtpRequester;
+import com.example.escrow.security.LoginThrottle;
 import com.example.escrow.security.SessionConstants;
 import com.example.escrow.security.UserSession;
 import com.example.escrow.service.AuthService;
@@ -35,13 +37,16 @@ public class AuthController {
     private final AuthService authService;
 
     private final EmailOtpService otps;
+    private final LoginThrottle throttle;
     private final TransactionTemplate transaction;
     /** Off only in the tests, which register dozens of throwaway accounts. */
     private final boolean verifyEmail;
 
     public AuthController(AuthService authService, EmailOtpService otps, TransactionTemplate transaction,
+                          LoginThrottle throttle,
                           @Value("${escrow.signup.verify-email:true}") boolean verifyEmail) {
         this.authService = authService;
+        this.throttle = throttle;
         this.otps = otps;
         this.transaction = transaction;
         this.verifyEmail = verifyEmail;
@@ -78,7 +83,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<UserSummary> register(@Valid @RequestBody RegisterRequest req) {
+    public ResponseEntity<UserSummary> register(@Valid @RequestBody RegisterRequest req,
+                                                HttpServletRequest request) {
         User user;
         if (!verifyEmail) {
             user = authService.register(req.email(), req.password(), req.fullName(), req.role());
@@ -86,7 +92,8 @@ public class AuthController {
             if (req.otp() == null) {
                 throw ApiException.unprocessable("VALIDATION_ERROR", "Enter the 6-digit code");
             }
-            long tokenId = otps.verify(req.email(), OtpPurpose.REGISTER, req.otp());
+            long tokenId = otps.verify(req.email(), OtpPurpose.REGISTER, req.otp(),
+                    OtpRequester.existing(request));
             // Together, so a refused registration does not use up the code
             user = transaction.execute(status -> {
                 otps.claim(tokenId);
@@ -100,7 +107,9 @@ public class AuthController {
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest req,
                                                HttpServletRequest request,
                                                HttpServletResponse response) {
+        throttle.attempt(req.email());
         User user = authService.authenticate(req.email(), req.password());
+        throttle.clear(req.email());
 
         String csrfToken = UserSession.start(request, user);
         response.setHeader(SessionConstants.CSRF_HEADER, csrfToken);

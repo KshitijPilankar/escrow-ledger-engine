@@ -59,19 +59,21 @@ public class ContractService {
                 .orElseThrow(() -> ApiException.unauthorized("UNAUTHORIZED", "User not found"));
 
         String normalizedEmail = freelancerEmail.trim().toLowerCase(Locale.ROOT);
+        // One answer for "no account" and "not a freelancer", so this cannot be used to list who has an account
         User freelancer = userRepository.findByEmail(normalizedEmail)
+                .filter(u -> u.getRole() == UserRole.FREELANCER || u.getId().equals(client.getId()))
                 .orElseThrow(() -> ApiException.unprocessable("FREELANCER_NOT_FOUND", "Freelancer account not found"));
 
         if (freelancer.getId().equals(client.getId())) {
             throw ApiException.unprocessable("SELF_CONTRACT", "Client and freelancer must be different users");
         }
-        if (freelancer.getRole() != UserRole.FREELANCER) {
-            throw ApiException.unprocessable("INVALID_FREELANCER", "Target user is not a freelancer");
-        }
 
         int windowHours = reviewWindowHours != null ? reviewWindowHours : DEFAULT_REVIEW_WINDOW_HOURS;
         if (windowHours <= 0) {
             throw ApiException.unprocessable("VALIDATION_ERROR", "Review window hours must be positive");
+        }
+        if (windowHours > Contract.MAX_REVIEW_WINDOW_HOURS) {
+            throw ApiException.unprocessable("VALIDATION_ERROR", Contract.MAX_REVIEW_WINDOW_MESSAGE);
         }
 
         Contract contract = contractRepository.save(

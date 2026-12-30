@@ -110,8 +110,22 @@ class EmailOtpAndPasswordIntegrationTest {
         assertThat(CODE.matcher(SENT.get(0).text()).find()).isFalse();
     }
 
+    /** The session a code was asked for from, by address: what a browser's cookie does. */
+    private final Map<String, String> browsers = new HashMap<>();
+
     private ResponseEntity<JsonNode> post(String path, Object body) {
-        return rest.postForEntity(path, body, JsonNode.class);
+        boolean usesCode = !path.equals("/api/auth/login");
+        String email = body instanceof Map<?, ?> map ? String.valueOf(map.get("email")).toLowerCase() : "";
+        HttpHeaders headers = new HttpHeaders();
+        if (usesCode && browsers.containsKey(email)) {
+            headers.add(HttpHeaders.COOKIE, browsers.get(email));
+        }
+        ResponseEntity<JsonNode> res = rest.postForEntity(path, new HttpEntity<>(body, headers), JsonNode.class);
+        String cookie = res.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        if (path.equals("/api/auth/otp/request") && cookie != null) {
+            browsers.put(email, cookie.split(";", 2)[0]);
+        }
+        return res;
     }
 
     private ResponseEntity<JsonNode> requestCode(String email, String purpose) {

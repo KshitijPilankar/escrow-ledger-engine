@@ -23,6 +23,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
+    private final String decoyHash;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
@@ -30,6 +31,7 @@ public class AuthService {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
+        this.decoyHash = passwordEncoder.encode("no-account");
     }
 
     @Transactional
@@ -48,9 +50,10 @@ public class AuthService {
     @Transactional(readOnly = true)
     public User authenticate(String email, String rawPassword) {
         String normalizedEmail = normalizeEmail(email);
-        User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> ApiException.unauthorized("INVALID_CREDENTIALS", "Invalid email or password"));
-        if (!user.isActive() || !passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        // Always one hash comparison, so an unknown address takes as long to refuse as a wrong password
+        boolean matches = passwordEncoder.matches(rawPassword, user != null ? user.getPasswordHash() : decoyHash);
+        if (user == null || !user.isActive() || !matches) {
             throw ApiException.unauthorized("INVALID_CREDENTIALS", "Invalid email or password");
         }
         return user;

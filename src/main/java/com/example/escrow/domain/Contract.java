@@ -20,6 +20,10 @@ import java.time.Instant;
 @Table(name = "contracts")
 public class Contract {
 
+    /** 30 days. Much larger values overflow the review deadline, and nothing could ever be submitted. */
+    public static final int MAX_REVIEW_WINDOW_HOURS = 720;
+    public static final String MAX_REVIEW_WINDOW_MESSAGE = "The review window must be at most 720 hours";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

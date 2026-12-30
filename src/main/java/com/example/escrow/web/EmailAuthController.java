@@ -3,6 +3,8 @@ package com.example.escrow.web;
 import com.example.escrow.domain.User;
 import com.example.escrow.otp.EmailOtpService;
 import com.example.escrow.otp.OtpPurpose;
+import com.example.escrow.otp.OtpRequester;
+import com.example.escrow.security.LoginThrottle;
 import com.example.escrow.security.SessionConstants;
 import com.example.escrow.security.UserSession;
 import com.example.escrow.service.PasswordService;
@@ -56,15 +58,18 @@ public class EmailAuthController {
     private final EmailOtpService otps;
     private final PasswordService passwords;
 
-    public EmailAuthController(EmailOtpService otps, PasswordService passwords) {
+    private final LoginThrottle throttle;
+
+    public EmailAuthController(EmailOtpService otps, PasswordService passwords, LoginThrottle throttle) {
+        this.throttle = throttle;
         this.otps = otps;
         this.passwords = passwords;
     }
 
     /** The same answer whether or not the account exists, is active, or is cooling down. */
     @PostMapping("/otp/request")
-    public Map<String, String> requestCode(@Valid @RequestBody OtpRequest req) {
-        otps.request(req.email(), req.purpose());
+    public Map<String, String> requestCode(@Valid @RequestBody OtpRequest req, HttpServletRequest request) {
+        otps.request(req.email(), req.purpose(), OtpRequester.of(request));
         return Map.of("message", "If an account exists for that email, a 6-digit code is on its way.");
     }
 
@@ -72,16 +77,18 @@ public class EmailAuthController {
     public AuthController.LoginResponse login(@Valid @RequestBody OtpLoginRequest req,
                                               HttpServletRequest request,
                                               HttpServletResponse response) {
-        User user = otps.signIn(req.email(), req.otp());
+        User user = otps.signIn(req.email(), req.otp(), OtpRequester.existing(request));
         String csrfToken = UserSession.start(request, user);
         response.setHeader(SessionConstants.CSRF_HEADER, csrfToken);
         return AuthController.LoginResponse.from(user, csrfToken);
     }
 
     @PostMapping("/password/reset")
-    public Map<String, String> reset(@Valid @RequestBody ResetRequest req) {
+    public Map<String, String> reset(@Valid @RequestBody ResetRequest req, HttpServletRequest request) {
         // Whoever was signed in with the old password is signed out
-        UserSession.endAll(passwords.reset(req.email(), req.otp(), req.newPassword()));
+        UserSession.endAll(passwords.reset(req.email(), req.otp(), req.newPassword(),
+                OtpRequester.existing(request)));
+        throttle.clear(req.email());
         return Map.of("status", "password_reset");
     }
 

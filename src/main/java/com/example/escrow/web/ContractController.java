@@ -57,6 +57,7 @@ public class ContractController {
             @Size(max = 160, message = "Title must be at most 160 characters")
             String title,
             @Positive(message = "Review window hours must be positive")
+            @Max(value = Contract.MAX_REVIEW_WINDOW_HOURS, message = Contract.MAX_REVIEW_WINDOW_MESSAGE)
             Integer reviewWindowHours) {
     }
 

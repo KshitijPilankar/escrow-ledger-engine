@@ -4,6 +4,7 @@ import com.example.escrow.domain.User;
 import com.example.escrow.domain.UserRepository;
 import com.example.escrow.otp.EmailOtpService;
 import com.example.escrow.otp.OtpPurpose;
+import com.example.escrow.otp.OtpRequester;
 import com.example.escrow.web.ApiException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,9 +31,9 @@ public class PasswordService {
     }
 
     /** Returns the account id, so the caller can end its sessions. */
-    public Long reset(String email, String code, String newPassword) {
+    public Long reset(String email, String code, String newPassword, OtpRequester requester) {
         requireHashable(newPassword);
-        long tokenId = otps.verify(email, OtpPurpose.PASSWORD_RESET, code);
+        long tokenId = otps.verify(email, OtpPurpose.PASSWORD_RESET, code, requester);
         String hash = passwordEncoder.encode(newPassword);
         return transaction.execute(status -> {
             otps.claim(tokenId);
