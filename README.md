@@ -206,13 +206,15 @@ The URL must start with `jdbc:mysql://`; Railway's own `MYSQL_URL` does not. Fly
 
 ### Email codes (Brevo)
 
-Sign-in by emailed code and "Forgot password?" send mail through Brevo's transactional API:
+Sign-up, sign-in by emailed code and "Forgot password?" send mail through Brevo's transactional API:
 
 ```
 BREVO_API_KEY=xkeysib-...
 MAIL_FROM_EMAIL=<a sender verified in Brevo>
 MAIL_FROM_NAME=Milestone Escrow
 ```
+
+New accounts need the emailed code, so without working email nobody can sign up with a password.
 
 With `BREVO_API_KEY` blank, a local run writes each email, code included, to the server log. `prod` logs only that the email was not sent, so codes cannot be delivered there until the variables are set. Setting the key without `MAIL_FROM_EMAIL` stops startup.
 

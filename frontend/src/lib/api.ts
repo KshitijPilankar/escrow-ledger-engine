@@ -294,6 +294,8 @@ export interface RegisterRequest {
   password: string
   fullName: string
   role: UserRole
+  /** The code emailed for a REGISTER request. */
+  otp: string
 }
 
 export interface CreateContractRequest {
@@ -623,7 +625,7 @@ export const api = {
       return user
     },
     /** Answers the same whether or not the account exists. */
-    requestCode: (email: string, purpose: 'LOGIN' | 'PASSWORD_RESET') =>
+    requestCode: (email: string, purpose: 'LOGIN' | 'PASSWORD_RESET' | 'REGISTER') =>
       request<{ message: string }>('/api/auth/otp/request', { method: 'POST', body: { email, purpose }, idempotent: false }),
     async loginWithCode(email: string, otp: string): Promise<SessionUser> {
       const user = await request<SessionUser>('/api/auth/otp/login', { method: 'POST', body: { email, otp }, idempotent: false })

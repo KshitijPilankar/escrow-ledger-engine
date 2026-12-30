@@ -37,6 +37,7 @@ public class AuthService {
         if (role != UserRole.CLIENT && role != UserRole.FREELANCER) {
             throw ApiException.unprocessable("INVALID_ROLE", "Self-registration is allowed only for CLIENT or FREELANCER");
         }
+        PasswordService.requireHashable(rawPassword);
         String normalizedEmail = normalizeEmail(email);
         if (userRepository.existsByEmail(normalizedEmail)) {
             throw ApiException.conflict("EMAIL_EXISTS", "Email is already registered");
@@ -69,8 +70,8 @@ public class AuthService {
 
     /**
      * Signs in a Google user, creating a CLIENT account if there is none. The caller must already have checked
-     * that Google verified the email. Registration does not verify emails, so an existing password may belong
-     * to someone else: the first Google sign-in replaces it with a random one nobody knows.
+     * that Google verified the email. Accounts made before sign-up asked for an emailed code never proved
+     * theirs, so an existing password may belong to someone else: the first Google sign-in replaces it with a random one nobody knows.
      */
     @Transactional
     public GoogleSignIn signInWithGoogle(String verifiedEmail, String googleName) {

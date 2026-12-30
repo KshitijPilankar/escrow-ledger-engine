@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { toast } from 'sonner'
 import { AuthLayout, type AuthLayoutProps, type AuthMode, type AuthValues } from '@/components/auth/AuthLayout'
 import { WorkspaceSkeleton } from '@/components/page-skeleton'
-import { api, isApiError, wasSignedIn, type SessionUser } from '@/lib/api'
+import { api, wasSignedIn, type SessionUser } from '@/lib/api'
 import { useDemoAvailable } from '@/lib/dev'
 import { lastAuthWasGoogle, leaveForGoogle, rememberAuthMethod } from '@/lib/google-auth'
 import { useSession } from '@/lib/session-context'
@@ -27,6 +27,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState(params.get('error') === 'oauth' ? 'Google sign-in didn’t finish. Try again.' : '')
   const [googleLastUsed] = useState(lastAuthWasGoogle)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [confirmingEmail, setConfirmingEmail] = useState('')
   // The server says whether the demo is switched on.
   const demo = useDemoAvailable()
 
@@ -58,10 +59,13 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
     if (Object.keys(errs).length) return
     setBusy(true)
     try {
-      if (mode === 'register') await api.auth.register({ email, password, fullName, role })
-      signedIn(await api.auth.login(email, password))
+      if (mode === 'register') {
+        await api.auth.requestCode(email, 'REGISTER')
+        setConfirmingEmail(email)
+      } else {
+        signedIn(await api.auth.login(email, password))
+      }
     } catch (err) {
-      if (isApiError(err) && err.code === 'EMAIL_EXISTS') setFieldErrors({ email: err.message })
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
     } finally {
       setBusy(false)
@@ -74,6 +78,12 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
     navigate(from, { replace: true })
   }
 
+  /** Errors are shown by the code step, so they are left to throw. */
+  async function confirmSignUp(otp: string) {
+    await api.auth.register({ email: confirmingEmail, password, fullName, role, otp })
+    signedIn(await api.auth.login(confirmingEmail, password))
+  }
+
   function passwordReset() {
     setError('')
     setFieldErrors({})
@@ -84,6 +94,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   function switchMode(next: AuthMode) {
     setError('')
     setFieldErrors({})
+    setConfirmingEmail('')
     navigate(next === 'register' ? '/register' : '/login', { replace: true, state: location.state })
   }
 
@@ -100,6 +111,9 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       google={{ lastUsed: googleLastUsed, onLeave: () => leaveForGoogle(from) }}
       onSignedIn={signedIn}
       onPasswordReset={passwordReset}
+      confirmingEmail={confirmingEmail}
+      onConfirmSignUp={confirmSignUp}
+      onCancelSignUp={() => setConfirmingEmail('')}
       demoAvailable={demo === true}
     />
   )

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { MotionConfig, easeInOut, motion, useTransform, type MotionValue } from 'framer-motion'
 import { ArrowRight, BriefcaseBusiness, Clock, Laptop, Loader2, Lock, LockKeyhole, ReceiptText, Wallet, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
-import { ForgotPassword, OtpSignIn } from '@/components/auth/email-code'
+import { ConfirmSignUp, ForgotPassword, OtpSignIn } from '@/components/auth/email-code'
 import { EdgeSpaceWarning, FIELD, FieldError, FormError, PasswordInput, TEXT_BUTTON } from '@/components/auth/fields'
 import { useEscrowClock } from '@/components/auth/use-escrow-clock'
 import { Brand } from '@/components/brand'
@@ -47,6 +47,10 @@ export interface AuthLayoutProps {
   /** A sign-in by emailed code has already started the session. */
   onSignedIn: (user: SessionUser) => void
   onPasswordReset: () => void
+  /** The address a sign-up code went to; empty while the form is being filled in. */
+  confirmingEmail: string
+  onConfirmSignUp: (code: string) => Promise<void>
+  onCancelSignUp: () => void
   /** Links to /demo. False unless the server has the demo switched on. */
   demoAvailable: boolean
 }
@@ -285,10 +289,10 @@ export function LedgerGrid() {
   )
 }
 
-export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, onSignedIn, onPasswordReset, demoAvailable }: AuthLayoutProps) {
+export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, busy, error, fieldErrors, google, onSignedIn, onPasswordReset, confirmingEmail, onConfirmSignUp, onCancelSignUp, demoAvailable }: AuthLayoutProps) {
   // How the sign-in tab is being used. Create account ignores it.
   const [method, setMethod] = useState<'password' | 'otp' | 'reset'>('password')
-  const view = mode === 'login' ? method : 'password'
+  const view = mode === 'login' ? method : confirmingEmail ? 'confirm' : 'password'
   const setEmail = (email: string) => onChange({ email })
   return (
     <MotionConfig reducedMotion="user">
@@ -313,7 +317,9 @@ export function AuthLayout({ mode, onModeChange, values, onChange, onSubmit, bus
               <Spotlight />
               <span aria-hidden className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-white/15 to-transparent" />
               <motion.div layout="position" layoutDependency={`${mode}-${view}`} transition={SPRING} className="relative">
-                {view === 'reset' ? (
+                {view === 'confirm' ? (
+                  <ConfirmSignUp email={confirmingEmail} onVerify={onConfirmSignUp} onBack={onCancelSignUp} />
+                ) : view === 'reset' ? (
                   <ForgotPassword
                     email={values.email}
                     onEmailChange={setEmail}

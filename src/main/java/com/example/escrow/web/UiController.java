@@ -36,15 +36,10 @@ public class UiController {
         return "auth";
     }
 
+    /** Sign-up needs an emailed code, which only the React form asks for. */
     @GetMapping("/register")
-    public String register(HttpServletRequest request, Model model) {
-        if (isAuthenticated(request)) {
-            return "redirect:/dashboard";
-        }
-        model.addAttribute("authMode", "register");
-        model.addAttribute("pageTitle", "Create Account");
-        model.addAttribute("isDevProfile", isDevProfile());
-        return "auth";
+    public String register() {
+        return "redirect:/app/register";
     }
 
     @GetMapping("/dashboard")

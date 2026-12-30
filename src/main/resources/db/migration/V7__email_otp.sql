@@ -2,7 +2,7 @@
 CREATE TABLE email_otp_tokens (
   id         BIGINT AUTO_INCREMENT PRIMARY KEY,
   email      VARCHAR(254) NOT NULL,
-  purpose    ENUM('LOGIN','PASSWORD_RESET') NOT NULL,
+  purpose    ENUM('LOGIN','PASSWORD_RESET','REGISTER') NOT NULL,
   otp_hash   VARCHAR(100) NOT NULL,
   expires_at DATETIME(6) NOT NULL,
   attempts   INT NOT NULL DEFAULT 0,

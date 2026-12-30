@@ -12,6 +12,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.security.SecureRandom;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.IntStream;
 
 /**
  * Issues and checks the emailed 6-digit codes. Nothing here tells a caller whether an account exists: a request
@@ -29,6 +31,9 @@ public class EmailOtpService {
 
     private record Token(long id, String hash) {
     }
+
+    /** One server, so an in-memory lock is enough to make two requests for one address take turns. */
+    private final Object[] locks = IntStream.range(0, 64).mapToObj(i -> new Object()).toArray();
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
@@ -48,38 +53,46 @@ public class EmailOtpService {
         this.decoyHash = passwordEncoder.encode("no-code");
     }
 
-    /** Sends a new code to an active account, unless one went out in the last minute or five in the last hour. */
+    /**
+     * Emails a new code, unless one went out in the last minute or five in the last hour. Sign-in and reset codes
+     * go to active accounts only; sign-up codes to addresses without one, and an active owner is told so instead.
+     */
     public void request(String email, OtpPurpose purpose) {
         String address = normalize(email);
         String code = String.format(Locale.ROOT, "%06d", SECURE_RANDOM.nextInt(1_000_000));
         // Hashed before looking the account up: this is the slow step, so every request pays it
         String hash = passwordEncoder.encode(code);
 
-        boolean issued = Boolean.TRUE.equals(transaction.execute(status -> {
-            // The row lock makes two requests at once take turns, so both cannot pass the cooldown
-            List<Long> account = jdbc.queryForList(
-                    "SELECT id FROM users WHERE email = ? AND active = TRUE FOR UPDATE", Long.class, address);
-            if (account.isEmpty()) {
-                return false;
-            }
-            jdbc.update("DELETE FROM email_otp_tokens WHERE email = ? AND created_at < UTC_TIMESTAMP(6) - INTERVAL 1 DAY",
-                    address);
-            boolean tooSoon = count("created_at > UTC_TIMESTAMP(6) - INTERVAL " + COOLDOWN_SECONDS + " SECOND",
-                    address, purpose) > 0;
-            if (tooSoon || count("created_at > UTC_TIMESTAMP(6) - INTERVAL 1 HOUR", address, purpose) >= MAX_PER_HOUR) {
-                return false;
-            }
-            // Only the newest code works, so guesses cannot be spread over several
-            jdbc.update("UPDATE email_otp_tokens SET used_at = UTC_TIMESTAMP(6) "
-                    + "WHERE email = ? AND purpose = ? AND used_at IS NULL", address, purpose.name());
-            jdbc.update("INSERT INTO email_otp_tokens (email, purpose, otp_hash, expires_at) "
-                    + "VALUES (?, ?, ?, UTC_TIMESTAMP(6) + INTERVAL " + TTL_MINUTES + " MINUTE)",
-                    address, purpose.name(), hash);
-            return true;
-        }));
+        Optional<User> account = users.findByEmail(address);
+        boolean signUp = purpose == OtpPurpose.REGISTER;
+        boolean eligible = account.map(User::isActive).orElse(signUp);
+        if (!eligible) {
+            return;
+        }
+        boolean issued;
+        synchronized (locks[Math.floorMod(address.hashCode(), locks.length)]) {
+            issued = Boolean.TRUE.equals(transaction.execute(status -> {
+                jdbc.update("DELETE FROM email_otp_tokens WHERE email = ? AND created_at < UTC_TIMESTAMP(6) - INTERVAL 1 DAY",
+                        address);
+                boolean tooSoon = count("created_at > UTC_TIMESTAMP(6) - INTERVAL " + COOLDOWN_SECONDS + " SECOND",
+                        address, purpose) > 0;
+                if (tooSoon || count("created_at > UTC_TIMESTAMP(6) - INTERVAL 1 HOUR", address, purpose) >= MAX_PER_HOUR) {
+                    return false;
+                }
+                // Only the newest code works, so guesses cannot be spread over several
+                jdbc.update("UPDATE email_otp_tokens SET used_at = UTC_TIMESTAMP(6) "
+                        + "WHERE email = ? AND purpose = ? AND used_at IS NULL", address, purpose.name());
+                jdbc.update("INSERT INTO email_otp_tokens (email, purpose, otp_hash, expires_at) "
+                        + "VALUES (?, ?, ?, UTC_TIMESTAMP(6) + INTERVAL " + TTL_MINUTES + " MINUTE)",
+                        address, purpose.name(), hash);
+                return true;
+            }));
+        }
 
         if (issued) {
-            emailSender.send(OtpEmail.compose(address, purpose, code));
+            emailSender.send(signUp && account.isPresent()
+                    ? OtpEmail.alreadyRegistered(address)
+                    : OtpEmail.compose(address, purpose, code));
         }
     }
 

@@ -82,7 +82,8 @@ Default review window: **72 h** (`reviewWindowHours` optional on create). Reclai
 
 | Endpoint | Body | Success | Errors |
 |---|---|---|---|
-| `POST /api/auth/otp/request` | `email`, `purpose` (`LOGIN` \| `PASSWORD_RESET`) | `200`, the same message whether or not the account exists | `429` |
+| `POST /api/auth/otp/request` | `email`, `purpose` (`LOGIN` \| `PASSWORD_RESET` \| `REGISTER`) | `200`, the same message whether or not the account exists | `429` |
+| `POST /api/auth/register` | `email`, `password`, `fullName`, `role`, `otp` from a `REGISTER` request | `201` | `401 INVALID_OTP`, `409 EMAIL_EXISTS`, `422`, `429` |
 | `POST /api/auth/otp/login` | `email`, `otp` | `200`, same body and cookie as `/login` | `401 INVALID_OTP`, `429` |
 | `POST /api/auth/password/reset` | `email`, `otp`, `newPassword` (8-72) | `200`; every session of the account ends | `401 INVALID_OTP`, `422`, `429` |
 | `POST /api/auth/password/change` | `currentPassword`, `newPassword` (8-72) | `200`; other sessions end | `422 WRONG_PASSWORD`, `422 PASSWORD_UNCHANGED`, `429` |

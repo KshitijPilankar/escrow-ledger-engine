@@ -18,7 +18,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@TestPropertySource(properties = "escrow.signup.verify-email=true")
 @Import(EmailOtpAndPasswordIntegrationTest.Outbox.class)
 class EmailOtpAndPasswordIntegrationTest {
 
@@ -59,10 +62,52 @@ class EmailOtpAndPasswordIntegrationTest {
     }
 
     private String signUp() {
-        String email = "otp-" + UUID.randomUUID() + "@example.test";
-        rest.postForEntity("/api/auth/register",
-                Map.of("email", email, "password", PASSWORD, "fullName", "Otp User", "role", "CLIENT"), String.class);
+        String email = newEmail();
+        requestCode(email, "REGISTER");
+        assertThat(register(email, lastCode()).getStatusCode().value()).isEqualTo(201);
+        SENT.clear();
         return email;
+    }
+
+    private static String newEmail() {
+        return "otp-" + UUID.randomUUID() + "@example.test";
+    }
+
+    private ResponseEntity<JsonNode> register(String email, String code) {
+        Map<String, Object> body = new HashMap<>(Map.of(
+                "email", email, "password", PASSWORD, "fullName", "Otp User", "role", "CLIENT"));
+        if (code != null) {
+            body.put("otp", code);
+        }
+        return post("/api/auth/register", body);
+    }
+
+    @Test
+    void signUpNeedsTheCodeSentToThatAddress() {
+        String email = newEmail();
+        assertThat(register(email, null).getStatusCode().value()).isEqualTo(422);
+        assertThat(register(email, "123456").getStatusCode().value()).isEqualTo(401);
+
+        requestCode(email, "REGISTER");
+        String code = lastCode();
+        assertThat(register(email, wrong(code)).getStatusCode().value()).isEqualTo(401);
+        assertThat(register(newEmail(), code).getStatusCode().value()).isEqualTo(401);
+        assertThat(passwordLogin(email, PASSWORD)).isEqualTo(401);
+
+        assertThat(register(email, code).getStatusCode().value()).isEqualTo(201);
+        assertThat(passwordLogin(email, PASSWORD)).isEqualTo(200);
+    }
+
+    @Test
+    void signUpCodeForARegisteredAddressSendsANoticeWithoutACode() {
+        String email = signUp();
+        jdbc.update("UPDATE email_otp_tokens SET created_at = created_at - INTERVAL 61 SECOND WHERE email = ?", email);
+
+        assertThat(requestCode(email, "REGISTER").getStatusCode().value()).isEqualTo(200);
+
+        assertThat(SENT).hasSize(1);
+        assertThat(SENT.get(0).subject()).contains("already have");
+        assertThat(CODE.matcher(SENT.get(0).text()).find()).isFalse();
     }
 
     private ResponseEntity<JsonNode> post(String path, Object body) {
@@ -117,7 +162,7 @@ class EmailOtpAndPasswordIntegrationTest {
         assertThat(SENT).hasSize(1);
         String code = lastCode();
         assertThat(sent.getBody().toString()).doesNotContain(code);
-        assertThat(jdbc.queryForObject("SELECT otp_hash FROM email_otp_tokens WHERE email = ?", String.class, email))
+        assertThat(jdbc.queryForObject("SELECT otp_hash FROM email_otp_tokens WHERE email = ? AND purpose = 'LOGIN'", String.class, email))
                 .startsWith("$2").doesNotContain(code);
 
         ResponseEntity<JsonNode> login = otpLogin(email, code);
@@ -140,7 +185,7 @@ class EmailOtpAndPasswordIntegrationTest {
         }
 
         assertThat(otpLogin(email, code).getStatusCode().value()).isEqualTo(401);
-        assertThat(jdbc.queryForObject("SELECT attempts FROM email_otp_tokens WHERE email = ?", Integer.class, email))
+        assertThat(jdbc.queryForObject("SELECT attempts FROM email_otp_tokens WHERE email = ? AND purpose = 'LOGIN'", Integer.class, email))
                 .isEqualTo(5);
     }
 

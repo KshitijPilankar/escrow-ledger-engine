@@ -9,9 +9,16 @@ final class OtpEmail {
     }
 
     static EmailMessage compose(String to, OtpPurpose purpose, String code) {
-        boolean login = purpose == OtpPurpose.LOGIN;
-        String subject = login ? "Your Milestone Escrow sign-in code" : "Reset your Milestone Escrow password";
-        String lead = login ? "Use this code to sign in." : "Use this code to set a new password.";
+        String subject = switch (purpose) {
+            case LOGIN -> "Your Milestone Escrow sign-in code";
+            case PASSWORD_RESET -> "Reset your Milestone Escrow password";
+            case REGISTER -> "Confirm your email for Milestone Escrow";
+        };
+        String lead = switch (purpose) {
+            case LOGIN -> "Use this code to sign in.";
+            case PASSWORD_RESET -> "Use this code to set a new password.";
+            case REGISTER -> "Use this code to finish creating your account.";
+        };
         String note = "It works once and expires in " + EmailOtpService.TTL_MINUTES
                 + " minutes. If you didn't ask for it, you can ignore this email. Never share this code.";
 
@@ -31,5 +38,16 @@ final class OtpEmail {
                 </body></html>
                 """.formatted(lead, code, note);
         return new EmailMessage(to, subject, html, text);
+    }
+
+    /** Sent instead of a sign-up code, so only the owner of the address learns that it is registered. */
+    static EmailMessage alreadyRegistered(String to) {
+        String lead = "You already have a Milestone Escrow account.";
+        String note = "Someone, probably you, tried to create one with this address. Sign in instead, or use "
+                + "\"Forgot password?\" on the sign-in page. If it wasn't you, nothing has changed.";
+        String html = "<!DOCTYPE html><html><body style=\"font-family:Arial,sans-serif;color:#18181b\">"
+                + "<p style=\"font-weight:700;color:#4f46e5\">Milestone Escrow</p><p>" + lead + "</p><p>" + note
+                + "</p></body></html>";
+        return new EmailMessage(to, lead, html, "Milestone Escrow\n\n" + lead + "\n\n" + note + "\n");
     }
 }

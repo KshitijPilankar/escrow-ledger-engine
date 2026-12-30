@@ -1,4 +1,4 @@
-/* The two flows that start with an emailed code: signing in, and replacing a forgotten password. */
+/* The flows that need an emailed code: signing in, replacing a forgotten password, and signing up. */
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from 'cn'
@@ -15,10 +15,10 @@ const SUBMIT = 'h-11 w-full rounded-xl text-[15px]'
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.')
 
 /** Sending the code, and the minute to wait before it can be sent again. */
-function useCode(email: string, purpose: 'LOGIN' | 'PASSWORD_RESET') {
-  const [sentTo, setSentTo] = useState('')
-  const [until, setUntil] = useState(0)
-  const [left, setLeft] = useState(0)
+function useCode(email: string, purpose: 'LOGIN' | 'PASSWORD_RESET' | 'REGISTER', alreadySent = false) {
+  const [sentTo, setSentTo] = useState(alreadySent ? email : '')
+  const [until, setUntil] = useState(() => (alreadySent ? Date.now() + RESEND_SECONDS * 1000 : 0))
+  const [left, setLeft] = useState(alreadySent ? RESEND_SECONDS : 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [code, setCode] = useState('')
@@ -98,11 +98,15 @@ function EmailStep({ code, email, onEmailChange }: { code: Code; email: string; 
   )
 }
 
-function CodeStep({ code, onSubmit, submitLabel, children }: { code: Code; onSubmit: (e: FormEvent) => void; submitLabel: string; children?: ReactNode }) {
+function CodeStep({ code, onSubmit, submitLabel, lead, onChangeEmail = code.startOver, children }: { code: Code; onSubmit: (e: FormEvent) => void; submitLabel: string; lead?: ReactNode; onChangeEmail?: () => void; children?: ReactNode }) {
   return (
     <form className="space-y-3.5" noValidate onSubmit={onSubmit}>
       <p role="status" className="text-sm leading-relaxed text-muted-foreground">
-        If an account exists for <span className="font-medium break-all text-foreground">{code.sentTo}</span>, a code is on its way. It expires in 5 minutes.
+        {lead ?? (
+          <>
+            If an account exists for <span className="font-medium break-all text-foreground">{code.sentTo}</span>, a code is on its way. It expires in 5 minutes.
+          </>
+        )}
       </p>
       <FormError>{code.error}</FormError>
       <div className="space-y-1.5">
@@ -126,7 +130,7 @@ function CodeStep({ code, onSubmit, submitLabel, children }: { code: Code; onSub
         <button type="button" className={cn(TEXT_BUTTON, 'tabular-nums')} disabled={code.busy || code.left > 0} onClick={() => void code.send()}>
           {code.left > 0 ? `Resend code in ${code.left}s` : 'Resend code'}
         </button>
-        <button type="button" className={TEXT_BUTTON} onClick={code.startOver}>
+        <button type="button" className={TEXT_BUTTON} onClick={onChangeEmail}>
           Use a different email
         </button>
       </div>
@@ -147,6 +151,32 @@ export function OtpSignIn({ email, onEmailChange, onSignedIn }: { email: string;
         void code.spend(async () => onSignedIn(await api.auth.loginWithCode(code.sentTo, code.code)))
       }}
     />
+  )
+}
+
+/** The second step of creating an account: the form has already had the code sent. */
+export function ConfirmSignUp({ email, onVerify, onBack }: { email: string; onVerify: (code: string) => Promise<void>; onBack: () => void }) {
+  const code = useCode(email, 'REGISTER', true)
+  return (
+    <>
+      <h1 className="font-heading text-2xl font-medium">Check your email</h1>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">One step left to open your account.</p>
+      <CodeStep
+        code={code}
+        submitLabel="Verify & create account"
+        onChangeEmail={onBack}
+        lead={
+          <>
+            We emailed <span className="font-medium break-all text-foreground">{email}</span>. Enter the 6-digit code; it expires in 5 minutes.
+          </>
+        }
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (code.code.length !== 6) return code.setError('Enter the 6-digit code.')
+          void code.spend(() => onVerify(code.code))
+        }}
+      />
+    </>
   )
 }
 

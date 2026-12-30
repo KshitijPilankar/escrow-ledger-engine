@@ -48,7 +48,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     tabLogin.addEventListener('click', () => showMode('login'));
-    tabRegister.addEventListener('click', () => showMode('register'));
+    // Sign-up needs an emailed code, which only the React form asks for
+    tabRegister.addEventListener('click', () => { window.location.href = `${api.contextPath}/app/register`; });
 
     /* ---- validation: on blur and on submit, never while the user is still typing ---- */
 

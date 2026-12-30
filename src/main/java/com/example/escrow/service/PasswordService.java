@@ -65,7 +65,7 @@ public class PasswordService {
     }
 
     /** BCrypt reads 72 bytes, which is fewer than 72 characters outside plain ASCII. */
-    private static void requireHashable(String password) {
+    static void requireHashable(String password) {
         if (bytes(password) > 72) {
             throw ApiException.unprocessable("VALIDATION_ERROR",
                     "That password is too long. Use fewer characters, especially emoji or accented letters.");
