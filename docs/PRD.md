@@ -2,7 +2,7 @@
 
 Status: **Stages 1 and 2 approved 2026-12-16. Stages 3 to 6 done 2026-12-16.** Written 2026-12-15. Scope is the user interface only. The ledger, concurrency, services and all 30 tests are fixed (see "Hard constraints").
 
-Companion documents: [`docs/screens/landing.md`](docs/screens/landing.md), [`auth.md`](docs/screens/auth.md), [`dashboard.md`](docs/screens/dashboard.md), [`inspector.md`](docs/screens/inspector.md), [`docs/DESIGN_REFS.md`](docs/DESIGN_REFS.md), [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+Companion documents: [`docs/screens/landing.md`](screens/landing.md), [`auth.md`](screens/auth.md), [`dashboard.md`](screens/dashboard.md), [`inspector.md`](screens/inspector.md), [`docs/DESIGN_REFS.md`](DESIGN_REFS.md), [`docs/DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
 
 ## 1. Problem
 

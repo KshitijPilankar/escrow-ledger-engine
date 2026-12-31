@@ -28,6 +28,7 @@ Thumbs.db
 # Local secrets & env overrides
 .env
 .env.*
+!.env.example
 application-local.properties
 application-local.yml
 *.local.properties

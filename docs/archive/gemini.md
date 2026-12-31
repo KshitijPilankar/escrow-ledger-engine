@@ -1,6 +1,6 @@
 # Data Schemas: Milestone Escrow
 
-Database DDL: [db/schema.sql](db/schema.sql). Behaviour and business rules: [architecture.md](architecture.md).
+Database DDL: [db/schema.sql](../../db/schema.sql). Behaviour and business rules: [architecture.md](../architecture.md).
 
 ## Tables
 

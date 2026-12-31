@@ -1,6 +1,6 @@
 # Design system: Light-Mode FinTech (Stage 2 lock)
 
-Grammar and rationale: [`DESIGN_BRIEF.md`](../DESIGN_BRIEF.md). References and measurements: [`DESIGN_REFS.md`](DESIGN_REFS.md). Single source of truth for values: [`tokens.css`](../src/main/resources/static/css/tokens.css). Screen specs: [`docs/screens/`](screens/).
+Grammar and rationale: [`DESIGN_BRIEF.md`](DESIGN_BRIEF.md). References and measurements: [`DESIGN_REFS.md`](DESIGN_REFS.md). Single source of truth for values: [`tokens.css`](../src/main/resources/static/css/tokens.css). Screen specs: [`docs/screens/`](screens/).
 
 **Theme: light only.** The earlier dark theme is retired (it stays in git history). Do not add `dark:` variants or a theme toggle.
 

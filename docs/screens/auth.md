@@ -9,7 +9,7 @@
 **Route / entry point:** `GET /login` (sign in) and `GET /register` (create account). One view, `auth.jsp`, two modes toggled by a segmented control. Reached from the landing page ("Sign in", "Start a protected payment"), from a 401 redirect, or by typing the address.
 **Roles:** Anonymous only. A signed-in user is redirected to `/dashboard` (existing behaviour). Only Client and Freelancer can self-register; Arbitrator and Admin accounts are created by the platform.
 
-Lenses applied: `ux-heuristics` (audit in [`PRD.md`](../../PRD.md) section 8: U3, U5, U11) and `design-everyday-things` (signifiers, error prevention, feedback).
+Lenses applied: `ux-heuristics` (audit in [`PRD.md`](../PRD.md) section 8: U3, U5, U11) and `design-everyday-things` (signifiers, error prevention, feedback).
 
 ## Purpose
 Get the user into the app with the least effort. One primary action per mode: **Sign in**, or **Create account**.

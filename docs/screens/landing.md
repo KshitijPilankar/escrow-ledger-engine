@@ -11,7 +11,7 @@
 **Route / entry point:** `GET /` (public). New `landing.jsp`. Today `/` redirects to `/login`; anonymous visitors will see this page instead (one-line `UiController.home` change, approved, PRD section 14 decision 2).
 **Roles:** Everyone who is not signed in. A signed-in user is redirected to `/dashboard` as before, so the "Start" button is never shown to someone who already has an account.
 
-Lenses applied: `obviously-awesome` (positioning in [`PRD.md`](../../PRD.md) section 4) and `storybrand-messaging` (SB7 in PRD section 5).
+Lenses applied: `obviously-awesome` (positioning in [`PRD.md`](../PRD.md) section 4) and `storybrand-messaging` (SB7 in PRD section 5).
 
 ## Purpose
 A first-time visitor understands in 5 seconds what Milestone Escrow is and who it is for, and takes one action: **Start a protected payment** (goes to Create account).

@@ -1,10 +1,29 @@
 # Milestone Escrow
 
+[![CI](https://github.com/KshitijPilankar/escrow-ledger-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KshitijPilankar/escrow-ledger-engine/actions/workflows/ci.yml)
+![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot 3.4.5](https://img.shields.io/badge/Spring_Boot-3.4.5-6DB33F?logo=springboot&logoColor=white)
+![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
+![100 tests passing](https://img.shields.io/badge/tests-100_passing-brightgreen)
+[![Live demo](https://img.shields.io/badge/live_demo-Railway-0B0D0E?logo=railway&logoColor=white)](https://escrow-ledger-engine-production.up.railway.app)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A milestone escrow and **double-entry ledger** engine for Indian freelance contracts, written in Advanced Java. The client funds one milestone at a time, the money is held in escrow, and it moves only when the work is approved, the review window expires, the client reclaims it, or a dispute is decided.
 
 **Live app:** https://escrow-ledger-engine-production.up.railway.app (use **Try live demo** to sign in as a client or a freelancer)
 
 Payments run in **Razorpay Test Mode**: no real money is collected or paid out.
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/01-active-contract.png"><img src="docs/screenshots/01-active-contract.png" alt="Active contract: what is in escrow and what still needs funding"></a><br><sub>Active contract: what is in escrow and what still needs funding</sub></td>
+    <td width="50%"><a href="docs/screenshots/02-funds-locked.png"><img src="docs/screenshots/02-funds-locked.png" alt="Funds locked, with the ledger entry on the receipt"></a><br><sub>Funds locked, with the ledger entry on the receipt</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/03-deliverable-review.png"><img src="docs/screenshots/03-deliverable-review.png" alt="Deliverable review before release or auto-release"></a><br><sub>Deliverable review before release or auto-release</sub></td>
+    <td width="50%"><a href="docs/screenshots/04-wallet-payout.png"><img src="docs/screenshots/04-wallet-payout.png" alt="Freelancer wallet, released payments and withdrawal"></a><br><sub>Freelancer wallet, released payments and withdrawal</sub></td>
+  </tr>
+</table>
 
 ## Features
 
@@ -26,7 +45,7 @@ Payments run in **Razorpay Test Mode**: no real money is collected or paid out.
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 (light and dark), served at `/app/` |
 | Server-rendered views | JSP + JSTL: `/login`, `/dashboard`, `/inspector`, `/health-ui` |
 | Payments | Razorpay Test Mode API, HMAC-SHA256 verification, webhooks |
-| Testing and deployment | JUnit 5, Docker, Railway |
+| Testing and deployment | JUnit 5, GitHub Actions, Docker, Railway |
 
 ## Architecture
 
@@ -96,7 +115,7 @@ stateDiagram-v2
 
 ## Tests
 
-**100 JUnit 5 tests, 0 failures, 0 errors, 0 skipped** (verified 2026-12-31), run against a real MySQL database.
+**100 JUnit 5 tests, 0 failures, 0 errors, 0 skipped** (verified 2026-12-31), run against a real MySQL database. GitHub Actions runs them on every push and pull request to `main`.
 
 | Area | Tests |
 |---|---|
@@ -116,6 +135,18 @@ Concurrency and idempotency cases include:
 - A retried withdrawal pays once.
 
 ## Run locally
+
+### Quick start with Docker Compose
+
+With Docker running, one command starts MySQL 8.4 and the app:
+
+```powershell
+docker compose up --build
+```
+
+Open http://localhost:8080 and use **Try live demo** or a demo account below. It runs the `dev` profile with simulated funding and is reachable from your machine only. Optional keys and ports go in a `.env` file: see [`.env.example`](.env.example). `docker compose down -v` stops it and deletes its data.
+
+### Without Docker
 
 **You need:** JDK 17 or newer and MySQL 8.4 on port 3306 (not MariaDB), with `max_allowed_packet` above 10 MB. Node 20.19+ or 22.12+ is needed only to change the frontend.
 
@@ -207,10 +238,12 @@ Guru Nanak Khalsa College of Arts, Science and Commerce (Autonomous), Mumbai
 
 **Guided by:** Prof. Sunita Rai
 
-| Name | Roll No. |
-|---|---|
-| Mukesh Jaiswar | 229 |
-| Kshitij Pilankar | 255 |
-| Amey Pingle | 256 |
-| Ganesh Shetty | 266 |
-| Ishan Kadam | 286 |
+- Mukesh Jaiswar
+- Kshitij Pilankar
+- Amey Pingle
+- Ganesh Shetty
+- Ishan Kadam
+
+## License
+
+[MIT](LICENSE)
